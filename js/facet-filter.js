@@ -64,6 +64,44 @@ window.FacetFilter = (function () {
   };
   function T() { return isEn() ? TEXT.en : TEXT.th; }
 
+  // ---- ที่เก็บชั่วคราวของแท็บ (sessionStorage) -----------------------------
+  // ผู้ใช้รายงาน (รอบ 16): "กดติ๊กเลือกไฟเพื่อดูแล้วมันรีเซ็ต · กด show more แล้วมันหายไป ·
+  // เปลี่ยนภาษาก็เป็น" — ต้นเหตุคือทุกครั้งที่สถานะเปลี่ยน แผงถูกวาดใหม่ทั้งแผง
+  // (panel.innerHTML = ...) จึง "ลืม" ว่าผู้ใช้กางกลุ่มไหน / กดแสดงตัวเลือกเพิ่มไว้ตรงไหน
+  // และการสลับภาษามันรีโหลดหน้า ทั้งที่ของที่ติ๊กไว้ควรจะอยู่ครบ
+  //
+  // เลือก sessionStorage ไม่ใช่ localStorage เพราะ
+  //   · อยู่ครบเมื่อรีโหลด (รวมรีโหลดเพราะสลับภาษา) แต่หายไปเมื่อปิดแท็บ
+  //     → ไม่กลายเป็น "ตัวกรองค้าง" ให้คนถัดไปงง
+  //   · แยกตามแท็บ จึงไม่ตีกันตอนเปิดสองหน้าเทียบกัน
+  // ทุกการอ่าน/เขียนครอบ try-catch เสมอ — โหมด private ของบางเบราว์เซอร์
+  // หรือเปิดจาก file:// จะโยน error ถ้าแตะ sessionStorage (ห้ามทำให้หน้าพัง)
+  function storeGet(key) {
+    try {
+      const raw = window.sessionStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  function storeSet(key, value) {
+    try { window.sessionStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* เต็ม/ถูกบล็อก — ช่างมัน */ }
+  }
+
+  // "หน้านี้ถูกรีโหลดมา" (ไม่ใช่เปิดลิงก์ใหม่) — ใช้ตัดสินว่าจะคืนตัวกรองที่จำไว้หรือไม่
+  // ถ้าคืนทุกครั้ง การกดเมนู "อุปกรณ์" จากหน้าอื่นจะเจอตัวกรองเก่าค้าง ซึ่งน่างงกว่าเริ่มใหม่
+  function isReload() {
+    try {
+      const perf = window.performance;
+      if (!perf) return false;
+      if (typeof perf.getEntriesByType === 'function') {
+        const nav = perf.getEntriesByType('navigation')[0];
+        if (nav && nav.type) return nav.type === 'reload';
+      }
+      if (perf.navigation && perf.navigation.type !== undefined) return perf.navigation.type === 1;
+    } catch (e) { /* เบราว์เซอร์เก่า */ }
+    return false;
+  }
+
   function asList(v) {
     if (Array.isArray(v)) return v.map((x) => String(x)).filter(Boolean);
     if (v === '' || v === null || v === undefined) return [];
@@ -277,6 +315,37 @@ window.FacetFilter = (function () {
     const pills = o.pills || null;
     const searchInput = o.searchInput || null;
 
+    // กุญแจแยกตามหน้า (path) — ตัวกรองของหน้าสถานะสต็อกต้องไม่ไปโผล่หน้าอุปกรณ์
+    function pageKey() {
+      try { return window.location.pathname || 'page'; } catch (e) { return 'page'; }
+    }
+    const stateKey = o.stateKey || `facet-state:${pageKey()}`;
+    const uiKey = o.uiKey || `facet-ui:${pageKey()}`;
+
+    function loadUi() {
+      const hit = storeGet(uiKey);
+      return hit && (hit.open || hit.more) ? hit : null;
+    }
+
+    function saveUi(ui) {
+      if (!ui) return;
+      storeSet(uiKey, { open: ui.open || {}, more: ui.more || {} });
+    }
+
+    // จำตัวกรองของหน้านี้ไว้ — ถ้ารีโหลด (รวมกดสลับภาษา ซึ่งรีโหลดหน้า)
+    // แล้ว URL ไม่พาพารามิเตอร์กลับมา ก็ยังคืนของที่ติ๊กไว้ได้
+    function saveState() {
+      storeSet(stateKey, { state: cloneState(state), at: Date.now() });
+    }
+
+    function loadSavedState() {
+      const hit = storeGet(stateKey);
+      if (!hit || !hit.state) return null;
+      // เก่าเกิน 1 วัน = ไม่ใช่ "รีโหลดเพื่อดูต่อ" แล้ว ถือว่าเป็นเศษค้าง ไม่ต้องคืน
+      if (typeof hit.at === 'number' && Date.now() - hit.at > 24 * 60 * 60 * 1000) return null;
+      return hit.state;
+    }
+
     function emit() {
       if (typeof o.onChange === 'function') o.onChange(cloneState(state), state);
       // บอกทั้งหน้าว่าตัวกรองเปลี่ยน — ชิ้นส่วนที่อยู่นอกแผง (เช่นปุ่มเปิดแผงบนมือถือ
@@ -296,7 +365,69 @@ window.FacetFilter = (function () {
       } catch (e) { /* file:// หรือเบราว์เซอร์เก่า — ข้ามไปเงียบ ๆ */ }
     }
 
+    // จำว่าผู้ใช้กางกลุ่มไหน / กด "แสดงตัวเลือกเพิ่ม" ของกลุ่มไหนไว้
+    // อ่านจาก DOM จริงก่อนวาดใหม่ จึงตรงตามที่ตาเห็นเสมอ (รวมกลุ่มที่ผู้ใช้ปิดเองด้วยมือ)
+    function captureUi() {
+      if (!panel) return null;
+      const boxes = panel.querySelectorAll('[data-facet-box]');
+      // แผงยังไม่เคยถูกวาด (ครั้งแรก) -> ไม่มีอะไรให้จำ ต้องคืน null
+      // เพื่อ render() จะได้ไปอ่าน "หน้าตาที่จำไว้" จาก sessionStorage แทน
+      // (เคสจริง: กดสลับภาษาแล้วหน้ารีโหลด ผู้ใช้กางกลุ่มไหนไว้ต้องกลับมาอย่างนั้น)
+      if (!boxes.length) return null;
+      const open = {};
+      const more = {};
+      boxes.forEach((box) => {
+        const k = box.getAttribute('data-facet-box');
+        if (!k) return;
+        if (box.tagName === 'DETAILS') open[k] = !!box.open;
+        const mb = box.querySelector('[data-facet-more]');
+        if (mb) more[k] = !mb.hidden;
+      });
+      // โฟกัสค้างอยู่ตรงไหน — วาดใหม่แล้วต้องคืนให้ ไม่งั้นกด Tab ต่อไม่ได้
+      let focus = null;
+      try {
+        const doc = panel.ownerDocument;
+        const ae = doc && doc.activeElement;
+        if (ae && doc && ae !== doc.body && panel.contains(ae) && ae.getAttribute) {
+          const fk = ae.getAttribute('data-facet') || ae.getAttribute('data-facet-num');
+          if (fk) focus = { key: fk, value: ae.value === undefined ? '' : String(ae.value) };
+        }
+      } catch (e) { /* ไม่คืนโฟกัสก็ไม่ใช่เรื่องใหญ่ */ }
+      return { open, more, focus };
+    }
+
+    function restoreUi(ui) {
+      if (!panel || !ui) return;
+      Object.keys(ui.open || {}).forEach((k) => {
+        const box = panel.querySelector(`[data-facet-box="${k}"]`);
+        if (box && box.tagName === 'DETAILS') box.open = !!ui.open[k];
+      });
+      Object.keys(ui.more || {}).forEach((k) => {
+        const mb = panel.querySelector(`[data-facet-more="${k}"]`);
+        if (!mb) return;
+        const want = !!ui.more[k];
+        mb.hidden = !want;
+        const btn = panel.querySelector(`[data-facet-toggle-more="${k}"]`);
+        if (btn) {
+          btn.setAttribute('aria-expanded', want ? 'true' : 'false');
+          btn.textContent = want ? T().less : (btn.getAttribute('data-more-label') || T().more(0));
+        }
+      });
+      if (ui.focus && ui.focus.key) {
+        const list = panel.querySelectorAll(`[data-facet="${ui.focus.key}"], [data-facet-num="${ui.focus.key}"]`);
+        for (let i = 0; i < list.length; i += 1) {
+          if (String(list[i].value === undefined ? '' : list[i].value) === String(ui.focus.value || '')) {
+            try { list[i].focus(); } catch (e) { /* ช่างมัน */ }
+            break;
+          }
+        }
+      }
+    }
+
     function render() {
+      // จำหน้าตาเดิมก่อนวาดใหม่ — ไม่งั้นทุกครั้งที่ติ๊ก กล่องที่กางไว้จะหุบกลับ
+      // (ผู้ใช้รายงานตรง ๆ ว่า "กด show more แล้วมันหายไป")
+      const ui = captureUi() || loadUi();
       spec = specFn();
       // facet ที่หายจาก spec (เช่น admin ลบหมวด) ต้องถูกล้างออกจากสถานะด้วย
       // ไม่งั้นจะกรองด้วยค่าที่ไม่มีอยู่จริง = หน้าว่างถาวรและไม่มีทางแก้
@@ -315,7 +446,11 @@ window.FacetFilter = (function () {
         state.facets[f.key] = state.facets[f.key].filter((v) => allowed.has(String(v)));
       });
 
-      if (panel) panel.innerHTML = spec.map((f) => facetHtml(o, spec, state, f)).join('');
+      if (panel) {
+        panel.innerHTML = spec.map((f) => facetHtml(o, spec, state, f)).join('');
+        restoreUi(ui);
+        saveUi(ui);
+      }
       if (pills) {
         pills.innerHTML = pillsHtml(o, spec, state);
         pills.hidden = isEmpty(state);
@@ -324,7 +459,7 @@ window.FacetFilter = (function () {
       if (o.onRender) o.onRender(cloneState(state), state);
     }
 
-    function commit() { render(); syncUrl(); emit(); }
+    function commit() { render(); syncUrl(); saveState(); emit(); }
 
     // ---- ผูกเหตุการณ์ (delegate — ผูกครั้งเดียว ไม่ต้องผูกใหม่ทุกครั้งที่วาด) ----
     if (panel && !panel.__facetBound) {
@@ -447,8 +582,24 @@ window.FacetFilter = (function () {
         spec = specFn();
         state = fromQuery(s, spec, emptyState(spec));
         applyLegacyParams(s, state, spec);
+        // URL ไม่พาตัวกรองกลับมา + หน้านี้เป็น "รีโหลด" (ไม่ใช่เปิดลิงก์ใหม่)
+        //   -> คืนของที่ติ๊กไว้จาก sessionStorage
+        // เหตุผล: ปุ่มสลับภาษา TH/EN รีโหลดหน้า ผู้ใช้รายงานว่าติ๊กไว้แล้วหายหมด
+        if (isEmpty(state) && isReload()) {
+          const saved = loadSavedState();
+          if (saved) {
+            const merged = emptyState(spec);
+            merged.q = String(saved.q || '');
+            spec.forEach((f) => {
+              if (f.type === 'number') merged.nums[f.key] = String((saved.nums || {})[f.key] || '');
+              else merged.facets[f.key] = asList((saved.facets || {})[f.key]);
+            });
+            state = merged;
+          }
+        }
         render();
         syncUrl();
+        saveState();
         return cloneState(state);
       },
       activeCount: () => activeCount(state),
@@ -482,5 +633,8 @@ window.FacetFilter = (function () {
   }
 
   return { create, esc, asList, emptyState, toQuery, fromQuery, applyLegacyParams,
-    pickLabel, isEn, LEGACY_TYPE_TO_CATEGORY };
+    pickLabel, isEn, LEGACY_TYPE_TO_CATEGORY,
+    // ส่งออกไว้ให้ชุดตรวจจำลอง sessionStorage/การรีโหลดได้ (หน้าเว็บไม่ได้เรียกใช้)
+    // ตั้งชื่อคนละตัวกับ _internals ของ instance เพื่อไม่ให้สับสนกัน
+    _store: { storeGet, storeSet, isReload } };
 })();
