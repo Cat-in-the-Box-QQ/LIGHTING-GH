@@ -1042,6 +1042,65 @@ await test('badgesHtmlFromCommaList: short=true ย่อทุก tag, ค่�
   assert.ok(full.includes('IP65 (ทั้งหัวไฟ)'), 'ค่า default ต้องแสดงเต็มเหมือนเดิม');
 });
 
+await test('ป้ายชนิดต้องเป็นพื้นอ่อนอ่านง่าย (ไม่ใช่ป้ายดำตัวหนังสือขาว)', async () => {
+  // ผู้ใช้รายงาน: "Type ในการ์ด หน้ารายละเอียด กรอบสีดำทำให้อ่านยาก อ่านไม่ออก"
+  // อักษรไทยเส้นเล็ก + สระบน/ล่าง พอเป็นขาวบนดำจะฟุ้ง อ่านยากกว่าอักษรละตินมาก
+  // และชื่อชนิดยาวขึ้นหลังแปลเป็นไทย ป้ายดำทั้งก้อนจึงกลบการ์ด
+  const { sandbox } = makeContext({ supabaseLibPresent: false });
+  const html = sandbox.badgesHtmlFromCommaList('Panel, Fresnel');
+  assert.ok(html.includes('badge badge-type'), 'ค่าตั้งต้นต้องเป็น badge-type → ' + html.slice(0, 90));
+  assert.ok(!html.includes('bg-dark'), 'ห้ามเป็นป้ายดำอีก');
+
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const block = css.slice(css.indexOf('.badge-type {'));
+  const rule = block.slice(0, block.indexOf('}'));
+  assert.ok(/background:\s*#f1f3f5/.test(rule), 'พื้นต้องอ่อน → ' + rule.trim().slice(0, 80));
+  assert.ok(/color:\s*#1f2933/.test(rule), 'ตัวหนังสือต้องเข้ม');
+  assert.ok(!/color:\s*#fff/.test(rule), 'ห้ามเป็นตัวหนังสือขาวบนพื้นดำ');
+  assert.ok(/border:\s*1px solid/.test(rule), 'ต้องมีขอบจาง ๆ ให้รู้ว่าเป็นป้าย');
+  assert.ok(/line-height:\s*1\.5/.test(rule), 'ต้องเพิ่ม leading ให้อักษรไทย (สระบน/ล่าง)');
+
+  // ทุกจุดที่เรนเดอร์ป้ายชนิดต้องเลิกส่ง 'bg-dark'
+  const files = ['equipment.html', 'fixture.html', 'js/accessories.js'];
+  const leftovers = [];
+  files.forEach((f) => {
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    src.split('\n').forEach((line, i) => {
+      if (line.includes('bg-dark') && /category|badgesHtmlFromCommaList|typeNameLabel/.test(line)) {
+        leftovers.push(`${f}:${i + 1}`);
+      }
+    });
+  });
+  assert.deepStrictEqual(leftovers, [], 'ยังเหลือป้ายชนิดแบบดำ: ' + leftovers.join(', '));
+});
+
+await test('ฟอนต์ต้องมีตัวไทยรองรับ และ leading พอให้อักษรไทยไม่ทับกัน', async () => {
+  // อีกครึ่งของปัญหา "อ่านไม่ออก": เดิม font-family มีแต่ฟอนต์ละติน (Segoe UI/Roboto/Arial)
+  // ซึ่งไม่มีอักษรไทย เบราว์เซอร์จึงสุ่มถอยไปฟอนต์ไทยที่เครื่องมี — บางเครื่องได้ฟอนต์เส้นบางอ่านยาก
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const body = css.slice(css.indexOf('body {'), css.indexOf('}', css.indexOf('body {')));
+  assert.ok(/Noto Sans Thai|Leelawadee UI|Thonburi|Sarabun/.test(body),
+    'ต้องมีฟอนต์ไทยใน font-family ของ body → ' + body.replace(/\s+/g, ' ').slice(0, 120));
+  assert.ok(/line-height:\s*1\.5/.test(body), 'leading ของทั้งหน้าต้องพอให้สระบน/ล่างไม่ชนกัน');
+});
+
+await test('ป้ายสิทธิ์ในหน้า admin ต้องอ่านง่าย และยังแยก admin/crew ออก', async () => {
+  const admin = fs.readFileSync(path.join(ROOT, 'js/admin.js'), 'utf8');
+  assert.ok(admin.includes("'badge badge-role-admin'") && admin.includes("'badge badge-role-crew'"),
+    'ต้องใช้ป้ายพื้นอ่อนคนละโทนแทนป้ายดำ');
+  assert.ok(!/badge bg-dark'/.test(admin), 'ห้ามเหลือป้ายดำในหน้า admin');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  ['.badge-role-admin', '.badge-role-crew'].forEach((sel) => {
+    const i = css.indexOf(sel + ' {');
+    assert.ok(i > 0, 'CSS ต้องมี ' + sel);
+    const rule = css.slice(i, css.indexOf('}', i));
+    assert.ok(!/color:\s*#fff/.test(rule), sel + ' ห้ามเป็นตัวหนังสือขาว');
+  });
+  // ป้ายสิทธิ์ของตัวเองต้องเป็นไทย แต่เก็บค่าดิบไว้ใน title
+  assert.ok(/roleTh/.test(admin) && /ค่าในฐานข้อมูล: \$\{myRole\}/.test(admin),
+    'ป้ายสิทธิ์ต้องโชว์คำไทย + title เป็นค่าดิบ');
+});
+
 await test('tagDetailHtml ต้องไม่ทำข้อมูลหายเมื่อมีหลายวงเล็บ', async () => {
   const { sandbox } = makeContext({ supabaseLibPresent: false });
   // ค่า beam จริงใน data/fixtures.json มี 16 รายการที่เป็นรูปแบบนี้

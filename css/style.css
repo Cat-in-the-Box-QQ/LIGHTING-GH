@@ -9,8 +9,14 @@
 
 body {
   background: var(--page-bg);
-  font-family: "Segoe UI", Roboto, Arial, sans-serif;
-  line-height: 1.45;
+  /* เดิมมีแต่ฟอนต์ละติน (Segoe UI/Roboto/Arial) ซึ่งไม่มีอักษรไทย
+     เบราว์เซอร์จึงถอยไปฟอนต์ไทย "ตัวไหนก็ได้" ที่เครื่องมี — บางเครื่องได้ฟอนต์ไทยเส้นบาง
+     ที่อ่านยากโดยเฉพาะตอนตัวเล็กหรืออยู่บนพื้นเข้ม
+     จึงต่อฟอนต์ไทยไว้ให้ชัด ๆ (เบราว์เซอร์เลือก fallback ทีละตัวอักษร
+     คำอังกฤษยังได้ Segoe UI/Roboto เหมือนเดิม ไม่เปลี่ยนหน้าตา) */
+  font-family: "Segoe UI", Roboto, "Noto Sans Thai", "Leelawadee UI", "Thonburi",
+    "Sarabun", Arial, sans-serif;
+  line-height: 1.5;   /* อักษรไทยมีสระ/วรรณยุกต์บนล่าง ต้องการ leading มากกว่าอังกฤษ */
   -webkit-text-size-adjust: 100%;
 }
 
@@ -147,6 +153,48 @@ img {
 
 .badge.bg-light {
   background: #f1f3f5 !important;
+}
+
+/* ---- ป้าย "ชนิด/ประเภท" ของอุปกรณ์ ------------------------------------------
+   เดิมใช้ bg-dark = ตัวหนังสือขาวบนพื้นดำ ผู้ใช้รายงานว่า "อ่านยาก อ่านไม่ออก"
+   เหตุผลไม่ใช่แค่คอนทราสต์: อักษรไทยเป็นเส้นเล็กและมีสระบน/ล่าง พอกลับเป็นขาวบนดำ
+   จะเกิดแสงฟุ้งรอบตัวอักษร (halation) ทำให้อ่านยากกว่าอักษรละตินมาก
+   และชื่อชนิดยาวขึ้นมากหลังแปลเป็นไทย (เช่น "ไฟเลนส์เฟรสเนล (Fresnel)")
+   ป้ายดำทั้งก้อนจึงกลบการ์ดหมด
+
+   จึงเปลี่ยนเป็น พื้นอ่อน + ตัวหนังสือเข้ม + ขอบจาง — คอนทราสต์ ~13:1 (ผ่าน WCAG AAA)
+   ตัวอักษรใหญ่กว่า badge ปกติ และเพิ่ม leading ให้สระบน/ล่างไม่ชนกัน */
+.badge-type {
+  background: #f1f3f5 !important;
+  color: #1f2933 !important;
+  border: 1px solid #ced4da !important;
+  font-weight: 600;
+  font-size: .82em;
+  line-height: 1.55;
+  letter-spacing: 0;
+  padding: .34em .62em;
+}
+
+/* ป้ายสิทธิ์ในตารางทีมงาน — ยังแยกออกว่าใครเป็นอะไร (คนละโทนสี)
+   แต่อ่านง่ายแบบเดียวกับป้ายชนิด (เดิม admin เป็นป้ายดำตัวหนังสือขาว) */
+.badge-role-admin,
+.badge-role-crew {
+  font-weight: 600;
+  font-size: .82em;
+  line-height: 1.55;
+  padding: .34em .62em;
+}
+
+.badge-role-admin {
+  background: #e7f0ff !important;
+  color: #14396e !important;
+  border: 1px solid #a9c6f5 !important;
+}
+
+.badge-role-crew {
+  background: #f1f3f5 !important;
+  color: #1f2933 !important;
+  border: 1px solid #ced4da !important;
 }
 
 .text-muted {

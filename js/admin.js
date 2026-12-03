@@ -345,7 +345,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       // badge สิทธิ์
       const tdRole = document.createElement('td');
       const roleBadge = document.createElement('span');
-      roleBadge.className = m.role === 'admin' ? 'badge bg-dark' : 'badge bg-light text-dark border';
+      // เดิม admin เป็นป้ายดำตัวหนังสือขาว — อ่านยากเหมือนกัน จึงใช้ป้ายพื้นอ่อนคนละโทน
+      roleBadge.className = m.role === 'admin' ? 'badge badge-role-admin' : 'badge badge-role-crew';
       // ค่า role ในตาราง members เป็นภาษาอังกฤษ (admin/crew) — แสดงเป็นไทยให้คนอ่านรู้เรื่อง
       // แต่เก็บค่าจริงไว้ใน title เพราะเวลาคุยกับฐานข้อมูลหรือดู migration ต้องใช้คำนั้น
       roleBadge.textContent = m.role === 'admin' ? 'ผู้ดูแลระบบ' : (m.role === 'crew' ? 'ทีมงาน' : m.role);
@@ -645,9 +646,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       roleEl.textContent = '';
       if (myRole) {
         const badge = document.createElement('span');
-        badge.className = 'badge bg-dark';
+        badge.className = myRole === 'admin' ? 'badge badge-role-admin' : 'badge badge-role-crew';
+        // โชว์สิทธิ์เป็นไทย (รอบ 14) แต่เก็บค่าดิบของฐานข้อมูลไว้ใน title ให้ admin เทียบได้
+        const roleTh = myRole === 'admin' ? 'ผู้ดูแลระบบ' : myRole === 'crew' ? 'ทีมงาน' : String(myRole);
         const code = AdminAuth.getMemberCode();
-        badge.textContent = code ? `${myRole} · ${code}` : String(myRole);
+        badge.textContent = code ? `${roleTh} · ${code}` : roleTh;
+        badge.setAttribute('title', `ค่าในฐานข้อมูล: ${myRole}`);
         roleEl.appendChild(badge);
       }
     }

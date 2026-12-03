@@ -244,7 +244,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('accessoryTitle').textContent = item.name;
     document.getElementById('accessoryBody').innerHTML = `
       <div class="spec-row"><span>แบรนด์</span><span>${item.brand || '-'}</span></div>
-      <div class="spec-row"><span>ประเภท</span><span>${item.category ? badgesHtmlFromCommaList(item.category, 'bg-dark') : '-'}</span></div>
+      <div class="spec-row"><span>ประเภท</span><span>${item.category ? badgesHtmlFromCommaList(item.category) : '-'}</span></div>
       <div class="spec-row"><span>สถานะ</span><span>${item.hidden ? 'ถูกซ่อน' : 'แสดง'}</span></div>
       <div class="spec-row"><span>จำนวนในคลัง</span><span>${item.stock || '-'}</span></div>
       <div class="filter-panel mt-3">
@@ -337,7 +337,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
           </div>
           <div class="small text-muted mb-1">${item.brand || '-'}</div>
-          <div class="d-flex flex-wrap gap-1 mb-2">${item.category ? badgesHtmlFromCommaList(item.category, 'bg-dark', { short: true }) : ''}</div>
+          <div class="d-flex flex-wrap gap-1 mb-2">${item.category ? badgesHtmlFromCommaList(item.category, 'badge-type', { short: true }) : ''}</div>
           ${stockPill || bookingLine ? '' : `<div class="small text-muted mb-2">ยังไม่ระบุจำนวน</div>`}
           <div class="small"><strong>ใช้กับ:</strong> ${compatible.length ? compatible.join(', ') : 'ยังไม่ระบุ'}</div>
           ${adminUnlocked() ? `<div class="small text-danger mt-2">ผู้ดูแลระบบ: คลิกเพื่อแก้ไข / ซ่อน / ลบ</div>` : ''}
