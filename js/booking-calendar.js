@@ -913,16 +913,6 @@ const BookingCalendar = (() => {
       .sort((a, b) => b.s.soldOutItems.length - a.s.soldOutItems.length)
       .slice(0, 8);
 
-    const itemHits = new Map();
-    isos.forEach((iso) => {
-      daySummary(iso).soldOutItems.forEach((it) => {
-        const key = `${it.itemType}:${it.itemId}`;
-        if (!itemHits.has(key)) itemHits.set(key, { itemName: it.itemName, days: 0 });
-        itemHits.get(key).days += 1;
-      });
-    });
-    const hotItems = [...itemHits.values()].sort((a, b) => b.days - a.days).slice(0, 8);
-
     const upcoming = isos.filter((iso) => dayDiff(todayISO(), iso) >= 0).slice(0, 12);
 
     return `
@@ -940,13 +930,6 @@ const BookingCalendar = (() => {
             <li><button type="button" class="cal-link" data-cal-action="select" data-iso="${escapeHtml(x.iso)}">${escapeHtml(thDateShort(x.iso))}</button>
               <span class="cal-list-sub">${x.s.soldOutItems.length} รายการหมด · ${x.s.bookingCount} ใบงาน · ${escapeHtml(x.s.soldOutItems.slice(0, 2).map((i) => i.itemName).join(', '))}${x.s.soldOutItems.length > 2 ? ' …' : ''}</span></li>`).join('')}</ul>`
             : '<div class="cal-empty-line">ไม่มีวันไหนที่ของถูกจองจนหมด</div>'}
-        </div>
-
-        <div class="cal-block">
-          <div class="cal-block-title">🔥 อุปกรณ์ที่ถูกจองจนหมดบ่อยที่สุด</div>
-          ${hotItems.length ? `<ul class="cal-list">${hotItems.map((i) => `
-            <li><span class="cal-list-main">${escapeHtml(i.itemName)}</span><span class="cal-list-sub">หมด ${i.days} วันในปี ${escapeHtml(String(thYear(state.anchorISO)))}</span></li>`).join('')}</ul>`
-            : '<div class="cal-empty-line">ยังไม่มีรายการไหนถูกจองจนหมด</div>'}
         </div>
 
         <div class="cal-block">

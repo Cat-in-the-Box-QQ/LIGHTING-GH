@@ -978,9 +978,9 @@ footer {
   position: relative;
   /* ตัวสำรองก่อน JS วัดความสูงแผงกลางมาตั้งให้ — ต้องพอสำหรับเดือนที่มี 6 แถว
      ไม่งั้นถ้า JS วัดไม่ได้ (หรือฟอนต์ยังมาไม่ครบ) แถวล่างสุดจะโดน overflow:hidden ตัดหาย */
-  min-height: 340px;
+  min-height: 470px;
   overflow: hidden;           /* ตัดแผงที่อยู่นอกเวทีทิ้ง → ไม่เกิดแถบเลื่อนแนวนอนทั้งหน้า */
-  perspective: 1400px;
+  perspective: 1600px;          /* ระยะห่างมากขึ้น = ความผิดเพี้ยนจากมุมมองน้อยลง ตัวหนังสือชัดขึ้น */
   perspective-origin: 50% 46%;
   padding: 2px 0 10px;
   /* ยกการปัด "แนวตั้ง" ให้เบราว์เซอร์ (ผู้ใช้ยังเลื่อนหน้าลงได้ตอนนิ้วอยู่บนปฏิทิน)
@@ -995,13 +995,14 @@ footer {
 .cal-carousel.is-dragging .cal-pane { transition: none; }   /* ตอนลากไม่ต้องเด้ง */
 
 .cal-pane {
-  /* ช่องวัน/หัวเดือนยังจัดเลย์เอาต์ตามปกติ ความกว้างนี้คือ "ขนาดจริง" ของแผงกลาง */
-  width: min(78%, 460px);
+  /* ช่องวัน/หัวเดือนยังจัดเลย์เอาต์ตามปกติ ความกว้างนี้คือ "ขนาดจริง" ของแผงกลาง
+     ขยายจาก 460px -> 640px ตามที่ขอว่า "ปฏิทินใหญ่ขึ้น ภาพชัดขึ้น" */
+  width: min(88%, 640px);
   background: var(--card-bg);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 8px;
-  box-shadow: 0 4px 14px rgba(0,0,0,.10);
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.12);
 
   /* ลอยกลางเวที แล้วเลื่อน/เอียง/ย่อตามช่องที่ยืน */
   position: absolute;
@@ -1018,19 +1019,22 @@ footer {
   z-index: var(--zi, 3);
   will-change: transform, opacity;
   transition: transform .52s cubic-bezier(.22,.68,.24,1), opacity .52s ease;
-  backface-visibility: hidden;
+  /* ไม่ใส่ backface-visibility: hidden — ไม่ได้หมุนเกิน 90° อยู่แล้ว
+     และมันบังคับให้เบราว์เซอร์แยกเลเยอร์แล้วคงภาพที่เรนเดอร์ตอนย่อไว้ ทำให้ตัวหนังสือเบลอ */
 }
 
 /* --- ช่องยืน: เดือนปัจจุบันใหญ่สุด หันหน้าตรง ซ้อนหน้าสุด --- */
 .cal-pane[data-slot="0"]  { --x: 0%;     --ry: 0deg;   --s: 1;    --z: 0px;     --o: 1; --zi: 6; }
 
-/* --- สองข้าง: เล็กกว่า เอียงเข้าหาตรงกลางเหมือนบานประตู และ "ซ้อนหลัง" --- */
-.cal-pane[data-slot="-1"] { --x: -63%;   --ry: 34deg;  --s: .82;  --z: -70px;   --o: 1; --zi: 5; }
-.cal-pane[data-slot="1"]  { --x: 63%;    --ry: -34deg; --s: .82;  --z: -70px;   --o: 1; --zi: 5; }
+/* --- สองข้าง: เล็กกว่า เอียงเข้าหาตรงกลางเหมือนบานประตู และ "ซ้อนหลัง" ---
+   ย่อแค่ .88 และเอียง 24° (เดิม .82 / 34°) — ยังเห็นชัดว่าเป็นประตูหมุน
+   แต่ตัวหนังสือในแผงข้างยังอ่านออก ไม่เบลอจากความผิดเพี้ยนมุมมอง */
+.cal-pane[data-slot="-1"] { --x: -66%;   --ry: 24deg;  --s: .88;  --z: -60px;   --o: 1; --zi: 5; }
+.cal-pane[data-slot="1"]  { --x: 66%;    --ry: -24deg; --s: .88;  --z: -60px;   --o: 1; --zi: 5; }
 
 /* --- นอกเวที: รอเลื่อนเข้ามาตอนหมุน (มองไม่เห็น) --- */
-.cal-pane[data-slot="-2"] { --x: -108%;  --ry: 50deg;  --s: .7;   --z: -160px;  --o: 0; --zi: 4; }
-.cal-pane[data-slot="2"]  { --x: 108%;   --ry: -50deg; --s: .7;   --z: -160px;  --o: 0; --zi: 4; }
+.cal-pane[data-slot="-2"] { --x: -112%;  --ry: 40deg;  --s: .78;  --z: -150px;  --o: 0; --zi: 4; }
+.cal-pane[data-slot="2"]  { --x: 112%;   --ry: -40deg; --s: .78;  --z: -150px;  --o: 0; --zi: 4; }
 
 /* แผงข้าง: กดทั้งแผง = หมุนเดือนนั้นเข้ามาตรงกลาง
    แต่ช่องวันในแผงข้างกดไม่ได้ (pointer-events:none) — กันเผลอเลือกวันของเดือนที่ไม่ได้ดูอยู่ */
@@ -1066,14 +1070,14 @@ footer {
   .cal-pane { transition: none; }
 }
 
-.cal-pane-head { display: flex; align-items: baseline; gap: 7px; margin-bottom: 5px; }
+.cal-pane-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 
-.cal-pane-month { font-weight: 800; font-size: 1rem; }
-.cal-pane-year { font-size: .8rem; color: var(--muted); }
+.cal-pane-month { font-weight: 800; font-size: 1.4rem; letter-spacing: -.01em; color: #212529; }
+.cal-pane-year { font-size: .95rem; color: var(--muted); font-weight: 600; }
 
 .cal-pane-count {
   margin-left: auto;
-  font-size: .72rem;
+  font-size: .8rem;
   color: var(--muted);
   background: #f1f3f5;
   border-radius: 999px;
@@ -1083,30 +1087,30 @@ footer {
 .cal-dow-row {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
-  margin-bottom: 3px;
+  gap: 5px;
+  margin-bottom: 5px;
 }
 
-.cal-dow-row span { text-align: center; font-size: .72rem; font-weight: 700; color: var(--muted); }
+.cal-dow-row span { text-align: center; font-size: .86rem; font-weight: 800; color: #495057; }
 
 .cal-pane-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
+  gap: 5px;
 }
 
 /* ---- ช่องวัน: ขนาดปกติ + ประทับจุดสี ------------------------------------- */
 .cal-day {
   position: relative;
-  min-height: 34px;
+  min-height: 50px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: flex-start;
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 2px 4px 3px;
+  border-radius: 8px;
+  padding: 4px 6px 5px;
   cursor: pointer;
   font: inherit;
   color: inherit;
@@ -1120,12 +1124,12 @@ footer {
   z-index: 1;
 }
 
-.cal-day-num { font-size: .74rem; font-weight: 600; line-height: 1.25; color: #495057; }
+.cal-day-num { font-size: 1rem; font-weight: 700; line-height: 1.2; color: #212529; }
 
 /* จุดสี = คนจอง (ประทับไว้มุมล่างซ้ายของช่อง) */
 .cal-dots {
   display: flex;
-  gap: 2px;
+  gap: 3px;
   align-items: center;
   margin-top: auto;
   max-width: 100%;
@@ -1133,18 +1137,18 @@ footer {
 }
 
 .cal-dot {
-  width: 7px;
-  height: 7px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   display: block;
   flex: 0 0 auto;
-  box-shadow: 0 0 0 1px rgba(0,0,0,.1);
+  box-shadow: 0 0 0 1.5px rgba(0,0,0,.16);   /* ขอบบาง ๆ ทำให้จุดสีแยกจากพื้นช่องชัดขึ้น */
 }
 
 /* จุดโปร่ง = ยังมีคนจองอีกแต่แสดงไม่หมด (ไม่ต้องใส่ตัวเลขในช่อง) */
 .cal-dot-more {
   background: transparent;
-  border: 1.5px dashed rgba(0,0,0,.45);
+  border: 2px dashed rgba(0,0,0,.5);
   box-shadow: none;
 }
 
@@ -1164,8 +1168,9 @@ footer {
 /* ---- มุมมองปี (ภาพรวมย่อ 12 เดือน) --------------------------------------- */
 .cal-year {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-  gap: 8px;
+  /* ขยายเดือนย่อจาก 172px -> 208px ให้ช่องวันและเลขวันอ่านออกชัดขึ้น */
+  grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
+  gap: 10px;
 }
 
 .cal-year-hint {
@@ -1181,13 +1186,13 @@ footer {
 .cal-mini {
   background: var(--card-bg);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 5px;
+  border-radius: 10px;
+  padding: 8px;
 }
 
 .cal-mini-head { display: flex; align-items: baseline; gap: 4px; margin-bottom: 3px; }
-.cal-mini-month { font-weight: 800; font-size: .84rem; }
-.cal-mini-year { font-size: .7rem; color: var(--muted); }
+.cal-mini-month { font-weight: 800; font-size: 1rem; color: #212529; }
+.cal-mini-year { font-size: .8rem; color: var(--muted); font-weight: 600; }
 
 .cal-mini-open {
   margin-left: auto;
@@ -1210,7 +1215,7 @@ footer {
   margin-bottom: 2px;
 }
 
-.cal-mini-dow span { text-align: center; font-size: .56rem; color: #adb5bd; font-weight: 700; }
+.cal-mini-dow span { text-align: center; font-size: .68rem; color: #868e96; font-weight: 800; }
 
 .cal-mini-grid {
   display: grid;
@@ -1220,14 +1225,17 @@ footer {
 
 /* ช่องย่อ: จุดเดียวแบ่งสีเป็นเสี้ยววงกลม (conic-gradient) เพราะที่แคบเกินกว่าจะวางหลายจุด */
 .cal-day-mini {
-  min-height: 22px;
-  padding: 1px 2px 2px;
-  border-radius: 4px;
+  min-height: 30px;
+  padding: 2px 3px 3px;
+  border-radius: 5px;
   align-items: center;
 }
 
-.cal-day-mini .cal-day-num { font-size: .56rem; align-self: flex-end; }
-.cal-day-mini .cal-dots { align-self: center; gap: 0; }
+.cal-day-mini .cal-day-num { font-size: .72rem; align-self: flex-end; }
+.cal-day-mini .cal-dots { align-self: center; gap: 1px; }
+/* ช่องของเดือนย่อแคบกว่าช่องของมุมมองเดือนมาก — ต้องย่อจุดสีลงตาม
+   ไม่งั้นจุด 11px ที่ขยายให้มุมมองเดือนจะล้นช่องและโดนตัดหาย */
+.cal-day-mini .cal-dot { width: 6px; height: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,.14); }
 .cal-day-mini .cal-dot { width: 6px; height: 6px; }
 
 .cal-day-mini.is-full,
@@ -1471,19 +1479,22 @@ footer {
 }
 
 @media (max-width: 767.98px) {
-  /* จอเล็ก: แผงกลางกิน 84% ของเวที เหลือที่ให้เห็นแผงข้างโผล่มาคนละนิด */
-  .cal-pane { width: min(84%, 460px); padding: 6px; }
-  .cal-carousel { min-height: 320px; perspective: 900px; }
-  .cal-pane[data-slot="-1"] { --x: -55%; --ry: 30deg; --s: .78; }
-  .cal-pane[data-slot="1"]  { --x: 55%;  --ry: -30deg; --s: .78; }
-  .cal-pane[data-slot="-2"] { --x: -92%; --s: .66; }
-  .cal-pane[data-slot="2"]  { --x: 92%;  --s: .66; }
-  .cal-pane-month { font-size: .95rem; }
-  .cal-day { min-height: 32px; padding: 1px 3px 2px; border-radius: 5px; }
-  .cal-day-num { font-size: .68rem; }
-  .cal-dot { width: 6px; height: 6px; }
-  .cal-dots { gap: 1px; }
-  .cal-year { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+  /* จอเล็ก: แผงกลางกิน 92% ของเวที (ใหญ่ขึ้นตามที่ขอ) เหลือที่ให้เห็นแผงข้างโผล่มาคนละนิด */
+  .cal-pane { width: min(92%, 640px); padding: 8px; }
+  .cal-carousel { min-height: 400px; perspective: 1100px; }
+  .cal-pane[data-slot="-1"] { --x: -56%; --ry: 22deg; --s: .84; }
+  .cal-pane[data-slot="1"]  { --x: 56%;  --ry: -22deg; --s: .84; }
+  .cal-pane[data-slot="-2"] { --x: -94%; --s: .72; }
+  .cal-pane[data-slot="2"]  { --x: 94%;  --s: .72; }
+  .cal-pane-month { font-size: 1.1rem; }
+  .cal-pane-year { font-size: .84rem; }
+  .cal-dow-row span { font-size: .76rem; }
+  .cal-day { min-height: 40px; padding: 2px 4px 3px; border-radius: 6px; }
+  .cal-day-num { font-size: .84rem; }
+  .cal-dot { width: 7px; height: 7px; }
+  .cal-dots { gap: 2px; }
+  .cal-day-mini .cal-dot { width: 5px; height: 5px; }
+  .cal-year { grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); }
   .cal-job-grid { grid-template-columns: minmax(0, 1fr); }
   .cal-detail-actions { width: 100%; }
   .cal-nav-arrow { width: 44px; }

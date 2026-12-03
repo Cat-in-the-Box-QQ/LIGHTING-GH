@@ -565,6 +565,7 @@ const I18N = (() => {
     "ไปที่ปฏิทินจอง — กดวันที่ แล้วกด \"จองของวันนี้\" เพื่อสร้างใบจองในชื่อของคุณ": "Go to the booking calendar — click a date, then press \"Book for today\" to create a booking in your name",
     "⚠️ ยังอ่านยอดจองจากระบบจองไม่ได้ — คอลัมน์ ติดจอง/จ่ายออก/เหลือ": "⚠️ Booking figures cannot be read yet — the Reserved/Checked out/Left columns",
     // ---- รอบ 8: ข้อความที่ JS ประกอบขึ้นจาก template ซ้อน template (ชุดตรวจเดิมมองไม่เห็น) ----
+    "เดือนตรงกลางคือเดือนที่ดูอยู่ (ใหญ่สุด) · สองข้างเล็กกว่าและซ้อนหลัง · เลื่อนดูเดือนอื่น: กดลูกศรข้างปฏิทิน · ลาก/ปัดบนปฏิทิน · หมุนล้อ · กด ← → · หรือกดที่แผงเดือนข้าง ๆ เพื่อให้เดือนนั้นหมุนเข้ามาตรงกลาง": "The month in the middle is the one you are viewing (largest) · the two sides are smaller and sit behind · Move to another month: press the arrows beside the calendar · drag/swipe on the calendar · scroll the wheel · press ← → · or click a side month to rotate it into the middle",
     "ดู": "View",
     "รายการที่ถูกจอง": "Items booked",
     "ℹ️ คลังนี้มีอีก": "ℹ️ This inventory has another",
