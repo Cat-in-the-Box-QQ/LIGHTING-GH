@@ -8,6 +8,9 @@
 <link href="css/style.css" rel="stylesheet">
 </head>
 <body>
+<!-- ปุ่มสลับภาษา ไทย <-> อังกฤษ (ขวาสุดของจอ) — js/i18n.js เติมธงและรหัสภาษาให้
+     hidden ไว้ก่อน เพื่อไม่ให้โผล่เป็นกล่องว่างตอนสคริปต์ยังไม่รัน -->
+<button id="langToggle" class="lang-toggle" type="button" data-i18n-skip hidden></button>
 <nav class="navbar navbar-dark bg-dark mb-4">
   <div class="container">
     <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
@@ -17,6 +20,7 @@
       <a class="nav-link text-light" href="accessories.html">Accessories</a>
       <a class="nav-link text-light" href="setbuilder.html">Set Builder</a>
       <a class="nav-link text-light" href="inventory.html">Inventory</a>
+      <a class="nav-link text-light" href="booking.html">Booking</a>
       <a class="nav-link text-light" href="admin.html">Sign in</a>
     </div>
   </div>
@@ -570,6 +574,7 @@ function render() {
       // ดีกว่าปล่อยว่างเพราะจะแยกไม่ออกว่า "หมด" หรือ "ยังไม่ได้กรอก"
       const stockPill = stockPillHtml(item);
       const bookingLine = bookingLineHtml('accessory', item.id);
+      const bookLink = bookLinkHtml('accessory', item.id);
       col.innerHTML = `
         <div class="filter-panel h-100 accessory-card" role="button" data-key="${item._key}">
           <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
@@ -589,6 +594,7 @@ function render() {
           <div class="small"><strong>ใช้กับ:</strong> ${compatible.length ? compatible.join(', ') : 'ยังไม่ระบุ'}</div>
           ${stockPill ? `<div class="card-stock-row">${stockPill}</div>` : ''}
           ${bookingLine ? `<div class="card-booking-row">${bookingLine}</div>` : ''}
+          ${bookLink ? `<div class="card-book-row">${bookLink}</div>` : ''}
         </div>`;
     } else {
       const crmxBadge = hasCrmx(item) ? `<span class="badge bg-warning text-dark">CRMX</span>` : '';
@@ -622,6 +628,7 @@ function render() {
               ${isSetAddableItem(item) ? `<button class="btn btn-dark btn-sm add-to-set-btn" data-key="${item._key}">+</button>` : ''}
               ${isSetAddableItem(item) && hasSetOption(item) ? `<button class="btn btn-outline-dark btn-sm add-set-btn" data-key="${item._key}">+ ชุด</button>` : ''}
               ${bookingLineHtml('fixture', item.id)}
+              ${bookLinkHtml('fixture', item.id)}
               ${stockPillHtml(item)}
             </div>
           </div>
@@ -630,6 +637,9 @@ function render() {
 
     grid.appendChild(col);
   });
+
+  // ลิงก์ "จอง" บนการ์ดต้องไม่เปิด modal รายละเอียดของการ์ดไปด้วย
+  bindBookLinks(grid);
 
   grid.querySelectorAll('.add-to-set-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -757,5 +767,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a4debc1bb90ea738',t:'MTc5MjU2OTY5MQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a4debc1bb90ea738',t:'MTc5MjU2OTY5MQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script src="js/i18n.js"></script>
+</body>
 </html>

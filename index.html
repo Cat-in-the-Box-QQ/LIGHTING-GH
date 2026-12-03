@@ -8,6 +8,9 @@
 <link href="css/style.css" rel="stylesheet">
 </head>
 <body>
+<!-- ปุ่มสลับภาษา ไทย <-> อังกฤษ (ขวาสุดของจอ) — js/i18n.js เติมธงและรหัสภาษาให้
+     hidden ไว้ก่อน เพื่อไม่ให้โผล่เป็นกล่องว่างตอนสคริปต์ยังไม่รัน -->
+<button id="langToggle" class="lang-toggle" type="button" data-i18n-skip hidden></button>
 <nav class="navbar navbar-dark bg-dark mb-4">
   <div class="container">
     <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
@@ -17,6 +20,7 @@
       <a class="nav-link text-light" href="accessories.html">Accessories</a>
       <a class="nav-link text-light" href="setbuilder.html">Set Builder</a>
       <a class="nav-link text-light" href="inventory.html">Inventory</a>
+      <a class="nav-link text-light" href="booking.html">Booking</a>
       <a class="nav-link text-light" href="admin.html">Sign in</a>
     </div>
   </div>
@@ -113,5 +117,6 @@
 <script src="js/database.js"></script>
 <script src="js/search.js"></script>
 <script src="js/app.js"></script>
+<script src="js/i18n.js"></script>
 </body>
 </html>
