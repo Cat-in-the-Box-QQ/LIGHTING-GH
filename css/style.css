@@ -1789,6 +1789,20 @@ body.bk-open { overflow: hidden; }
 
 .bk-picker-bar .btn-group { display: flex; gap: 0; }
 
+/* แท็บกลุ่มของในใบจอง — ไฟ · ขาตั้งไฟ · อุปกรณ์กริป · ตัวควบคุม · แบตเตอรี่ · อุปกรณ์เสริม
+   แท็บถูกสร้างจากของที่มีอยู่จริงในคลัง จึงมีได้ 1-6 แท็บ และป้ายยาวไม่เท่ากัน
+   ต้องขึ้นบรรทัดใหม่ได้ ไม่งั้นจะล้นกรอบใบจอง (โดยเฉพาะจอโทรศัพท์) */
+.bk-tab-group {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  max-width: 100%;
+}
+
+.bk-tab-group button {
+  white-space: nowrap;
+  padding: 5px 9px;
+}
+
 .bk-picker-bar button {
   border: 1px solid #ced4da;
   background: #fff;

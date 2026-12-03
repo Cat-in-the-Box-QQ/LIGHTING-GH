@@ -112,6 +112,28 @@ function bindBookLinks(root) {
   });
 }
 
+// ขาตั้งไฟกับอุปกรณ์กริปเป็น "ของที่ไม่ใช่ไฟ" จึงต้องแยกออกจากกลุ่มไฟให้ขาด
+// ตาราง fixtures มีคอลัมน์ type ให้ใส่ 'stand' / 'grip' ตรง ๆ (บรรทัด explicit ด้านล่าง)
+// แต่ตาราง accessories ไม่มีคอลัมน์ type — ต้องอ่านจาก category แทน
+// คำพ้องทั้งหมด (c-stand · tripod · crank · grip · flag · sandbag · magic arm …)
+// อยู่ที่เดียวใน js/item-groups.js เพิ่มคำใหม่ตรงนั้นที่เดียว ทั้งเว็บตามกันทัน
+function inferStandOrGrip(category) {
+  const ig = (typeof window !== 'undefined' && window.ItemGroups) || null;
+  if (ig) {
+    const g = ig.groupFromText(category);
+    if (g === 'stand' || g === 'grip') return g;
+    return null;
+  }
+  // เผื่อหน้านั้นไม่ได้โหลด item-groups.js — เทียบคำอังกฤษตรง ๆ ให้ยังแยกได้
+  // คำไทย ("ขาตั้งไฟ" / "กริป") อยู่ในตารางคำพ้องของ item-groups.js ที่เดียว
+  // ไม่คัดลอกมาไว้ที่นี่ เพราะจะทำให้มีสองที่ที่ต้องแก้เวลาเพิ่มคำ
+  const c = normalizeText(category);
+  if (!c) return null;
+  if (/(^|[^a-z])(stand|stands|tripod|c-stand|c stand)([^a-z]|$)/.test(c)) return 'stand';
+  if (/(^|[^a-z])(grip|grips)([^a-z]|$)/.test(c)) return 'grip';
+  return null;
+}
+
 function inferItemType(item) {
   const explicit = normalizeText(item?.type);
   if (explicit) return explicit;
@@ -119,6 +141,11 @@ function inferItemType(item) {
   const brand = normalizeText(item?.brand);
   const category = normalizeText(item?.category);
   const model = normalizeText(item?.model);
+
+  // ตรวจขาตั้ง/กริปก่อนกลุ่มอื่น เพราะคำของมันไม่มีทางชนกับ controller/power/accessory
+  // และข้อมูลเดิมทั้ง 138 แถวไม่มีคำเหล่านี้อยู่เลย → ผลลัพธ์เดิมไม่เปลี่ยนสักแถว
+  const standOrGrip = inferStandOrGrip(category);
+  if (standOrGrip) return standOrGrip;
 
   if (brand === "dmx control" || category.includes("controller") || category.includes("transmitter")) {
     return "controller";
@@ -134,6 +161,8 @@ function inferItemType(item) {
 
 function itemTypeLabel(item) {
   const type = inferItemType(item);
+  if (type === "stand") return "Stand";
+  if (type === "grip") return "Grip";
   if (type === "controller") return "Controller";
   if (type === "power") return "Power";
   if (type === "accessory") return "Accessory";
@@ -272,9 +301,12 @@ function isBuildableItem(item) {
 }
 
 // ทุกรายการสามารถเพิ่มเข้าชุดได้ ไม่ใช่แค่ Fixture
+// ขาตั้งไฟกับอุปกรณ์กริปขึ้นชุดเดียวกับไฟได้ (กองถ่ายจริงก็ยกไปเป็นชุดเดียวกัน)
+// และไม่มีผลกับยอดไฟ/น้ำหนัก เพราะของพวกนี้ไม่มีค่า power ส่วน weight ก็บวกตามที่มี
 function isSetAddableItem(item) {
   const type = inferItemType(item);
-  return type === "fixture" || type === "controller" || type === "power" || type === "accessory";
+  return type === "fixture" || type === "stand" || type === "grip"
+    || type === "controller" || type === "power" || type === "accessory";
 }
 
 function hasWireless(item) {

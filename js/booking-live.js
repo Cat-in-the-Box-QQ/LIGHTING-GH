@@ -31,7 +31,7 @@ const BookingLiveProvider = (() => {
     'quantity', 'returned_quantity', 'item_note',
   ].join(',');
 
-  let catalogueCache = null;      // [{itemType,itemId,itemName,stock}]
+  let catalogueCache = null;      // [{itemType,itemId,itemName,stock,subType}]
   let cataloguePromise = null;
 
   function client() {
@@ -90,9 +90,11 @@ const BookingLiveProvider = (() => {
     if (cataloguePromise && !force) return cataloguePromise;
 
     cataloguePromise = (async () => {
+      // sub_type = fixtures.type หรือ accessories.category (ดู supabase/migration-2026-12-03f)
+      // ใช้จัดกลุ่มบนหน้าจอเท่านั้น — item_type ที่ส่งลงฐานข้อมูลยังเป็น fixture/accessory
       const { data, error } = await sb
         .from(STOCK_VIEW)
-        .select('item_type,item_id,item_name,stock');
+        .select('item_type,item_id,item_name,stock,sub_type');
       if (error) throw error;
 
       catalogueCache = (Array.isArray(data) ? data : []).map((r) => ({
@@ -100,6 +102,7 @@ const BookingLiveProvider = (() => {
         itemId: Number(r.item_id),
         itemName: r.item_name || `${r.item_type} id ${r.item_id}`,
         stock: r.stock === null || r.stock === undefined ? null : Number(r.stock),
+        subType: r.sub_type === null || r.sub_type === undefined ? '' : String(r.sub_type),
       }));
       return catalogueCache;
     })();

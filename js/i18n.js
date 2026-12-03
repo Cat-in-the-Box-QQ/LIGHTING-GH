@@ -638,6 +638,16 @@ const I18N = (() => {
     "Admin mode active: มีปุ่มแก้ไข / ซ่อน / ลบ ใน popup รายละเอียด": "Admin mode active: edit / hide / delete buttons are in the detail popup",
     "เว็บโหลดทีละไตรมาส (ไม่เกิน 92 วัน) อยู่แล้ว — ถ้าเห็นข้อความนี้แปลว่ามีบั๊กใน js/booking-calendar.js": "The web app already loads one quarter at a time (max 92 days) — if you see this message there is a bug in js/booking-calendar.js",
     "window.sb ไม่มีอยู่ — js/supabase-client.js ยังไม่ได้โหลด หรือยังไม่ได้กรอก URL/key": "window.sb is missing — js/supabase-client.js is not loaded, or the URL/key has not been filled in",
+
+    // ---- รอบ 9: กลุ่มของในคลัง (แยกขาตั้งไฟ/อุปกรณ์กริปออกจากรายการไฟ) ----
+    // ป้ายกลุ่มมาจาก GROUPS ใน js/item-groups.js — เพิ่มกลุ่มใหม่ตรงนั้นแล้ว
+    // ต้องเพิ่มคำแปลตรงนี้ด้วย ไม่งั้นโหมด ENG จะเหลือภาษาไทยค้างบนแท็บ
+    "ไฟ": "Lights",
+    "ขาตั้งไฟ": "Stands",
+    "อุปกรณ์กริป": "Grip",
+    "ตัวควบคุม": "Controllers",
+    "แบตเตอรี่": "Power / Battery",
+    "เลือก Stand หรือ Grip เพื่อแยกของชิ้นนี้ออกจากกลุ่มไฟ — ใบจองจะขึ้นเป็นแท็บของตัวเอง ไม่ปนกับรายการไฟ": "Pick Stand or Grip to keep this item out of the lights — the booking sheet gives it its own tab instead of mixing it with the lighting list",
   };
 
   // ---- พจนานุกรม: ข้อความที่มีค่าเปลี่ยนได้ --------------------------------
@@ -771,6 +781,14 @@ const I18N = (() => {
     ["— วันนี้มีของติดจอง {} รายการ", "— {} items are reserved today"],
     ["· จ่ายออกจากคลังแล้ว {} รายการ", "· {} items checked out"],
     ["{} รายการ · stock {}", "{} items · stock {}"],
+
+    // ---- รอบ 9: ป้ายแท็บกลุ่มของในใบจอง (ชื่อกลุ่ม + จำนวนในวงเล็บ) ----
+    // "อุปกรณ์เสริม ({})" มีอยู่แล้วด้านบน จึงไม่ซ้ำที่นี่
+    ["ไฟ ({})", "Lights ({})"],
+    ["ขาตั้งไฟ ({})", "Stands ({})"],
+    ["อุปกรณ์กริป ({})", "Grip ({})"],
+    ["ตัวควบคุม ({})", "Controllers ({})"],
+    ["แบตเตอรี่ ({})", "Power / Battery ({})"],
   ];
 
   let patterns = null;

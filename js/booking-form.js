@@ -386,11 +386,66 @@ const BookingForm = (() => {
     }
   }
 
+  // ---- กลุ่มของ: ไฟ / ขาตั้งไฟ / อุปกรณ์กริป / ตัวควบคุม / แบตเตอรี่ / อุปกรณ์เสริม --
+  //
+  // ทำไมต้องมีกลุ่มแยก ทั้งที่ฐานข้อมูลรับ item_type ได้แค่ 'fixture' | 'accessory':
+  //   ค่าสองค่านั้นหมายถึง "แถวมาจากตารางไหน" (fixtures / accessories) ไม่ใช่ "ของชนิดไหน"
+  //   ขาตั้งไฟกับอุปกรณ์กริปจึงเก็บในตาราง fixtures แล้วใส่คอลัมน์ type = 'stand' / 'grip'
+  //   (คอลัมน์นั้นเป็น text เปล่า ไม่มี CHECK) ตอนจองก็ยังส่ง item_type = 'fixture'
+  //   → trigger / view / policy ที่คำนวณจำนวนคงเหลือไม่ต้องแก้เลยสักตัว
+  //   กลุ่มบนจอมีไว้เพื่อ "ไม่ให้ขาตั้งไฟไปปนกับรายการไฟ" เท่านั้น
+  //
+  // js/item-groups.js เป็นผู้ถือตารางกลุ่มและคำพ้อง ถ้าหน้าไหนยังไม่ได้โหลดไฟล์นั้น
+  // ก็ถอยกลับไปใช้ 2 กลุ่มเดิมตาม item_type — ฟอร์มยังจองได้เสมอ ไม่มีวันพัง
+  function ig() {
+    return (typeof window !== 'undefined' && window.ItemGroups) || null;
+  }
+
+  function groupOfRow(row) {
+    const g = ig();
+    if (!g) return row && row.itemType === 'accessory' ? 'accessory' : 'fixture';
+    return g.groupOfItem(row);
+  }
+
+  // ป้ายแท็บเป็นภาษาไทยเสมอ แล้วให้ js/i18n.js แปลตอนสลับเป็น ENG (ตามแบบเดิมทั้งเว็บ)
+  function groupLabelTh(groupKey) {
+    const g = ig();
+    if (!g) return groupKey === 'accessory' ? 'อุปกรณ์เสริม' : 'อุปกรณ์';
+    return g.label(groupKey, 'th');
+  }
+
+  // กลุ่มที่มีของอยู่จริง เรียงตามลำดับที่กำหนดไว้ใน item-groups.js
+  // กลุ่มที่ไม่มีของสักชิ้นจะไม่ถูกส่งคืน → ไม่มีแท็บเปล่าให้กดแล้วเจอ "ไม่พบรายการ"
+  function groupsInCatalogue() {
+    const counts = new Map();
+    st.catalogue.forEach((c) => {
+      const k = groupOfRow(c);
+      counts.set(k, (counts.get(k) || 0) + 1);
+    });
+    const order = ig() ? ig().GROUPS.map((x) => x.key) : ['fixture', 'accessory'];
+    const out = order.filter((k) => counts.has(k)).map((k) => ({ key: k, count: counts.get(k) }));
+    // ของที่หลุดไปอยู่กลุ่มนอกรายการ (ไม่ควรเกิด) ก็ต่อท้ายไว้ให้ไม่หายไปจากจอ
+    [...counts.keys()].forEach((k) => {
+      if (!order.includes(k)) out.push({ key: k, count: counts.get(k) });
+    });
+    return out;
+  }
+
+  // แท็บที่เลือกค้างไว้อาจกลายเป็นกลุ่มที่ไม่มีของเลย (เช่นโหลดคลังใหม่แล้วแถวถูกซ่อน)
+  // ก็เลื่อนไปกลุ่มแรกที่มีของ — คลังว่างก็ค้างไว้ที่กลุ่มตั้งต้น
+  function resolveTab() {
+    const groups = groupsInCatalogue();
+    if (!groups.length) return st.tab || 'fixture';
+    if (groups.some((g) => g.key === st.tab)) return st.tab;
+    return groups[0].key;
+  }
+
   // ---- มุมมอง ---------------------------------------------------------------
   function filteredCatalogue() {
     const q = st.query.trim().toLowerCase();
+    const tab = resolveTab();
     return st.catalogue.filter((c) => {
-      if (c.itemType !== st.tab) return false;
+      if (groupOfRow(c) !== tab) return false;
       if (!q) return true;
       return String(c.itemName).toLowerCase().includes(q);
     });
@@ -436,9 +491,12 @@ const BookingForm = (() => {
       const max = maxQtyFor(l.itemType, l.itemId);
       const s = stockLabelFor(l.itemType, l.itemId);
       const atMax = max !== null && l.quantity >= max;
+      // ป้ายบอกชนิดใช้ "กลุ่ม" ไม่ใช่ item_type — ขาตั้งไฟต้องขึ้นว่าขาตั้งไฟ
+      // ไม่ใช่ขึ้นว่า "อุปกรณ์" ปนไปกับไฟ (หาแถวในคลังไม่เจอ ก็ใช้แถวในใบจองแทน)
+      const typeLabel = groupLabelTh(groupOfRow(st.byKey.get(key(l.itemType, l.itemId)) || l));
       return `<tr data-bk-line="${esc(key(l.itemType, l.itemId))}">
         <td class="bk-cart-name">
-          <span class="bk-cart-type">${l.itemType === 'accessory' ? 'อุปกรณ์เสริม' : 'อุปกรณ์'}</span>
+          <span class="bk-cart-type">${esc(typeLabel)}</span>
           ${esc(l.itemName)}
           <span class="bk-stock ${esc(s.cls)}">${esc(s.text)}</span>
         </td>
@@ -465,9 +523,9 @@ const BookingForm = (() => {
   }
 
   function pickerHtml() {
+    const groups = groupsInCatalogue();
+    const tab = resolveTab();
     const list = filteredCatalogue();
-    const counts = { fixture: 0, accessory: 0 };
-    st.catalogue.forEach((c) => { counts[c.itemType] = (counts[c.itemType] || 0) + 1; });
 
     const rows = list.slice(0, 400).map((c) => {
       const max = maxQtyFor(c.itemType, c.itemId);
@@ -486,9 +544,8 @@ const BookingForm = (() => {
 
     return `<div class="bk-picker">
       <div class="bk-picker-bar">
-        <div class="btn-group btn-group-sm" role="group" aria-label="ประเภทของ">
-          <button type="button" class="btn btn-outline-dark${st.tab === 'fixture' ? ' active' : ''}" data-bk="tab" data-tab="fixture">อุปกรณ์ (${counts.fixture})</button>
-          <button type="button" class="btn btn-outline-dark${st.tab === 'accessory' ? ' active' : ''}" data-bk="tab" data-tab="accessory">อุปกรณ์เสริม (${counts.accessory})</button>
+        <div class="btn-group btn-group-sm bk-tab-group" role="group" aria-label="ประเภทของ">
+          ${groups.map((g) => `<button type="button" class="btn btn-outline-dark${g.key === tab ? ' active' : ''}" data-bk="tab" data-tab="${esc(g.key)}">${esc(groupLabelTh(g.key))} (${esc(g.count)})</button>`).join('')}
         </div>
         <input type="search" class="form-control form-control-sm bk-search" placeholder="ค้นหาชื่ออุปกรณ์…"
                value="${esc(st.query)}" data-bk="search" aria-label="ค้นหาอุปกรณ์">
@@ -614,7 +671,11 @@ const BookingForm = (() => {
       } else if (action === 'del') { ev.preventDefault(); removeLine(type, id); }
       else if (action === 'tab') {
         ev.preventDefault();
-        st.tab = el.getAttribute('data-tab') === 'accessory' ? 'accessory' : 'fixture';
+        const wanted = String(el.getAttribute('data-tab') || '');
+        const g = ig();
+        // รับเฉพาะกลุ่มที่มีจริง — ค่าแปลก ๆ (เช่น data-tab ที่ถูกแก้ใน DOM) ไม่ทำให้จอพัง
+        const known = g ? g.isKnown(wanted) : (wanted === 'fixture' || wanted === 'accessory');
+        st.tab = known ? wanted : resolveTab();
         render();
       } else if (action === 'submit') { ev.preventDefault(); submit(); }
     });
@@ -817,7 +878,11 @@ const BookingForm = (() => {
     thDateLong,
     shiftISO,
     // แกนบริสุทธิ์ — เปิดให้ชุดตรวจเรียกได้โดยไม่ต้องเปิดฟอร์ม/จำลอง DOM
-    _internals: { maxQty, stockText, clampQty, itemsFromParam, esc, num, key, MAX_QTY_PER_LINE },
+    _internals: {
+      maxQty, stockText, clampQty, itemsFromParam, esc, num, key, MAX_QTY_PER_LINE,
+      // กลุ่มของ — ชุดตรวจใช้ตรวจว่าขาตั้งไฟ/กริปไม่ไปปนกับรายการไฟ
+      groupOfRow, groupLabelTh, groupsInCatalogue, resolveTab,
+    },
   };
 })();
 
