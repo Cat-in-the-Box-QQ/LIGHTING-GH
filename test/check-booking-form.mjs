@@ -861,6 +861,64 @@ console.log('\n[26] หน้าคลังต้องแยกป้ายข
     /subType: String\(row\.type/.test(demoSrc) && /subType: String\(row\.category/.test(demoSrc));
 }
 
+// ===========================================================================
+// ชื่อรายการในใบจองต้องเป็น "ชื่อจริง" ไม่ใช่ id
+// ---------------------------------------------------------------------------
+// บั๊กจริงที่ผู้ใช้เจอ: กดปุ่ม "จอง" บนการ์ดอุปกรณ์ (หรือ "จองชุดนี้" ใน Set Builder)
+// แล้วใบจองขึ้นว่า "fixture id 12" แทนชื่ออุปกรณ์
+// ต้นเหตุ: ลิงก์ส่งมาได้แค่ชนิดกับ id (booking.html?book=fixture-12) ฟอร์มจึงใส่ชื่อ
+// ชั่วคราวเป็น "fixture id 12" ไว้ก่อน แล้ว "ไม่เคยเติมชื่อจริง" หลังโหลดคลังเสร็จ
+// ชื่อปลอมนั้นยังถูกส่งเข้า create_booking() ด้วย ซึ่งฝั่ง SQL เอาไปใช้ในข้อความ
+// error — ผู้ใช้จึงเจอ id แทนชื่อทั้งบนจอและในข้อความปฏิเสธ
+// ===========================================================================
+console.log('\n[27] ใบจองต้องเติมชื่อจริงให้รายการที่ติดมากับลิงก์ (ห้ามโชว์เป็น id)');
+{
+  const sbx = makeSandbox();
+  await sbx.win.BookingForm.open({ date: '2026-11-20', items: [{ itemType: 'fixture', itemId: 1, quantity: 2 }] });
+  const body = bodyHtmlOf(sbx);
+  ok('ใบจองโชว์ชื่อจริงจากคลัง', body.includes('Aladdin Bi-Flex 1'), body.slice(0, 0));
+  ok('ใบจองไม่โชว์ "fixture id 1"', !body.includes('fixture id 1'));
+  ok('ใบจองไม่โชว์ id แบบย่อ "#1" ด้วย', !/>[^<]*#1[^0-9]/.test(body));
+
+  // ผ่าน itemsFromParam (ลิงก์จริงจากการ์ด: booking.html?book=fixture-1,accessory-3*2)
+  const fromLink = sbx.win.BookingForm.itemsFromParam('fixture-1,accessory-3*2');
+  ok('ลิงก์ส่งมาได้แค่ชนิด+จำนวน+id (ไม่มีชื่อ) — ฟอร์มต้องไปหาชื่อเอง',
+    fromLink.every((it) => !it.itemName), JSON.stringify(fromLink));
+  const sbx2 = makeSandbox();
+  await sbx2.win.BookingForm.open({ date: '2026-11-20', items: fromLink });
+  const body2 = bodyHtmlOf(sbx2);
+  ok('ทั้งสองรายการได้ชื่อจริง', body2.includes('Aladdin Bi-Flex 1') && body2.includes('5 m Extension Cable'), body2.slice(0, 0));
+  ok('ไม่มี "accessory id 3" โผล่ในใบจอง', !body2.includes('accessory id 3'));
+
+  // ชื่อที่ส่งลงฐานข้อมูลต้องเป็นชื่อจริง (SQL ใช้ชื่อนี้ในข้อความ error)
+  sbx2.doc.body.children[0].fire('input', { target: { getAttribute: (k) => ({ 'data-bk': 'job' }[k] ?? null), value: 'กองถ่ายทดสอบ', tagName: 'INPUT' } });
+  click(sbx2, 'submit');
+  await new Promise((r) => global.setTimeout(r, 5));
+  const sent = sbx2.rpcCalls[0]?.args?.p_items || [];
+  ok('ส่ง 2 รายการ', sent.length === 2, JSON.stringify(sent));
+  ok('item_name รายการแรกเป็นชื่อจริง ไม่ใช่ id', sent[0]?.item_name === 'Aladdin Bi-Flex 1', JSON.stringify(sent[0]));
+  ok('item_name รายการที่สองเป็นชื่อจริง ไม่ใช่ id', sent[1]?.item_name === '5 m Extension Cable', JSON.stringify(sent[1]));
+  ok('ไม่มี item_name ไหนเป็นรูป "<ชนิด> id <เลข>"', !sent.some((l) => /^(fixture|accessory) id \d+$/.test(String(l.item_name))),
+    JSON.stringify(sent.map((l) => l.item_name)));
+
+  // เปิดซ้ำ (กด "จองชุดนี้" หลายชุด) ก็ต้องเติมชื่อให้รายการใหม่ด้วย
+  const sbx3 = makeSandbox();
+  await sbx3.win.BookingForm.open({ date: '2026-11-20', items: [{ itemType: 'fixture', itemId: 1, quantity: 1 }] });
+  await sbx3.win.BookingForm.open({ date: '2026-11-20', items: [{ itemType: 'accessory', itemId: 3, quantity: 1 }] });
+  const body3 = bodyHtmlOf(sbx3);
+  ok('เปิดซ้ำ: รายการเดิมยังเป็นชื่อจริง', body3.includes('Aladdin Bi-Flex 1'));
+  ok('เปิดซ้ำ: รายการที่เพิ่มทีหลังก็ต้องได้ชื่อจริง (คลังโหลดอยู่แล้ว)',
+    body3.includes('5 m Extension Cable'), body3.slice(0, 0));
+  ok('เปิดซ้ำ: ไม่มี "accessory id 3" โผล่', !body3.includes('accessory id 3'));
+
+  // ของที่ถูกลบออกจากคลังไปแล้ว ต้อง "ไม่เดาชื่อ" — บอกตรง ๆ ว่าเป็น id ตามเดิม
+  const sbx4 = makeSandbox();
+  await sbx4.win.BookingForm.open({ date: '2026-11-20', items: [{ itemType: 'fixture', itemId: 999, quantity: 1 }] });
+  const body4 = bodyHtmlOf(sbx4);
+  ok('ของที่หาไม่เจอในคลังยังถูกรายงานเป็น id ตรง ๆ (ไม่เดาชื่อเอง)', body4.includes('fixture id 999'), body4.slice(0, 0));
+  ok('และบอกผู้ใช้ว่าถูกนำออกจากใบจองแล้ว', body4.includes('ไม่พบในคลังตอนนี้'));
+}
+
 // ---------------------------------------------------------------------------
 console.log(`\nผ่าน ${pass} ข้อ`);
 if (fails.length) {

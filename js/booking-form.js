@@ -141,6 +141,18 @@ const BookingForm = (() => {
       st.today = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : '';
       if (!st.date) st.date = st.today || '';
 
+      // เติม "ชื่อจริง" ให้รายการที่ติดมากับลิงก์จากหน้าอื่น
+      // (กด จอง บนการ์ด = booking.html?book=fixture-12 · กด จองชุดนี้ ใน Set Builder)
+      // ตอนนั้นยังไม่ได้โหลดคลัง จึงรู้แค่ชนิดกับ id และต้องใส่ชื่อชั่วคราวเป็น
+      // "fixture id 12" ไว้ก่อน — พอโหลดคลังเสร็จแล้วต้องเติมชื่อจริงให้ทันที
+      // ไม่งั้นใบจองจะโชว์เป็น id และชื่อที่ส่งเข้า create_booking() ก็เป็น id ไปด้วย
+      // (ฝั่ง SQL เอา item_name ไปใช้ในข้อความ error เช่น "จองเกินจำนวนที่มี — fixture id 12 …"
+      //  ผู้ใช้จึงเจอ id แทนชื่อทั้งบนจอและในข้อความปฏิเสธ)
+      st.lines.forEach((line) => {
+        const c = st.byKey.get(key(line.itemType, line.itemId));
+        if (c && c.itemName) line.itemName = c.itemName;
+      });
+
       // รายการที่ถูกส่งมาจากหน้าอื่น (เช่นกด "จอง" ที่การ์ดอุปกรณ์) ต้องมีอยู่จริงในคลัง
       // ถ้าไม่มี (ของถูกลบ/ซ่อน) จะไม่เดา — แจ้งตรง ๆ ให้ผู้ใช้เลือกใหม่
       const unknown = [...st.lines.values()].filter((l) => !st.byKey.has(key(l.itemType, l.itemId)));
@@ -773,10 +785,13 @@ const BookingForm = (() => {
       (opts && opts.items ? opts.items : []).forEach((it) => {
         const type = it.itemType === 'accessory' ? 'accessory' : 'fixture';
         const id = Number(it.itemId);
+        // เปิดซ้ำแปลว่าคลังโหลดเสร็จแล้ว จึงหยิบชื่อจริงมาใช้ได้ทันที
+        // (ลิงก์จากการ์ดส่งมาได้แค่ชนิดกับ id — ดูคำอธิบายใน loadAll())
+        const known = st.byKey.get(key(type, id));
         st.lines.set(key(type, id), {
           itemType: type,
           itemId: id,
-          itemName: it.itemName || `${type} id ${id}`,
+          itemName: (known && known.itemName) || it.itemName || `${type} id ${id}`,
           quantity: Math.max(num(it.quantity, 1), 1),
           note: it.note || '',
         });
@@ -794,6 +809,7 @@ const BookingForm = (() => {
       st.lines.set(key(type, id), {
         itemType: type,
         itemId: id,
+        // ชื่อชั่วคราว — loadAll() จะเติมชื่อจริงจากคลังให้ทันทีที่โหลดเสร็จ
         itemName: it.itemName || `${type} id ${id}`,
         quantity: Math.max(num(it.quantity, 1), 1),
         note: it.note || '',

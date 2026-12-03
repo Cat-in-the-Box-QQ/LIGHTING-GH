@@ -84,5 +84,48 @@ union all
 -- ขึ้นว่า "ยังไม่ระบุจำนวน — จองไม่ได้" ตามกติกาเดิม
 -- =============================================================================
 
--- ตรวจหลังรัน: ต้องเห็น sub_type ครบทั้งสองตาราง และกลุ่มไฟต้องยังเป็น 52 แถว
+-- -----------------------------------------------------------------------------
+-- ต่อ: v_item_availability ก็ต้องมี sub_type ด้วย
+-- -----------------------------------------------------------------------------
+-- js/booking-store.js อ่านจาก v_item_availability (ไม่ใช่ v_item_stock) เพื่อทำ
+-- stock pill บนการ์ดอุปกรณ์และรายการในแผงจัดการใบจองของ admin
+-- ถ้า view ตัวนี้ไม่มี sub_type แผงแก้ใบจองจะบอกได้แค่ว่า "อุปกรณ์ / อุปกรณ์เสริม"
+-- แต่บอกไม่ได้ว่าเป็นขาตั้งไฟหรือกริป
+--
+-- เพิ่มคอลัมน์ sub_type ต่อท้ายสุด (หลัง out_count) ตามกติกาของ create or replace view
+-- และคงนิยามเดิมของทุกคอลัมน์ไว้ทุกตัวอักษร
+-- -----------------------------------------------------------------------------
+
+create or replace view public.v_item_availability as
+ with items as (
+   select v.item_type, v.item_id, v.item_name, v.stock, v.hidden, v.sub_type
+     from public.v_item_stock v
+ ), booked as (
+   select bi.item_type, bi.item_id,
+          sum(greatest(bi.quantity - coalesce(bi.returned_quantity, 0), 0)) as qty,
+          sum(greatest(bi.quantity - coalesce(bi.returned_quantity, 0), 0))
+              filter (where b.status in ('checked_out','overdue')) as out_qty
+     from public.booking_items bi
+     join public.bookings b on b.id = bi.booking_id
+    where b.status <> 'cancelled'
+      and (b.booking_date = public.biz_today() or b.status = 'overdue')
+    group by bi.item_type, bi.item_id
+ )
+ select i.item_type,
+        i.item_id,
+        coalesce(nullif(btrim(i.item_name), ''), (i.item_type || ' id ') || i.item_id) as item_name,
+        i.stock,
+        coalesce(b.qty, 0)::integer as booked,
+        case when i.stock is null then null::integer
+             else greatest(i.stock - coalesce(b.qty, 0)::numeric, 0::numeric)::integer end as available,
+        (i.stock is null) as stock_unknown,
+        i.hidden,
+        coalesce(b.out_qty, 0)::integer as out_count,
+        i.sub_type                                    -- ใหม่ (ต่อท้ายสุด)
+   from items i
+   left join booked b on b.item_type = i.item_type and b.item_id = i.item_id;
+
+-- ตรวจหลังรัน: จำนวนแถวและยอด booked/out_count ต้องเท่าเดิม และมี sub_type ครบ
 -- select item_type, sub_type, count(*) from public.v_item_stock group by 1, 2 order by 1, 3 desc;
+-- select item_type, sub_type, count(*), sum(booked), sum(out_count)
+--   from public.v_item_availability group by 1, 2 order by 1, 3 desc;
