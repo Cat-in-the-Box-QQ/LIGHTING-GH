@@ -305,41 +305,79 @@ console.log('\n[3] ประตูหมุนในเบราว์เซอ�
 //   "ไม่ error แต่ผิด" มาแล้ว คือวาดการ์ดก่อนที่ ItemGroups จะโหลดหมวดเสร็จ
 //   -> ได้หมวดตั้งต้นค้างอยู่บนจอทั้งที่ admin ตั้งชื่อใหม่ไว้แล้ว
 // ---------------------------------------------------------------------------
-console.log('\n[4] หมวดหมู่ใหญ่บนหน้าคลังจริง (equipment.html + index.html)');
+// ---------------------------------------------------------------------------
+// [4] แผงกรองแบบติ๊กบนหน้าเว็บจริง — ต้องรันสคริปต์ที่ฝังในหน้าด้วย (runBoot: true)
+//
+// ทำไมต้องตรวจในเบราว์เซอร์จำลองทั้งที่มี check-item-categories.mjs อยู่แล้ว:
+//   แผงกรองและป้ายบนการ์ดอยู่ใน <script> ที่ฝังใน equipment.html ซึ่งชุดตรวจอื่น
+//   แตะไม่ถึง และจุดนี้เคยพังแบบ "ไม่ error แต่ผิด" มาแล้วสองครั้ง —
+//   (1) วาดการ์ดก่อน ItemGroups โหลดหมวดเสร็จ (2) ป้ายข้อมูลถูกพจนานุกรม i18n แปลทับ
+//   รอบนี้เปลี่ยนตัวกรองจาก dropdown เป็นกลุ่มติ๊กถูก จึงตรวจทั้ง "ของเก่าหายจริง"
+//   และ "ของใหม่ทำงานจริง" (ติ๊กแล้วรายการเปลี่ยน, OR ในกลุ่ม / AND ข้ามกลุ่ม)
+// ---------------------------------------------------------------------------
+console.log('\n[4] แผงกรองแบบติ๊กบนหน้าคลังจริง (equipment.html)');
 {
-  // โหมด EN จงใจ: ชื่อหมวด "ริก" / "อุปกรณ์ไฟ" / "กล้อง" ไม่มีในพจนานุกรม i18n
-  // ถ้าป้ายไม่ได้มาจาก label_en ในฐานข้อมูล (หรือลืมใส่ data-i18n-skip) จะเห็นภาษาไทย
-  // ค้างอยู่ในตัวเลือกทันที — เป็นหลักฐานว่าชื่อหมวดไม่ได้ถูกแปลโดยโค้ด
+  // โหมด EN จงใจ: ชื่อหมวด/แบรนด์/ชนิดเป็น "ข้อมูล" ไม่ใช่ข้อความในพจนานุกรม
+  // ถ้าแผงกรองปล่อยป้ายให้ i18n แปล จะเห็นคำแปลมั่ว ๆ ทันที เช่น มี -> has, ไม่มี -> None
   const { dom, errs } = loadPage('equipment.html', { runBoot: true, lang: 'en' });
-  await settle(1600);
+  await settle(1800);
   const w = dom.window;
   const d = w.document;
   ok('equipment.html: สคริปต์ฝังในหน้าไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
 
-  const sel = d.getElementById('fCategoryKey');
-  ok('มีช่องกรอง "หมวดหมู่" จริงในหน้า', !!sel);
-  // stub Supabase คืนแถวว่าง -> ItemGroups ถอยไปใช้หมวดตั้งต้น 6 หมวด (ไม่ใช่ 0)
-  ok('ตัวเลือกถูกเติมจากหมวด (ไม่ใช่เหลือแค่ "ทั้งหมด")',
-    !!sel && sel.options.length === 7, sel ? String(sel.options.length) : 'ไม่มีช่อง');
-  ok('ตัวเลือกแรกยังเป็น "ทั้งหมด" value ว่าง (ตัวแปล i18n ผูกกับ option ตัวนี้)',
-    !!sel && sel.options[0].value === '' && /All|ทั้งหมด/.test(sel.options[0].textContent),
-    sel ? sel.options[0].textContent : '');
-  ok('★ ชื่อหมวดในตัวเลือกเป็นอังกฤษครบทุกหมวด (มาจาก label_en ไม่ใช่พจนานุกรม)',
-    !!sel && JSON.stringify([...sel.options].map((o) => o.textContent))
-      === JSON.stringify(['All', 'Lights', 'Stands & Lighting Support', 'Grip', 'Rigging', 'Camera', 'Other']),
-    sel ? [...sel.options].map((o) => o.textContent).join('/') : '');
-  ok('★ ไม่มีชื่อไทยค้างในตัวเลือกหมวด (ริก/อุปกรณ์ไฟ ไม่มีในพจนานุกรม — ต้องมาจากฐานข้อมูล)',
-    !!sel && ![...sel.options].some((o) => THAI_RE.test(o.textContent)),
-    sel ? [...sel.options].filter((o) => THAI_RE.test(o.textContent)).map((o) => o.textContent).join('/') : '');
-  ok('★ ชื่อหมวดมี data-i18n-skip ทุกตัว (กันพจนานุกรมแปลทับชื่อที่ admin ตั้งเอง)',
-    !!sel && [...sel.options].filter((o) => o.value).every((o) => o.hasAttribute('data-i18n-skip')));
+  // ---- (ก) ตัวกรองแบบ dropdown เดิมต้องหายจริง ----
+  const goneIds = ['fCategoryKey', 'fType', 'fBrand', 'fIP'];
+  ok('★ ไม่มี dropdown ตัวกรองแบบเดิมเหลืออยู่ (ชนิดข้อมูล/หมวดหมู่/แบรนด์/IP)',
+    goneIds.every((id) => !d.getElementById(id)), goneIds.filter((id) => d.getElementById(id)).join('/'));
+  const panelText = () => (d.getElementById('facetPanel') || { textContent: '' }).textContent;
+  ok('★ ไม่มีคำว่า "ชนิดข้อมูล" เหลือในแผงกรอง (ผู้ใช้ขอให้เอาออก ใช้ "ประเภท" แทน)',
+    !/ชนิดข้อมูล|Data type/i.test(panelText()), panelText().slice(0, 90));
+  // ตัวเลือกที่ยังต้องอยู่คือ "เรียงลำดับ" กับ "จำนวนต่อหน้า" — ไม่ใช่ตัวกรอง
+  ok('แต่ตัวเรียงลำดับกับจำนวนต่อหน้ายังอยู่ (ไม่ได้ลบเพลิน)',
+    !!d.getElementById('fSort') && !!d.getElementById('fPageSize'));
 
-  // resultCount คือจำนวนจริงทั้งชุด — .col-6 นับได้แค่หน้าแรกของ pagination (12 ใบ)
+  // ---- (ข) แผงกรองใหม่: กลุ่มติ๊กถูก + นับจำนวน ----
+  const boxes = [...d.querySelectorAll('#facetPanel [data-facet-box]')];
+  const keys = boxes.map((b) => b.getAttribute('data-facet-box'));
+  ok('★ วาดกลุ่มกรองครบทั้ง 10 กลุ่มตามลำดับที่กำหนด',
+    JSON.stringify(keys) === JSON.stringify(
+      ['categoryKey', 'category', 'brand', 'ip', 'wireless', 'color', 'battery', 'inStock', 'maxWeight', 'maxPower']),
+    keys.join('/'));
+  ok('★ ไม่มี <select> เหลือในแผงกรอง — ทุกอย่างเป็นช่องติ๊กหรือช่องตัวเลข',
+    !d.querySelector('#facetPanel select'));
+  const opts = [...d.querySelectorAll('#facetPanel .facet-opt')];
+  ok('★ มีตัวเลือกให้ติ๊กจริง (ชนิด + แบรนด์ + หมวดหมู่ รวมกัน)', opts.length > 20, String(opts.length));
+  ok('★ ทุกตัวเลือกโชว์จำนวนของข้างชื่อ (ผู้ใช้ขอให้มีนับ)',
+    opts.every((l) => /^\d+$/.test((l.querySelector('.facet-opt-n') || {}).textContent || '')));
+  ok('★ ป้ายกลุ่มเป็นอังกฤษครบ (มาจาก labelEn ในโค้ด ไม่ใช่พจนานุกรม)',
+    JSON.stringify([...d.querySelectorAll('#facetPanel .facet-name')].map((e) => e.textContent.trim()))
+      === JSON.stringify(['Category', 'Type', 'Brand', 'IP Rating', 'Wireless', 'Color capability', 'Battery powered', 'In stock']),
+    [...d.querySelectorAll('#facetPanel .facet-name')].map((e) => e.textContent.trim()).join('/'));
+  ok('★ ป้ายกลุ่มตัวเลขแปลแล้ว + placeholder เป็นอังกฤษ',
+    JSON.stringify([...d.querySelectorAll('#facetPanel .facet-num-label')].map((e) => e.textContent.trim()))
+      === JSON.stringify(['Max weight', 'Max power draw'])
+      && d.getElementById('facetNum-maxWeight').getAttribute('placeholder') === 'e.g. 5',
+    d.getElementById('facetNum-maxWeight') ? d.getElementById('facetNum-maxWeight').getAttribute('placeholder') : '-');
+  ok('★ ไม่มีภาษาไทยหลงในแผงกรอง (ชื่อหมวด/แบรนด์เป็นข้อมูล ต้องยกเว้นพจนานุกรม)',
+    !THAI_RE.test(panelText()), (panelText().match(/[ก-๙]+/g) || []).slice(0, 6).join('/'));
+  ok('★ ป้ายทุกตัวที่มาจากข้อมูลมี data-i18n-skip (กันพจนานุกรมแปลทับชื่อที่ admin ตั้งเอง)',
+    [...d.querySelectorAll('#facetPanel .facet-opt-name, #facetPanel .facet-name, #facetPanel .facet-num-label')]
+      .every((e) => e.hasAttribute('data-i18n-skip')));
+  ok('★ ป้าย Wireless ไม่ถูกพจนานุกรมแปลมั่ว (ต้องเป็น Yes/CRMX/No ไม่ใช่ has/None)',
+    JSON.stringify([...d.querySelectorAll('[data-facet-box="wireless"] .facet-opt-name')].map((e) => e.textContent.trim()).sort())
+      === JSON.stringify(['CRMX', 'No', 'Yes']),
+    [...d.querySelectorAll('[data-facet-box="wireless"] .facet-opt-name')].map((e) => e.textContent.trim()).join('/'));
+  ok('★ ตัวเลือกมากกว่า 8 ตัวถูกพับไว้หลังปุ่ม "more" (แผงไม่ยาวเป็นหางว่าว)',
+    !!d.querySelector('[data-facet-toggle-more="brand"]') && /more/i.test(d.querySelector('[data-facet-toggle-more="brand"]').textContent),
+    d.querySelector('[data-facet-toggle-more="brand"]') ? d.querySelector('[data-facet-toggle-more="brand"]').textContent : 'ไม่มีปุ่ม');
+
+  // ---- (ค) กริยาจริง: ติ๊กแล้วรายการต้องเปลี่ยน ----
+  // resultCount คือจำนวนจริงทั้งชุด — .fixture-card นับได้แค่หน้าแรกของ pagination
   const rc = () => Number((d.getElementById('resultCount').textContent.match(/(\d+)/) || [0, 0])[1]);
+  const cards = () => [...d.querySelectorAll('.fixture-card')];
   const total = rc();
   ok('การ์ดวาดขึ้นจริงจาก data/*.json', total > 50, String(total));
 
-  // ป้ายหมวดอยู่บนการ์ดใน <div class="small mb-2"><div><strong>…</strong></div>
   const catLabels = () => [...d.querySelectorAll('.fixture-card .card-body > div.small > div > strong')]
     .map((e) => e.textContent.trim());
   ok('★ ป้ายบนการ์ดเป็นชื่อหมวด (ภาษาอังกฤษ) ไม่ใช่ "Fixture" แบบเดิม',
@@ -347,26 +385,85 @@ console.log('\n[4] หมวดหมู่ใหญ่บนหน้าคล�
       && !catLabels().some((t) => THAI_RE.test(t)),
     [...new Set(catLabels())].slice(0, 6).join('/'));
 
-  // กรองจริง — เปลี่ยนค่าแล้วต้องยิง event change เอง (jsdom ไม่ทำให้)
-  sel.value = 'rig';
-  sel.dispatchEvent(new w.Event('change', { bubbles: true }));
-  await settle(500);
-  ok('เลือกหมวด "ริก" (ยังไม่มีของในข้อมูลตัวอย่าง) → 0 รายการ ไม่ใช่ค้างของเดิม',
-    rc() === 0, String(rc()));
+  const countsOf = (key) => [...d.querySelectorAll(`[data-facet-box="${key}"] input[data-facet]`)]
+    .map((i) => ({ v: i.value, n: Number(i.closest('label').querySelector('.facet-opt-n').textContent) }));
+  const cats = countsOf('categoryKey');
+  ok('★ กติกาใหม่: อิเล็กทอนิค + ของแต่งแสง อยู่ในหมวด "ไฟ" หมด (นับได้เท่ากับทั้งคลัง)',
+    (cats.find((c) => c.v === 'light') || {}).n === total, JSON.stringify(cats));
+  ok('★ อีก 5 หมวดยังโชว์อยู่แม้จำนวนเป็น 0 (ให้เห็นว่ามีหมวดนี้แต่ไม่มีของ ไม่ใช่หายไปเฉย ๆ)',
+    cats.length === 6 && cats.filter((c) => c.n === 0).length === 5, JSON.stringify(cats));
+  ok('★ ตัวเลือกที่มี 0 รายการถูกทำเป็นจาง ๆ แต่ยังกดได้ (ไม่ disable จนผู้ใช้งง)',
+    [...d.querySelectorAll('[data-facet-box="categoryKey"] .facet-opt.is-zero')].length === 5
+      && [...d.querySelectorAll('[data-facet-box="categoryKey"] .facet-opt.is-zero input')].every((i) => !i.disabled));
+
+  // เปลี่ยนค่าแล้วต้องยิง event change เอง (jsdom ไม่ทำให้)
+  const tick = (key, value) => {
+    const box = d.querySelector(`[data-facet-box="${key}"]`);
+    const inp = [...box.querySelectorAll('input[data-facet]')].find((i) => i.value === value)
+      || (() => { const t = box.querySelector(`[data-facet-toggle-more="${key}"]`); if (t) t.click();
+        return [...box.querySelectorAll('input[data-facet]')].find((i) => i.value === value); })();
+    if (!inp) return false;
+    inp.checked = !inp.checked;
+    inp.dispatchEvent(new w.Event('change', { bubbles: true }));
+    return true;
+  };
+  const pillTexts = () => [...d.querySelectorAll('#facetPills .fpill')].map((b) => b.textContent.replace(/\s+/g, ' ').trim());
+
+  ok('ติ๊กหมวด "ริก" (ยังไม่มีของในข้อมูลตัวอย่าง) ได้จริง', tick('categoryKey', 'rig'));
+  await settle(400);
+  ok('★ ติ๊กหมวดที่ไม่มีของ → 0 รายการ ไม่ใช่ค้างของเดิม', rc() === 0, String(rc()));
   ok('และขึ้นข้อความบอก ไม่ปล่อยหน้าขาว', /No items match|ไม่พบข้อมูล/.test(d.body.textContent));
   ok('ข้อความนั้นแปลเป็นอังกฤษแล้ว', /No items match/.test(d.body.textContent),
     d.body.textContent.match(/ไม่พบข้อมูล[^\n]{0,30}/) ? 'ยังมีภาษาไทย' : '');
+  ok('★ สิ่งที่ติ๊กไว้โผล่เป็นแถบ chip ให้เห็น + มีปุ่มล้างทั้งหมด',
+    pillTexts().some((t) => /Rigging/.test(t)) && pillTexts().some((t) => /Clear all/i.test(t)),
+    pillTexts().join(' | '));
 
-  sel.value = 'light';
-  sel.dispatchEvent(new w.Event('change', { bubbles: true }));
-  await settle(500);
-  ok('เลือกหมวด "ไฟ" → ได้ของกลับคืนมา', rc() > 0 && rc() < total, `${rc()} / ${total}`);
+  ok('ยกเลิก "ริก" แล้วติ๊ก "ไฟ"', tick('categoryKey', 'rig') && tick('categoryKey', 'light'));
+  await settle(400);
+  ok('★ ติ๊กหมวด "ไฟ" → ได้ของครบทั้งคลัง (ตามกติกาใหม่)', rc() === total, `${rc()} / ${total}`);
 
-  const reset = d.getElementById('fReset');
-  reset.click();
-  await settle(500);
-  ok('ล้างตัวกรองแล้วช่องหมวดกลับเป็นค่าว่าง', sel.value === '', sel.value);
-  ok('และรายการกลับมาครบเท่าเดิม', rc() === total, `${rc()} / ${total}`);
+  ok('ติ๊กแบรนด์ Aputure (ซ้อนกับหมวดไฟ = AND ข้ามกลุ่ม)', tick('brand', 'Aputure'));
+  await settle(400);
+  const afterBrand = rc();
+  ok('★ AND ข้ามกลุ่ม: จำนวนลดลง', afterBrand > 0 && afterBrand < total, `${afterBrand} / ${total}`);
+  ok('★ ทุกการ์ดที่เหลือเป็น Aputure จริง', cards().length > 0 && cards().every((c) => /Aputure/.test(c.textContent)));
+  ok('★ URL ถูกเขียนตาม (แชร์ลิงก์แล้วได้ผลลัพธ์เดิม)', /[?&]brand=Aputure/.test(w.location.search), w.location.search);
+
+  ok('ติ๊กแบรนด์ Astera เพิ่ม (กลุ่มเดียวกัน = OR)', tick('brand', 'Astera'));
+  await settle(400);
+  const afterOr = rc();
+  ok('★ OR ในกลุ่มเดียวกัน: จำนวนเพิ่มขึ้น', afterOr > afterBrand, `${afterOr} > ${afterBrand}`);
+
+  // ปิดทีละตัวจาก chip — ทางที่ผู้ใช้ใช้บ่อยที่สุด
+  const asteraPill = [...d.querySelectorAll('#facetPills .fpill')].find((b) => /Astera/.test(b.textContent));
+  ok('★ chip ของ Astera มีอยู่ให้กดปิด', !!asteraPill, pillTexts().join(' | '));
+  if (asteraPill) asteraPill.click();
+  await settle(400);
+  ok('★ กด ✕ ที่ chip แล้วกลับมานับเท่าเดิม', rc() === afterBrand, `${rc()} / ${afterBrand}`);
+
+  const clearAll = [...d.querySelectorAll('#facetPills .fpill')].find((b) => /Clear all/i.test(b.textContent));
+  ok('★ ปุ่มล้างทั้งหมดอยู่ในแถบ chip', !!clearAll, pillTexts().join(' | '));
+  if (clearAll) clearAll.click();
+  await settle(400);
+  ok('★ ล้างทั้งหมด → รายการกลับมาครบและแถบ chip ซ่อน', rc() === total && d.getElementById('facetPills').hidden,
+    `${rc()} / ${total} hidden=${d.getElementById('facetPills').hidden}`);
+  ok('★ และ checkbox ทุกตัวถูกยกเลิกจริง (ไม่เหลือติ๊กค้างให้งง)',
+    [...d.querySelectorAll('#facetPanel input[data-facet]')].every((i) => !i.checked));
+
+  // ช่องตัวเลข: หน่วง 350ms แล้วค่อยกรอง
+  const numW = d.getElementById('facetNum-maxWeight');
+  numW.value = '5';
+  numW.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await settle(600);
+  ok('★ กรองด้วยน้ำหนักไม่เกิน 5 kg ได้', rc() < total && /[?&]w=5/.test(w.location.search), `${rc()} ${w.location.search}`);
+  d.getElementById('fReset').click();
+  await settle(400);
+  // อ่านช่องตัวเลข "หลัง" reset ใหม่ — facet.render() สร้าง node ทั้งแผงใหม่ทุกครั้ง
+  // ถ้ายังถือ reference เก่าไว้จะได้ค่าเดิมติดมือมา ซึ่งไม่ใช่ความผิดของเว็บ
+  const numAfter = d.getElementById('facetNum-maxWeight');
+  ok('★ ปุ่มล้างตัวกรองหลักคืนค่าครบ (รวมช่องตัวเลข)',
+    rc() === total && numAfter && numAfter.value === '', `${rc()} "${numAfter ? numAfter.value : '-'}"`);
   dom.window.close();
 }
 
@@ -388,8 +485,11 @@ console.log('\n[4] หมวดหมู่ใหญ่บนหน้าคล�
   ok('★ สรุปเป็นชื่อหมวด ไม่ใช่ Fixture/Controller/Power',
     names.includes('Lights') && !names.includes('Fixture') && !names.some((n) => THAI_RE.test(n)),
     names.join('/'));
-  ok('★ เรียงตาม sort_order — Lights มาก่อน Stands & Lighting Support',
-    names.indexOf('Lights') < names.indexOf('Stands & Lighting Support'), names.join('/'));
+  // กติการอบ 13: อิเล็กทอนิคกับของแต่งแสงถูกย้ายเข้า "ไฟ" หมด แถวสรุปจึงเหลือแถวเดียว
+  // (ของที่ยังไม่มีในคลังจริง ๆ จะไม่ถูกวาดเป็นแถว 0 ให้รกหน้าแรก)
+  ok('★ สรุปเหลือหมวดเดียวคือ Lights และนับได้ครบทุกชิ้น',
+    names.length === 1 && names[0] === 'Lights' && /\d{2,}/.test(items[0].textContent),
+    names.join('/') + ' | ' + items[0].textContent.trim().replace(/\s+/g, ' '));
   const hrefs = items.map((li) => (li.querySelector('a') || {}).getAttribute?.('href') || '');
   ok('★ ลิงก์ไป equipment.html?cat=<key> (ไม่ใช่ ?type= แบบเดิม)',
     hrefs.length > 0 && hrefs.every((h) => /^equipment\.html\?cat=[a-z]+$/.test(h)), hrefs.join('/'));

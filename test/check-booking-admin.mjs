@@ -618,8 +618,10 @@ console.log('\n[15] แผงแก้ใบจองต้องบอก "ช�
     I.itemGroupLabel({ itemType: 'fixture', itemId: 13 }));
   ok('ไฟธรรมดาได้ป้ายหมวด "ไฟ"', I.itemGroupLabel({ itemType: 'fixture', itemId: 1 }) === 'ไฟ',
     I.itemGroupLabel({ itemType: 'fixture', itemId: 1 }));
-  ok('แถวตาราง accessories ได้ป้ายหมวดตั้งต้นของมัน = "อุปกรณ์ไฟ"',
-    I.itemGroupLabel({ itemType: 'accessory', itemId: 3 }) === 'อุปกรณ์ไฟ',
+  // รอบ 13: ของจากตาราง accessories ไม่มีชนิดให้เดา (storeSubType ว่าง) จึงถอยไปใช้
+  // ค่าตั้งต้นของตาราง = "ไฟ" (ของแต่งแสง/สาย/PSU ทั้งหมดเป็นของติดโคม ไม่ใช่ขาตั้ง)
+  ok('แถวตาราง accessories ได้ป้ายหมวดตั้งต้นของมัน = "ไฟ"',
+    I.itemGroupLabel({ itemType: 'accessory', itemId: 3 }) === 'ไฟ',
     I.itemGroupLabel({ itemType: 'accessory', itemId: 3 }));
   ok('ของที่ไม่รู้จักก็ไม่พัง (กลับกลุ่มตั้งต้น)', I.itemGroupLabel({ itemType: 'fixture', itemId: 'x' }) === 'ไฟ');
 

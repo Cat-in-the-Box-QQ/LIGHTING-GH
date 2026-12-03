@@ -1,0 +1,463 @@
+// js/facet-filter.js
+// ---------------------------------------------------------------------------
+// ตัวกรองแบบ "ติกรายการ" (facet + checkbox + นับจำนวน + แถบตัวกรองที่เลือกไว้)
+//
+// ผู้ใช้ขอ (รอบ 13): "เอาชนิดข้อมูลออก ใช้ประเภทแทน · ปรับให้ใช้ตัวค้นหาใช้งานง่าย
+// กว่านี้ หรือแบบติกรายการ" — จึงเปลี่ยนจาก dropdown ทีละค่า 12 ตัวเรียงกัน
+// เป็นกลุ่ม checkbox ที่
+//   · เห็นทุกตัวเลือกพร้อมจำนวนของจริงก่อนติ๊ก  -> ไม่เสียเวลาเลือกแล้วเจอหน้าว่าง
+//   · ติ๊กได้หลายตัวพร้อมกัน                     -> ใน facet เดียวกัน = OR, ข้าม facet = AND
+//   · ตัวที่ติ๊กอยู่โผล่เป็นป้าย ✕ เหนือตาราง     -> เห็นทันทีว่ากำลังกรองอะไร
+//                                                     และกดลบทีละตัวได้โดยไม่ต้องเปิดแผง
+//
+// ไฟล์นี้ "ไม่รู้จัก" ข้อมูลอุปกรณ์เลย — เป็นแค่กลไกวาด/เก็บสถานะ/นับ
+// หน้าเว็บส่ง 3 ฟังก์ชันเข้ามา (ดู create()):
+//   filter(items, state, ignoreKey)  -> รายการที่ผ่านตัวกรอง (ข้าม ignoreKey ไว้)
+//   valuesOf(item, key)              -> ค่าของ item ต่อหนึ่ง facet (เป็นชุด)
+//   facets()                         -> โครง facet ที่จะวาด (อ่านใหม่ทุกรอบ)
+// จึงใช้ซ้ำได้ทั้งหน้าคลัง หน้า inventory และหน้าอื่น
+//
+// กติกาสำคัญ:
+//   · นับจำนวนจาก "ผลของ facet อื่นทั้งหมด" ไม่ใช่จากคลังทั้งก้อน
+//     ไม่งั้นตัวเลขจะบอกว่ามี 22 รายการทั้งที่ติ๊กอย่างอื่นไว้แล้วหาไม่เจอสักตัว
+//   · ตัวเลือกที่นับได้ 0 ยังโชว์อยู่ (เป็นสีจาง) ไม่ซ่อน — ผู้ใช้จะได้เห็นว่า
+//     หมวด/แบรนด์นั้นมีอยู่จริงแค่ตอนนี้ไม่มีของตรงเงื่อนไข
+//   · ทุกครั้งที่สถานะเปลี่ยนจะเขียนลง URL ด้วย history.replaceState
+//     จึงแชร์ลิงก์ "ผลการค้นนี้" ให้คนอื่นได้ และกด back ไม่หลุด
+// ---------------------------------------------------------------------------
+window.FacetFilter = (function () {
+  'use strict';
+
+  function esc(value) {
+    return String(value === null || value === undefined ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // ---- ภาษา ---------------------------------------------------------------
+  // ป้ายในแผงกรองเลือกภาษาเองตรงนี้ "ไม่ผ่านพจนานุกรม i18n" ด้วยเหตุผลเดียวกับ
+  // ชื่อหมวดหมู่ใน js/item-groups.js คือตัวเลือกจำนวนมากเป็น "ข้อมูล"
+  // (แบรนด์ · ประเภท · ชื่อหมวดที่ admin ตั้งเอง) ซึ่งพจนานุกรมไม่มีทางตามทัน
+  // และคำสั้น ๆ อย่าง "มี" / "ไม่มี" ถ้าปล่อยให้พจนานุกรมแปล จะได้คำที่อ่านไม่รู้เรื่อง
+  // ในบริบทนี้ (เคยได้ "has" / "None" แทน "Yes" / "No")
+  // ทุก node ที่วาดจึงติด data-i18n-skip ไว้เสมอ
+  function isEn() {
+    const I = (typeof window !== 'undefined') ? window.I18N : null;
+    try { if (I && typeof I.isEn === 'function') return !!I.isEn(); } catch (e) { /* ใช้ไทย */ }
+    return false;
+  }
+
+  // { label, labelEn } -> ป้ายตามภาษาที่กำลังแสดง (ไม่มี labelEn ก็ใช้ label เดิม
+  // ซึ่งเป็นกรณีของข้อมูลอย่างชื่อแบรนด์/ชื่อประเภท ที่ไม่ต้องแปล)
+  function pickLabel(obj) {
+    if (obj === null || obj === undefined) return '';
+    if (typeof obj === 'string') return obj;
+    if (isEn() && obj.labelEn) return String(obj.labelEn);
+    return obj.label === undefined ? '' : String(obj.label);
+  }
+
+  // ข้อความของตัวแผงเอง (ไม่ใช่ข้อมูล) — มีสองภาษาให้เรียบร้อย
+  const TEXT = {
+    th: { more: (n) => `แสดงอีก ${n} ตัวเลือก`, less: 'ซ่อนตัวเลือก', clearAll: 'ล้างทั้งหมด', search: 'ค้น' },
+    en: { more: (n) => `Show ${n} more`, less: 'Show less', clearAll: 'Clear all', search: 'Search' },
+  };
+  function T() { return isEn() ? TEXT.en : TEXT.th; }
+
+  function asList(v) {
+    if (Array.isArray(v)) return v.map((x) => String(x)).filter(Boolean);
+    if (v === '' || v === null || v === undefined) return [];
+    return [String(v)];
+  }
+
+  // สถานะเปล่า — facets/nums เก็บเป็น "ชุดของค่าที่ติ๊ก" ไม่ใช่ค่าเดี่ยว
+  function emptyState(spec) {
+    const st = { q: '', facets: {}, nums: {} };
+    (spec || []).forEach((f) => {
+      if (f.type === 'number') st.nums[f.key] = '';
+      else st.facets[f.key] = [];
+    });
+    return st;
+  }
+
+  function cloneState(st) {
+    return {
+      q: st.q || '',
+      facets: Object.keys(st.facets || {}).reduce((o, k) => { o[k] = (st.facets[k] || []).slice(); return o; }, {}),
+      nums: Object.keys(st.nums || {}).reduce((o, k) => { o[k] = st.nums[k] || ''; return o; }, {}),
+    };
+  }
+
+  // จำนวน facet ที่กำลังติ๊กอยู่ (ใช้โชว์เป็นจุดนับบนหัวกลุ่ม)
+  function activeCount(st) {
+    let n = st.q ? 1 : 0;
+    Object.keys(st.facets || {}).forEach((k) => { n += (st.facets[k] || []).length; });
+    Object.keys(st.nums || {}).forEach((k) => { if (String(st.nums[k] || '').trim()) n += 1; });
+    return n;
+  }
+
+  function isEmpty(st) { return activeCount(st) === 0; }
+
+  // ---- URL <-> state -------------------------------------------------------
+  // ใช้ชื่อพารามิเตอร์สั้น ๆ ต่อ facet: cat= · type= · brand= · ip= · wireless= · color=
+  // หลายค่าคั่นด้วย "," (ค่าที่มี comma ในตัวจึงใช้ไม่ได้ — ชื่อแบรนด์/หมวดไม่มี comma อยู่แล้ว)
+  function toQuery(st, spec) {
+    const p = new URLSearchParams();
+    if (st.q) p.set('q', st.q);
+    (spec || []).forEach((f) => {
+      const param = f.param || f.key;
+      if (f.type === 'number') {
+        const v = String(st.nums[f.key] || '').trim();
+        if (v) p.set(param, v);
+        return;
+      }
+      const vals = (st.facets[f.key] || []).filter(Boolean);
+      if (vals.length) p.set(param, vals.join(','));
+    });
+    const s = p.toString();
+    return s ? `?${s}` : '';
+  }
+
+  function fromQuery(search, spec, fallbackState) {
+    const st = fallbackState || emptyState(spec);
+    const p = new URLSearchParams(search || '');
+    if (p.has('q')) st.q = p.get('q') || '';
+    (spec || []).forEach((f) => {
+      const param = f.param || f.key;
+      if (!p.has(param)) return;
+      const raw = String(p.get(param) || '').trim();
+      if (f.type === 'number') { st.nums[f.key] = raw; return; }
+      st.facets[f.key] = raw ? raw.split(',').map((v) => v.trim()).filter(Boolean) : [];
+    });
+    return st;
+  }
+
+  // legacy: ลิงก์เก่า ?type=stand / ?type=controller ยังต้องมีที่ไป
+  // ชนิดข้อมูลถูกถอดออกจากหน้าจอแล้ว จึงแปลเป็น "หมวดหมู่" ที่ใกล้ที่สุดให้
+  const LEGACY_TYPE_TO_CATEGORY = {
+    stand: 'support',
+    grip: 'grip',
+    controller: 'light',
+    power: 'light',
+    accessory: 'light',
+    fixture: 'light',
+  };
+
+  function applyLegacyParams(search, st, spec) {
+    const p = new URLSearchParams(search || '');
+    const t = String(p.get('type') || '').trim().toLowerCase();
+    if (!t) return st;
+    const hasCategoryFacet = (spec || []).some((f) => f.key === 'categoryKey');
+    if (!hasCategoryFacet) return st;
+    const key = LEGACY_TYPE_TO_CATEGORY[t];
+    if (!key) return st;
+    const cur = st.facets.categoryKey || [];
+    if (!cur.includes(key)) cur.push(key);
+    st.facets.categoryKey = cur;
+    return st;
+  }
+
+  // ---- วาดแผง facet ---------------------------------------------------------
+  function countOptions(opts, spec, state, facet) {
+    // นับจากผลของ facet "อื่น" ทั้งหมด — ตัวเองต้องถูกข้าม
+    let base;
+    try { base = opts.filter(opts.items(), state, facet.key); } catch (e) { base = []; }
+    const tally = new Map();
+    (base || []).forEach((item) => {
+      let vals = [];
+      try { vals = opts.valuesOf(item, facet.key) || []; } catch (e) { vals = []; }
+      vals.forEach((v) => { const k = String(v); tally.set(k, (tally.get(k) || 0) + 1); });
+    });
+    return tally;
+  }
+
+  function optionHtml(facet, opt, count, checked) {
+    const zero = count === 0;
+    return `<label class="facet-opt${zero ? ' is-zero' : ''}${checked ? ' is-on' : ''}">
+        <input type="checkbox" data-facet="${esc(facet.key)}" value="${esc(opt.value)}"${checked ? ' checked' : ''}>
+        <span class="facet-opt-name" data-i18n-skip>${esc(pickLabel(opt))}</span>
+        <b class="facet-opt-n" data-i18n-skip>${count}</b>
+      </label>`;
+  }
+
+  function facetHtml(opts, spec, state, facet) {
+    if (facet.type === 'number') {
+      const v = String(state.nums[facet.key] || '');
+      return `<div class="facet facet-num" data-facet-box="${esc(facet.key)}">
+        <label class="facet-num-label" data-i18n-skip for="facetNum-${esc(facet.key)}">${esc(pickLabel(facet))}</label>
+        <div class="facet-num-row">
+          <input type="number" class="form-control form-control-sm" id="facetNum-${esc(facet.key)}"
+                 data-facet-num="${esc(facet.key)}" value="${esc(v)}" min="0" step="any"
+                 placeholder="${esc(isEn() && facet.placeholderEn ? facet.placeholderEn : (facet.placeholder || ''))}">
+          <span class="facet-num-unit" data-i18n-skip>${esc(facet.unit || '')}</span>
+        </div>
+      </div>`;
+    }
+
+    const values = (typeof facet.values === 'function' ? facet.values() : facet.values) || [];
+    if (!values.length) return '';
+    const selected = asList(state.facets[facet.key]);
+    const tally = countOptions(opts, spec, state, facet);
+
+    // เรียงตาม "จำนวนของมากไปน้อย" แล้วค่อยตามตัวอักษร — ของที่ใช้บ่อยอยู่บนสุด
+    const rows = values.map((o) => ({ ...o, n: tally.get(String(o.value)) || 0 }))
+      .sort((a, b) => (b.n - a.n) || String(a.label).localeCompare(String(b.label)));
+
+    const limit = Number(facet.maxShown) || 8;
+    // ตัวที่ติ๊กไว้ต้องโชว์เสมอ แม้จะอยู่นอก 8 อันดับแรก (ไม่งั้นผู้ใช้หาไม่เจอว่าจะกดปิดที่ไหน)
+    const head = rows.slice(0, limit);
+    const tail = rows.slice(limit);
+    const forced = tail.filter((r) => selected.includes(String(r.value)));
+    const shown = forced.length ? [...head, ...forced] : head;
+    const hiddenCount = rows.length - shown.length;
+
+    const body = shown.map((r) => optionHtml(facet, r, r.n, selected.includes(String(r.value)))).join('');
+    const more = tail.filter((r) => !forced.includes(r));
+    const moreHtml = more.length
+      ? `<div class="facet-more-box" data-facet-more="${esc(facet.key)}" hidden>
+           ${more.map((r) => optionHtml(facet, r, r.n, selected.includes(String(r.value)))).join('')}
+         </div>
+         <button type="button" class="facet-more" data-facet-toggle-more="${esc(facet.key)}"
+                 data-more-label="${esc(T().more(more.length))}" aria-expanded="false"
+                 data-i18n-skip>${esc(T().more(more.length))}</button>`
+      : '';
+
+    const selBadge = selected.length ? `<span class="facet-sel" data-i18n-skip>${selected.length}</span>` : '';
+    // กลุ่มที่มีของติ๊กอยู่ต้องกางออกเสมอ — ไม่งั้นผู้ใช้เห็นป้ายแต่หาต้นทางไม่เจอ
+    const open = selected.length || facet.open !== false ? ' open' : '';
+    return `<details class="facet" data-facet-box="${esc(facet.key)}"${open}>
+        <summary><span class="facet-name" data-i18n-skip>${esc(pickLabel(facet))}</span>${selBadge}
+          <span class="facet-total" data-i18n-skip title="${esc(isEn() ? 'options with matches / all options' : 'ตัวเลือกที่มีของ / ทั้งหมด')}">${rows.reduce((a, r) => a + (r.n > 0 ? 1 : 0), 0)}/${rows.length}</span>
+        </summary>
+        <div class="facet-body">${body}${moreHtml}</div>
+      </details>`;
+  }
+
+  function pillsHtml(opts, spec, state) {
+    const pills = [];
+    const t = T();
+    if (state.q) {
+      pills.push(`<button type="button" class="fpill" data-pill-clear="q">
+        <span class="fpill-k" data-i18n-skip>${esc(t.search)}</span><span class="fpill-v" data-i18n-skip>${esc(state.q)}</span>
+        <span class="fpill-x" aria-hidden="true">✕</span></button>`);
+    }
+    (spec || []).forEach((facet) => {
+      if (facet.type === 'number') {
+        const v = String(state.nums[facet.key] || '').trim();
+        if (!v) return;
+        pills.push(`<button type="button" class="fpill" data-pill-clear="num:${esc(facet.key)}">
+          <span class="fpill-k" data-i18n-skip>${esc(pickLabel(facet))}</span>
+          <span class="fpill-v" data-i18n-skip>≤ ${esc(v)}${esc(facet.unit ? ' ' + facet.unit : '')}</span>
+          <span class="fpill-x" aria-hidden="true">✕</span></button>`);
+        return;
+      }
+      const values = (typeof facet.values === 'function' ? facet.values() : facet.values) || [];
+      const labelOf = (v) => {
+        const hit = values.find((o) => String(o.value) === String(v));
+        return hit ? pickLabel(hit) : v;
+      };
+      asList(state.facets[facet.key]).forEach((v) => {
+        pills.push(`<button type="button" class="fpill" data-pill-clear="facet:${esc(facet.key)}:${esc(v)}">
+          <span class="fpill-k" data-i18n-skip>${esc(pickLabel(facet))}</span><span class="fpill-v" data-i18n-skip>${esc(labelOf(v))}</span>
+          <span class="fpill-x" aria-hidden="true">✕</span></button>`);
+      });
+    });
+    if (!pills.length) return '';
+    return `${pills.join('')}<button type="button" class="fpill fpill-all" data-pill-clear="all" data-i18n-skip>${esc(t.clearAll)}</button>`;
+  }
+
+  // ---- ตัวสร้าง ------------------------------------------------------------
+  function create(opts) {
+    const o = opts || {};
+    const specFn = () => (typeof o.facets === 'function' ? o.facets() : o.facets) || [];
+    let spec = specFn();
+    let state = emptyState(spec);
+
+    const panel = o.panel || null;
+    const pills = o.pills || null;
+    const searchInput = o.searchInput || null;
+
+    function emit() {
+      if (typeof o.onChange === 'function') o.onChange(cloneState(state), state);
+      // บอกทั้งหน้าว่าตัวกรองเปลี่ยน — ชิ้นส่วนที่อยู่นอกแผง (เช่นปุ่มเปิดแผงบนมือถือ
+      // ที่โชว์จำนวนตัวกรองค้างไว้) จะได้ตามไปอัปเดตเองโดยไม่ต้องรู้จักกันตรง ๆ
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        try { window.dispatchEvent(new CustomEvent('facet:changed', { detail: cloneState(state) })); } catch (e) { /* เบราว์เซอร์เก่า */ }
+      }
+    }
+
+    function syncUrl() {
+      if (o.url === false) return;
+      if (typeof window === 'undefined' || !window.history || !window.history.replaceState) return;
+      try {
+        const qs = toQuery(state, spec);
+        const url = `${window.location.pathname}${qs}${window.location.hash || ''}`;
+        window.history.replaceState(null, '', url);
+      } catch (e) { /* file:// หรือเบราว์เซอร์เก่า — ข้ามไปเงียบ ๆ */ }
+    }
+
+    function render() {
+      spec = specFn();
+      // facet ที่หายจาก spec (เช่น admin ลบหมวด) ต้องถูกล้างออกจากสถานะด้วย
+      // ไม่งั้นจะกรองด้วยค่าที่ไม่มีอยู่จริง = หน้าว่างถาวรและไม่มีทางแก้
+      const keys = new Set(spec.map((f) => f.key));
+      Object.keys(state.facets).forEach((k) => { if (!keys.has(k)) delete state.facets[k]; });
+      Object.keys(state.nums).forEach((k) => { if (!keys.has(k)) delete state.nums[k]; });
+      spec.forEach((f) => {
+        if (f.type === 'number') { if (state.nums[f.key] === undefined) state.nums[f.key] = ''; return; }
+        if (!state.facets[f.key]) state.facets[f.key] = [];
+        // ★ ตัด "ค่าที่ติ๊กไว้แต่ตัวเลือกหายไป" ออกด้วย — ไม่ใช่แค่ facet ที่หายไปทั้งกลุ่ม
+        //   เคสจริง: admin ลบหมวดที่กำลังติ๊กกรองอยู่ -> ค่าเก่ายังค้างใน state
+        //   แต่ไม่มี checkbox ให้กดปิดแล้ว -> หน้าว่างถาวร (0 รายการ) และผู้ใช้แก้เองไม่ได้
+        //   ตัดเงียบ ๆ ดีกว่าปล่อยให้ค้าง เพราะอีกทางคือจอขาวที่ไม่มีทางออก
+        const allowed = new Set(((typeof f.values === 'function' ? f.values() : f.values) || [])
+          .map((o) => String(o.value)));
+        state.facets[f.key] = state.facets[f.key].filter((v) => allowed.has(String(v)));
+      });
+
+      if (panel) panel.innerHTML = spec.map((f) => facetHtml(o, spec, state, f)).join('');
+      if (pills) {
+        pills.innerHTML = pillsHtml(o, spec, state);
+        pills.hidden = isEmpty(state);
+      }
+      if (searchInput && searchInput.value !== (state.q || '')) searchInput.value = state.q || '';
+      if (o.onRender) o.onRender(cloneState(state), state);
+    }
+
+    function commit() { render(); syncUrl(); emit(); }
+
+    // ---- ผูกเหตุการณ์ (delegate — ผูกครั้งเดียว ไม่ต้องผูกใหม่ทุกครั้งที่วาด) ----
+    if (panel && !panel.__facetBound) {
+      panel.__facetBound = true;
+
+      panel.addEventListener('change', (ev) => {
+        const box = ev.target && ev.target.closest ? ev.target.closest('[data-facet]') : null;
+        const num = ev.target && ev.target.closest ? ev.target.closest('[data-facet-num]') : null;
+        if (box) {
+          const key = box.getAttribute('data-facet');
+          const val = String(box.value);
+          const cur = (state.facets[key] || []).slice();
+          const at = cur.indexOf(val);
+          if (box.checked && at < 0) cur.push(val);
+          if (!box.checked && at >= 0) cur.splice(at, 1);
+          state.facets[key] = cur;
+          commit();
+          return;
+        }
+        if (num) {
+          state.nums[num.getAttribute('data-facet-num')] = num.value;
+          commit();
+        }
+      });
+
+      // ช่องตัวเลข: พิมพ์แล้วไม่ต้องรอ blur — หน่วงไว้ 350ms กันคำนวณทุกตัวอักษร
+      let numTimer = null;
+      panel.addEventListener('input', (ev) => {
+        const num = ev.target && ev.target.closest ? ev.target.closest('[data-facet-num]') : null;
+        if (!num) return;
+        const key = num.getAttribute('data-facet-num');
+        const val = num.value;
+        clearTimeout(numTimer);
+        numTimer = setTimeout(() => {
+          state.nums[key] = val;
+          // วาดใหม่ทั้งแผงจะทำให้ช่องที่กำลังพิมพ์อยู่หลุดโฟกัส
+          // จึงอัปเดตเฉพาะแถบป้าย + บอกหน้าเว็บพอ ไม่แตะแผง
+          if (pills) { pills.innerHTML = pillsHtml(o, spec, state); pills.hidden = isEmpty(state); }
+          syncUrl(); emit();
+        }, 350);
+      });
+
+      panel.addEventListener('click', (ev) => {
+        const more = ev.target && ev.target.closest ? ev.target.closest('[data-facet-toggle-more]') : null;
+        if (!more) return;
+        ev.preventDefault();
+        const key = more.getAttribute('data-facet-toggle-more');
+        const box = panel.querySelector(`[data-facet-more="${key}"]`);
+        if (!box) return;
+        box.hidden = !box.hidden;
+        more.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+        more.textContent = box.hidden
+          ? more.getAttribute('data-more-label') || T().more(0)
+          : T().less;
+      });
+    }
+
+    if (pills && !pills.__facetBound) {
+      pills.__facetBound = true;
+      pills.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-pill-clear]') : null;
+        if (!btn) return;
+        ev.preventDefault();
+        const raw = btn.getAttribute('data-pill-clear') || '';
+        if (raw === 'all') { state = emptyState(spec); commit(); return; }
+        if (raw === 'q') { state.q = ''; commit(); return; }
+        if (raw.indexOf('num:') === 0) { state.nums[raw.slice(4)] = ''; commit(); return; }
+        if (raw.indexOf('facet:') === 0) {
+          const rest = raw.slice(6);
+          const i = rest.indexOf(':');
+          if (i < 0) return;
+          const key = rest.slice(0, i);
+          const val = rest.slice(i + 1);
+          state.facets[key] = (state.facets[key] || []).filter((v) => String(v) !== val);
+          commit();
+        }
+      });
+    }
+
+    if (searchInput && !searchInput.__facetBound) {
+      searchInput.__facetBound = true;
+      let qTimer = null;
+      const apply = () => { state.q = searchInput.value.trim(); commit(); };
+      searchInput.addEventListener('input', () => {
+        clearTimeout(qTimer);
+        qTimer = setTimeout(apply, 220);      // พิมพ์ต่อเนื่องไม่ต้องกรองทุกตัวอักษร
+      });
+      searchInput.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); clearTimeout(qTimer); apply(); }
+      });
+    }
+
+    // ---- API ที่หน้าเว็บเรียก -------------------------------------------------
+    const api = {
+      get state() { return cloneState(state); },
+      get spec() { return spec; },
+      raw: () => state,
+      render,
+      commit,
+      reset() { state = emptyState(spec); commit(); },
+      setState(patch) {
+        const next = cloneState(state);
+        if (!patch) return;
+        if (typeof patch.q === 'string') next.q = patch.q;
+        if (patch.facets) Object.keys(patch.facets).forEach((k) => { next.facets[k] = asList(patch.facets[k]); });
+        if (patch.nums) Object.keys(patch.nums).forEach((k) => { next.nums[k] = patch.nums[k] === undefined ? '' : String(patch.nums[k]); });
+        state = next;
+        commit();
+      },
+      toggle(key, value, on) {
+        const cur = (state.facets[key] || []).map(String);
+        const v = String(value);
+        const want = on === undefined ? !cur.includes(v) : !!on;
+        state.facets[key] = want ? [...new Set([...cur, v])] : cur.filter((x) => x !== v);
+        commit();
+      },
+      // อ่าน query string ครั้งแรกตอนโหลดหน้า (รวมลิงก์เก่า ?type= / ?brand= / ?cat=)
+      readUrl(search) {
+        const s = typeof search === 'string' ? search : (window.location ? window.location.search : '');
+        spec = specFn();
+        state = fromQuery(s, spec, emptyState(spec));
+        applyLegacyParams(s, state, spec);
+        render();
+        syncUrl();
+        return cloneState(state);
+      },
+      activeCount: () => activeCount(state),
+      isEmpty: () => isEmpty(state),
+      toQuery: () => toQuery(state, spec),
+      _internals: { esc, asList, emptyState, cloneState, toQuery, fromQuery, applyLegacyParams,
+        countOptions, facetHtml, pillsHtml, activeCount, LEGACY_TYPE_TO_CATEGORY },
+    };
+    return api;
+  }
+
+  return { create, esc, asList, emptyState, toQuery, fromQuery, applyLegacyParams,
+    pickLabel, isEn, LEGACY_TYPE_TO_CATEGORY };
+})();

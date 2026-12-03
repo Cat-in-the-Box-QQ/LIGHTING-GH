@@ -158,7 +158,8 @@ section('1] การจัดหมวด 3 ชั้น — category_key ท�
   ok('ชั้น 1 — categoryKey ที่ชี้ไปหมวดซึ่งถูกลบแล้วถูกเมิน (ของไม่หายไปจากจอ)',
     G.categoryOfItem({ itemType: 'fixture', subType: 'fixture', categoryKey: 'sound' }) === 'light');
   ok('ชั้น 1 — categoryKey มั่วของ accessory ถอยกลับไปใช้หมวดที่เดาให้',
-    G.categoryOfItem({ itemType: 'accessory', subType: 'accessory', categoryKey: 'nope' }) === 'support');
+    G.categoryOfItem({ itemType: 'accessory', subType: 'accessory', categoryKey: 'nope' }) === 'light',
+    G.categoryOfItem({ itemType: 'accessory', subType: 'accessory', categoryKey: 'nope' }));
 
   // ชั้น 2: เดาจากชนิดของ (fixtures.type / accessories.category)
   const guesses = [
@@ -166,12 +167,23 @@ section('1] การจัดหมวด 3 ชั้น — category_key ท�
     ['fixture', 'stand', 'support'],
     ['fixture', 'c-stand', 'support'],
     ['fixture', 'tripod', 'support'],
-    ['fixture', 'controller', 'support'],
-    ['fixture', 'dmx control', 'support'],
-    ['fixture', 'power', 'support'],
-    ['fixture', 'battery', 'support'],
-    ['fixture', 'dimmer', 'support'],
+    // รอบ 13 ผู้ใช้จัดเขตใหม่: "ของอิเล็กทอนิคจะเป็นหมวด ไฟ" — ตัวควบคุม/DMX/ภาคจ่ายไฟ/
+    // แบตเตอรี่/ดิเมอร์ จึงย้ายออกจาก "อุปกรณ์ไฟ" (ซึ่งเหลือแต่ของจำพวกขาไฟ) เข้ามาอยู่ไฟ
+    ['fixture', 'controller', 'light'],
+    ['fixture', 'dmx control', 'light'],
+    ['fixture', 'power', 'light'],
+    ['fixture', 'battery', 'light'],
+    ['fixture', 'dimmer', 'light'],
+    // ของแต่งแสงที่ติดกับโคมก็อยู่ในหมวดไฟเหมือนกัน (ผู้ใช้ระบุไว้ในการจัดเขตเดียวกัน)
+    ['accessory', 'diffuser', 'light'],
+    ['accessory', 'barn door', 'light'],
+    ['accessory', 'reflector', 'light'],
+    ['accessory', 'softbox', 'light'],
+    ['accessory', 'cable', 'light'],
     ['fixture', 'grip', 'grip'],
+    // ถุงทรายกับแคลมป์ผู้ใช้ให้คงไว้ในกริป แล้ว admin ย้ายรายชิ้นเองจากการ์ดแก้ไข
+    ['fixture', 'sandbag', 'grip'],
+    ['fixture', 'clamp', 'grip'],
     // 'gripping tape' จับคู่แบบ "ทั้งคำ" จึง "ไม่" เป็นกริป — เทปติดพื้นไม่ใช่อุปกรณ์กริป
     // (เหมือน 'standard' ที่ต้องไม่เป็นขาตั้งไฟ) ถ้าเปลี่ยนเป็นจับคำขึ้นต้นจะพังทั้งสองแถว
     ['fixture', 'gripping tape', 'light'],
@@ -183,8 +195,8 @@ section('1] การจัดหมวด 3 ชั้น — category_key ท�
     ['fixture', 'coupler', 'rig'],
     ['fixture', 'camera', 'camera'],
     ['fixture', 'monitor', 'camera'],
-    ['accessory', 'accessory', 'support'],
-    ['accessory', 'lantern', 'support'],
+    ['accessory', 'accessory', 'light'],
+    ['accessory', 'lantern', 'light'],
     ['accessory', 'flag', 'grip'],
   ];
   let bad = [];
@@ -205,8 +217,10 @@ section('1] การจัดหมวด 3 ชั้น — category_key ท�
   // ชั้น 3: ค่าตั้งต้นตามตาราง
   ok('ชั้น 3 — fixtures ไม่มีคำที่รู้จัก = ไฟ',
     G.baseCategory('fixture') === 'light');
-  ok('ชั้น 3 — accessories ไม่มีคำที่รู้จัก = อุปกรณ์ไฟ',
-    G.baseCategory('accessory') === 'support');
+  // ค่าตั้งต้นของทุกตารางคือ "ไฟ" — ของที่จับหมวดไม่ได้ในคลังนี้เป็นของติดโคมทั้งหมด
+  // การเดาไปหมวดอื่นทำให้ของหายไปจากสายตา ซึ่งแย่กว่าการกองไว้ที่เดียวกันแล้วให้ admin ย้ายเอง
+  ok('ชั้น 3 — accessories ไม่มีคำที่รู้จัก = ไฟ (ค่าตั้งต้นใหม่)',
+    G.baseCategory('accessory') === 'light', G.baseCategory('accessory'));
   ok('ชั้น 3 — ของที่ไม่มีอะไรเลยก็ไม่หลุดเป็น undefined',
     typeof G.categoryOfItem({}) === 'string' && G.isKnown(G.categoryOfItem({})));
 
@@ -263,10 +277,14 @@ section('2] ป้ายชื่อหมวดต้องเลือกภ�
     { itemType: 'accessory', subType: 'accessory' },
     { itemType: 'fixture', subType: 'camera' },
   ]);
+  // accessory/accessory เข้าหมวดไฟตามกติการอบ 13 -> เหลือ 2 กลุ่ม คือ ไฟ (4) กับ กล้อง (1)
+  // accessory/accessory เข้าหมวดไฟตามกติการอบ 13 -> ไฟได้ 3 (โคม 2 + ของแต่งแสง 1)
+  // อุปกรณ์ไฟเหลือขาตั้งชิ้นเดียว กล้อง 1 และ grip/rig ไม่มีของจึงไม่โผล่
   ok('groupCatalogue() ซ่อนหมวดที่ไม่มีของ (no empty tabs)',
     JSON.stringify(cat.map((c) => c.key)) === JSON.stringify(['light', 'support', 'camera']),
     JSON.stringify(cat.map((c) => c.key)));
-  ok('groupCatalogue() นับจำนวนถูก', cat[0].count === 2 && cat[1].count === 2 && cat[2].count === 1);
+  ok('groupCatalogue() นับจำนวนถูก', cat[0].count === 3 && cat[1].count === 1 && cat[2].count === 1,
+    JSON.stringify(cat.map((c) => c.count)));
   ok('groupCatalogue() เรียงตาม sort_order ไม่ใช่ตามตัวอักษร',
     cat.map((c) => c.key).indexOf('light') < cat.map((c) => c.key).indexOf('support'));
   ok('groupCatalogue() ของว่าง = รายการว่าง ไม่ throw', G.groupCatalogue([]).length === 0);
@@ -428,7 +446,19 @@ section('5] admin เพิ่ม / แก้ชื่อ / เลื่อน /
   ok('delete ยิง eq("key", ...)', sb._calls.some((c) => c.kind === 'delete' && c.eq && c.eq[1] === 'sound'));
   const after = items.map((it) => G.categoryOfItem(it));
   ok('★ ของในหมวดที่ถูกลบไม่หายไปไหน — ถอยกลับไปใช้หมวดที่ระบบเดาให้',
-    JSON.stringify(after) === JSON.stringify(['light', 'support', 'rig']), JSON.stringify(after));
+    JSON.stringify(after) === JSON.stringify(['light', 'light', 'rig']), JSON.stringify(after));
+  // และคำที่เดาไม่ได้ต้องไม่คืน key ของหมวดที่ถูกลบไปแล้วกลับมา (ไม่งั้นได้ป้ายดิบ ๆ บนจอ)
+  {
+    // ต้อง await ready() ก่อน — ถ้ายังไม่ได้โหลดหมวด ระบบใช้หมวดตั้งต้นซึ่งยังมี rig อยู่
+    const noRig = loadStack({ AdminAuth: ADMIN, sb: mockSb(SEED_ROWS.filter((r) => r.key !== 'rig')) });
+    await noRig.ItemGroups.ready();
+    ok('★ คำพ้องของหมวดที่ถูกลบไม่ถูกใช้อีก (truss ถอยกลับไปค่าตั้งต้น ไม่ใช่ key ที่ไม่มีอยู่)',
+      noRig.ItemGroups.categoryOfItem({ itemType: 'fixture', subType: 'truss' }) === 'light',
+      noRig.ItemGroups.categoryOfItem({ itemType: 'fixture', subType: 'truss' }));
+    ok('★ และทุกหมวดที่ได้มายังมีอยู่จริงในรายการ (ไม่คืน key ดิบให้จอ)',
+      ['truss', 'stand', 'grip', 'fixture'].every((t) => noRig.ItemGroups.isKnown(
+        noRig.ItemGroups.categoryOfItem({ itemType: 'fixture', subType: t }))));
+  }
   ok('ของทุกชิ้นยังอยู่ในหมวดที่รู้จัก (ไม่หลุดเป็น undefined)', after.every((k) => G.isKnown(k)));
 
   const noOther = await G.remove('other');
@@ -763,25 +793,30 @@ section('10] หน้าเว็บต้องโหลดโมดูลใ�
   ok('booking.html โหลด item-groups.js ก่อน admin-auth.js (canManage() ต้องอ่าน AdminAuth)',
     bk.indexOf('js/item-groups.js') < bk.indexOf('js/admin-auth.js'));
 
-  // หน้าคลัง: ช่องกรองหมวด + การวาดตัวเลือก + event
+  // หน้าคลัง: dropdown เดิมถูกแทนด้วยแผงติ๊ก (js/facet-filter.js) — ตรวจสายต่อให้ครบ
   const eq = read('equipment.html');
-  ok('equipment.html มีช่องกรอง id="fCategoryKey"', /id="fCategoryKey"/.test(eq));
-  ok('★ ป้ายช่องกรองเปลี่ยนจาก "กลุ่มข้อมูล" เป็น "หมวดหมู่" ตามที่ผู้ใช้ขอแก้คำ',
-    /<label[^>]*>หมวดหมู่<\/label>\s*\n\s*<select id="fCategoryKey"/.test(eq.replace(/\s*<!--[\s\S]*?-->\s*/g, '\n')));
-  ok('equipment.html ไม่เหลือป้าย "กลุ่มข้อมูล"', !eq.includes('>กลุ่มข้อมูล<'));
-  ok('ตัวเลือกช่องกรองถูกเติมจากตาราง (มี fillCategoryFilter)', /function fillCategoryFilter/.test(eq));
-  ok('fillCategoryFilter() ถูกเรียกตอนโหลดหน้า', /fillCategoryFilter\(\);/.test(eq));
+  ok('★ equipment.html ไม่เหลือ dropdown ตัวกรองแบบเดิม (fCategoryKey/fType/fBrand/fIP)',
+    !/id="fCategoryKey"/.test(eq) && !/id="fType"/.test(eq) && !/id="fBrand"/.test(eq) && !/id="fIP"/.test(eq));
+  ok('★ equipment.html ไม่เหลือป้าย "กลุ่มข้อมูล" และไม่มีตัวกรองชื่อ "ชนิดข้อมูล" ให้เลือก',
+    !eq.includes('>กลุ่มข้อมูล<') && !/<label[^>]*>\s*ชนิดข้อมูล/.test(eq));
+  ok('equipment.html โหลด js/facet-filter.js', /<script src="js\/facet-filter\.js">/.test(eq));
+  ok('★ โหลด facet-filter.js ก่อนสคริปต์ฝังในหน้า (ไม่งั้น FacetFilter ยังไม่มีตอนสร้าง)',
+    eq.indexOf('js/facet-filter.js') < eq.indexOf('function facetSpec()'));
+  ok('มีกล่องแผงกรอง id="facetPanel" กับแถบ chip id="facetPills"',
+    /id="facetPanel"/.test(eq) && /id="facetPills"/.test(eq));
+  ok('มี facetSpec() ประกาศกลุ่มกรองไว้ที่เดียว', /function facetSpec\(\)/.test(eq));
+  ok('★ หมวดหมู่เป็นหนึ่งในกลุ่มกรอง และอ่านชื่อจาก ItemGroups (ไม่ใช่ hardcode)',
+    /key: 'categoryKey'/.test(eq) && /ig\.list\(\)/.test(eq) && /ig\.label\(c\.key\)/.test(eq));
+  ok('★ กลุ่ม "ประเภท" ยังอยู่ (ผู้ใช้ให้ใช้ตัวนี้แทนชนิดข้อมูล)', /key: 'category', param: 'ptype'/.test(eq));
+  ok('★ สร้างตัวกรองด้วย FacetFilter.create แล้วอ่าน URL ต่อทันที (deep link ยังใช้ได้)',
+    /FacetFilter\.create\(/.test(eq) && /facet\.readUrl\(location\.search\)/.test(eq));
   ok('★ equipment.html รอ ItemGroups.ready() ก่อนวาดการ์ด (ไม่งั้นได้ค่าตั้งต้นแล้วไม่อัปเดต)',
     /ItemGroups\.ready\(\)/.test(eq));
-  ok('equipment.html ฟัง event itemgroups:changed แล้ววาดใหม่', /itemgroups:changed/.test(eq));
-  ok('ตัวเลือก "ทั้งหมด" ถูกเก็บไว้ ไม่วาดทั้งก้อนใหม่ (กันคำแปล EN หาย)',
-    /sel\.querySelector\('option\[value=""\]'\)/.test(eq));
-  ok('ชื่อหมวดในตัวเลือกมี data-i18n-skip', /o\.setAttribute\('data-i18n-skip'/.test(eq));
-  ok('ลิงก์ ?cat= ใช้กรองตามหมวดได้', /params\.get\('cat'\)/.test(eq));
-  ok('ล้างตัวกรองต้องล้างช่องหมวดด้วย', /'fCategoryKey'/.test(eq) && /fReset|ล้างตัวกรอง/.test(eq));
-  ok('readFilters() อ่านค่าช่องหมวด', /categoryKey: document\.getElementById\('fCategoryKey'\)\.value/.test(eq));
+  ok('★ admin เพิ่ม/ลบหมวดแล้วแผงกรองวาดใหม่ (ฟัง itemgroups:changed)', /itemgroups:changed/.test(eq));
+  ok('ปุ่มล้างตัวกรองยังอยู่และเรียก facet.reset()', /id="fReset"/.test(eq) && /facet\.reset\(\)/.test(eq));
   ok('เลือกหมวดแล้วค้นทั้ง fixtures และ accessories (หมวดหนึ่งมีของได้ทั้งสองตาราง)',
-    /filters\.categoryKey\s*\n?\s*\?\s*\[\.\.\.visibleItems\(allFixtures/.test(eq));
+    /function allItems\(\)/.test(eq) && /visibleItems\(allFixtures, admin\)/.test(eq)
+      && /visibleItems\(allAccessoryItems, admin\)/.test(eq));
   ok('★ ป้ายบนการ์ดเป็นหมวดหมู่ ไม่ใช่ชนิด', /itemCategoryLabel\(item\)/.test(eq));
   ok('แถว accessory ส่ง categoryKey ต่อมาด้วย (ไม่งั้นหมวดที่ admin ย้ายให้จะหายจากการ์ด)',
     /categoryKey: item\.categoryKey \|\| null/.test(eq));
@@ -794,9 +829,17 @@ section('10] หน้าเว็บต้องโหลดโมดูลใ�
     /return itemTypeLabel\(item\)/.test(search));
   ok('itemCategoryKey() คืน null เมื่อไม่มี ItemGroups (หน้าเก่าต้องไม่พัง)',
     /if \(!ig\) return null;/.test(search));
-  ok('itemCategoryKey() ใช้ inferItemType (ตัวเดาชนิดตัวเดียวกับตัวกรอง "ชนิดข้อมูล")',
+  ok('itemCategoryKey() ใช้ inferItemType (ตัวเดาชนิดตัวเดียวกับป้ายบนการ์ด)',
     /inferItemType\(item\)/.test(search));
-  ok('matches() เทียบ filters.categoryKey', /filters\.categoryKey && itemCategoryKey\(f\) !== filters\.categoryKey/.test(search));
+  ok('★ filterFixtures() รับค่าได้ทั้งสตริงเดี่ยวและลิสต์ (OR ในกลุ่ม / AND ข้ามกลุ่ม)',
+    /function asFilterList/.test(search) && /Array\.isArray\(value\)/.test(search)
+      && /const list = asFilterList\(wanted\)/.test(search));
+  ok('★ filterFixtures() มี ignoreKey ไว้ให้นับจำนวนตัวเลือกจากผลของ facet อื่น',
+    /function filterFixtures\(fixtures, filters, ignoreKey\)/.test(search) && /ignoreKey/.test(search));
+  ok('★ facetValueOf() คืนค่าได้หลายค่าต่อชิ้น (เช่น tag "Grip / Flag Set" ต้องติ๊กได้ทั้งสองคำ)',
+    /function facetValueOf/.test(search) && /splitTagParts/.test(search));
+  ok('★ facetMatches() เทียบ categoryKey ด้วย itemCategoryKey (ไม่ใช่ชนิดดิบของแถว)',
+    /function facetMatches/.test(search) && /itemCategoryKey/.test(search));
 
   // หน้าแรก: สรุปตามหมวดหมู่
   const idx = read('index.html');

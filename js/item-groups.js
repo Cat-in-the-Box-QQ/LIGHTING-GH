@@ -44,31 +44,57 @@ window.ItemGroups = (function () {
   // เว้นวรรคเกิน หรือมีขีดคั่น ก็จับเข้าหมวดเดียวกันได้หมด
   // admin เพิ่มหมวดใหม่ได้เองจากหน้าเว็บ ถ้าอยากให้มีคำพ้องของตัวเองด้วย
   // ให้พิมพ์คำนั้นเป็น "ชนิด" (type/category) ของของชิ้นนั้น แล้วเพิ่มคำไว้ตรงนี้
+  // ---- ตารางคำพ้อง -----------------------------------------------------------
+  // รอบ 13: ผู้ใช้จัดเขตใหม่ —
+  //   "ของอิเล็กทอนิคจะเป็นหมวด ไฟ"  -> ตัวควบคุม/DMX/แบตเตอรี่/ภาคจ่ายไฟ/ดิเมอร์
+  //   + อุปกรณ์แต่งแสงที่ติดกับโคม    -> diffuser/reflector/fresnel/barn door/softbox/
+  //                                      grid/dome/lens/yoke/สาย/เคส/ตัวต่อ
+  //   "อุปกรณ์ไฟจะเป็นของจำพวก ขาไฟ" -> เหลือแต่ของที่ใช้ "ประคอง/ตั้ง/ยึด" ไฟจริง ๆ
+  // ส่วนหมวด "กริป" ผู้ใช้เลือกให้คงเดิมไว้ แล้ว admin ย้ายรายชิ้นเองจากการ์ด
+  // (จึงยังไม่ย้าย sandbag/flag/clamp ออกจากกริปให้อัตโนมัติ)
   const ALIASES = {
     light: [
+      // --- ตัวเปล่งแสง ---
       'fixture', 'fixtures', 'light', 'lights', 'lamp', 'head', 'ไฟ', 'หัวไฟ', 'โคม',
-      'cob', 'panel', 'fresnel', 'tube', 'par', 'ellipsoidal', 'bulb', 'pocket light',
-      'battery par', 'battery panel', 'fresnel/cob',
+      'cob', 'panel', 'mat panel', 'fresnel', 'fresnel/cob', 'tube', 'par', 'ellipsoidal',
+      'bulb', 'pocket light', 'battery par', 'battery panel', 'led',
+      // --- อิเล็กทรอนิค: ควบคุมสัญญาณ / ไฟเลี้ยง / ดิมเมอร์ ---
+      'controller', 'controllers', 'control panel', 'dmx control', 'dmx', 'transmitter',
+      'receiver', 'skylink', 'console', 'ตัวควบคุม', 'เครื่องควบคุม',
+      'wireless control', 'wireless dmx transmitter',
+      'battery', 'batteries', 'battery plate', 'dual np-f battery plate', 'แบต', 'แบตเตอรี่',
+      'power', 'power station', 'power supply', 'powerbox', 'psu', 'ไฟสำรอง',
+      'v mount', 'v-mount', 'vlock', 'charger', 'charging case', 'energy source', 'juice box',
+      'dimmer', 'accessory - dimmer', 'ballast',
+      // --- อุปกรณ์แต่งแสง / ของติดโคม ---
+      'accessory', 'accessories', 'อุปกรณ์เสริม', 'lantern', 'chimera', 'chimera panel lantern',
+      'softbox', 'light dome', 'dome', 'x21 dome', 'reflector', 'hyper reflector',
+      'reflector kit', 'standard reflector', 'diffuser', 'diffusion', 'diffusion panel',
+      'barn door', 'barn doors', 'grid', 'control grid', 'snapgrid', 'louver', 'lens',
+      'lens kit', 'secondary lens kit', 'optic', 'projection optic', 'spotlight',
+      'spotlight mini zoom', 'spotlight max', 'zoom', 'iris', 'snoot', 'hood',
+      'modifier', 'modifiers', 'light modifier', 'light modifiers', 'gel', 'filter', 'sock',
+      'yoke', 'removable yoke', 'pole-operated yoke', 'mount', 'magnet mount', 'litemount',
+      'bowens mount adapter', 'adapter', 'adapter disk', 's60 adapter',
+      'cable', 'extension cable', 'head cable', 'power cable', 'data cable',
+      'pdx extension cable', 'd-tap power cable', '5-pin head cable',
+      'metal frame', 'rain cover', 'protection cover', 'waterproof protection cover', 'cover',
+      'case', 'carrying case', 'rolling carrying case', 'kit case', 'dm g dash 8-light kit case',
+      'lamp socket', 'socket', 'fresnel 2x', 'cf4 fresnel', 'cf12 fresnel',
+      'motorized f14 fresnel', 'motorised f14 fresnel',
     ],
     support: [
-      // ขาตั้ง + อุปกรณ์ประคองไฟ (Stands & Lighting Support)
-      'stand', 'stands', 'light stand', 'lighting stand', 'lamp stand', 'ขาตั้ง', 'ขาตั้งไฟ',
+      // ของที่ใช้ตั้ง/ประคอง/ยึดไฟ — ผู้ใช้ระบุตรง ๆ ว่า "ขาไฟ" อยู่หมวดนี้
+      'stand', 'stands', 'light stand', 'lighting stand', 'lamp stand', 'floor stand',
+      'ขาตั้ง', 'ขาตั้งไฟ', 'ขาไฟ', 'อุปกรณ์ไฟ', 'อุปกรณ์ประคอง',
       'tripod', 'c-stand', 'c stand', 'cstand', 'century stand', 'crank', 'crank stand',
-      'crank-up', 'wind up', 'wind-up', 'baby stand', 'combo stand', 'riser',
-      // ตัวควบคุมสัญญาณ
-      'controller', 'controllers', 'dmx control', 'dmx', 'transmitter', 'ตัวควบคุม',
-      'เครื่องควบคุม', 'wireless control', 'wireless dmx transmitter', 'console',
-      // ไฟเลี้ยง / แบตเตอรี่
-      'battery', 'batteries', 'power', 'power station', 'v mount', 'v-mount', 'vlock',
-      'แบต', 'แบตเตอรี่', 'ไฟสำรอง',
-      // อุปกรณ์เสริมของไฟ
-      'accessory', 'accessories', 'accessory - dimmer', 'dimmer', 'lantern', 'softbox',
-      'light dome', 'dome', 'reflector', 'cable', 'adapter', 'ballast',
-      'อุปกรณ์เสริม', 'อุปกรณ์ไฟ',
+      'crank-up', 'wind up', 'wind-up', 'baby stand', 'combo stand', 'boom stand',
+      'riser', 'leg', 'stand leg', 'turtle base', 'flexbase', 'kickstand', 'baby pin',
+      'baby pin 1/4"', 'overhead kit',
     ],
     grip: [
       'grip', 'grips', 'grip gear', 'grip equipment', 'กริป', 'อุปกรณ์กริป', 'ของกริป',
-      'flag', 'flags', 'cutter', 'floppy', 'sandbag', 'sand bag', 'sandbags',
+      'flag', 'flags', 'cutter', 'floppy', 'sandbag', 'sand bag', 'sandbags', 'ถุงทราย',
       'clamp', 'clamps', 'grip arm', 'boom arm', 'magic arm', 'cardellini',
       'diffusion frame', 'frame set', 'blackout', 'black out',
     ],
@@ -99,6 +125,9 @@ window.ItemGroups = (function () {
   let loaded = false;
   let loading = null;
   let lastError = null;
+  // แคชตารางคำพ้องที่เรียง "คำยาว -> คำสั้น" แล้ว (ดู buildAliasIndex)
+  // ต้องล้างทุกครั้งที่ cats เปลี่ยน เพราะลำดับหมวดใช้ตัดสินกรณีที่คำยาวเท่ากัน
+  let aliasIndex = null;
 
   function tableName() {
     return (typeof window !== 'undefined' && window.SUPABASE_TABLES
@@ -120,6 +149,7 @@ window.ItemGroups = (function () {
   }
 
   function sortByOrder(rows) {
+    aliasIndex = null;   // ลำดับหมวดเปลี่ยน -> คำยาวเท่ากันจะชนะไม่เหมือนเดิม
     return rows.slice().sort((a, b) => (Number(a.sortOrder) - Number(b.sortOrder))
       || String(a.key).localeCompare(String(b.key)));
   }
@@ -183,6 +213,7 @@ window.ItemGroups = (function () {
 
   // เรียกหลังเพิ่ม/แก้/ลบหมวด เพื่อให้ครั้งต่อไปโหลดใหม่
   function invalidate() {
+    aliasIndex = null;
     loaded = false;
     readyPromise = null;
   }
@@ -193,25 +224,56 @@ window.ItemGroups = (function () {
   //   2) ถ้าไม่ตรง ให้หาคำพ้องที่โผล่เป็น "คำหนึ่งคำ" ('Grip / Flag Set' → grip)
   //      ที่ต้องเป็นคำเต็มเพราะกันคำสั้น ๆ ไปโผล่กลางคำอื่นแล้วจัดหมวดผิด
   //      เช่น "standard" ต้องไม่กลายเป็นขาตั้ง และ "gripping tape" ต้องไม่กลายเป็นกริป
+  // ตารางคำพ้องทั้งหมด เรียงจาก "คำยาว -> คำสั้น" ไว้ล่วงหน้า (สร้างครั้งเดียว)
+  // จำเป็นเพราะคำสั้นซ้อนอยู่ในคำยาว เช่น
+  //   'lighting stand'  มี 'light' ของหมวดไฟซ้อนอยู่  -> ต้องให้คำยาวชนะ ไม่งั้นขาตั้งไฟกลายเป็นไฟ
+  //   'v-mount plate'   มี 'mount' ของหมวดไฟซ้อนอยู่   -> ต้องได้กล้อง
+  //   'motorized f14 fresnel' มี 'motor' ของริกซ้อนอยู่ -> ต้องได้ไฟ
+  // ถ้าวนตามลำดับหมวด (ไฟมาก่อนเสมอ) ของสามชิ้นข้างบนจะเข้าหมวดผิดหมด
+  function buildAliasIndex() {
+    const rows = [];
+    const known = {};
+    cats.forEach((c) => { known[c.key] = true; });
+    Object.keys(ALIASES).forEach((key) => {
+      // ★ ข้ามหมวดที่ไม่มีอยู่ในรายการตอนนี้ — admin ลบหมวดได้เองจากหน้าเว็บ
+      //   ถ้ายังเดาไปหามันอยู่ จะได้ key ที่ไม่มีป้าย/ไม่มีในตัวเลือกกรอง
+      //   = ของชิ้นนั้นโผล่เป็นชื่อ key ดิบ ๆ บนจอ และกรองหาไม่เจอ
+      //   ให้ถอยลงไปใช้ค่าตั้งต้น (ไฟ) ดีกว่า ซึ่งคือกติกา "ลบหมวดแล้วของต้องไม่หาย"
+      if (!known[key]) return;
+      (ALIASES[key] || []).forEach((a) => {
+        const word = norm(a);
+        if (!word) return;
+        rows.push({ word, key, re: new RegExp(`(^|[^a-z0-9ก-๙])${escapeRe(word)}([^a-z0-9ก-๙]|$)`) });
+      });
+    });
+    // คำยาวก่อน · ความยาวเท่ากันให้เรียงตามลำดับหมวด (cats) เพื่อผลลัพธ์ที่คาดเดาได้
+    const order = {};
+    cats.forEach((c, i) => { order[c.key] = i; });
+    rows.sort((a, b) => (b.word.length - a.word.length)
+      || ((order[a.key] === undefined ? 99 : order[a.key]) - (order[b.key] === undefined ? 99 : order[b.key])));
+    aliasIndex = rows;
+    return rows;
+  }
+
   function categoryFromText(text) {
     const t = norm(text);
     if (!t) return null;
-    for (const c of cats) {
-      if ((ALIASES[c.key] || []).includes(t)) return c.key;
-    }
-    for (const c of cats) {
-      const hit = (ALIASES[c.key] || []).some((a) => {
-        const re = new RegExp(`(^|[^a-z0-9ก-๙])${escapeRe(a)}([^a-z0-9ก-๙]|$)`);
-        return re.test(t);
-      });
-      if (hit) return c.key;
-    }
+    const rows = aliasIndex || buildAliasIndex();
+    // 1) ตรงทั้งคำก่อน — เร็วสุดและแน่นอนสุด
+    for (const r of rows) if (r.word === t) return r.key;
+    // 2) คำพ้องที่ "ยาวที่สุด" ซึ่งโผล่เป็นคำเต็ม ๆ ในข้อความ (จับเฉพาะทั้งคำ
+    //    จึงไม่เอา 'standard' ไปเป็นขาตั้ง หรือ 'gripping tape' ไปเป็นกริป)
+    for (const r of rows) if (r.re.test(t)) return r.key;
     return null;
   }
 
   // ค่าตั้งต้นตามตารางที่ของชิ้นนั้นอยู่ (item_type = ชื่อตาราง ไม่ใช่ชนิดของ)
+  // รอบ 13: ตาราง accessories เปลี่ยนค่าตั้งต้นจาก 'support' เป็น 'light'
+  // เพราะของจริงทั้ง 72 รายการเป็นของติดโคม (diffuser · reflector · fresnel · barn door ·
+  // softbox · grid · dome · lens · yoke · สาย · เคส · PSU · dimmer · controller)
+  // ไม่มีขาตั้ง/ถุงทรายอยู่เลย — อุปกรณ์ไฟจึงเหลือเฉพาะของที่เดาจากคำว่า stand ได้จริง ๆ
   function baseCategory(itemType) {
-    return norm(itemType) === 'accessory' ? 'support' : 'light';
+    return 'light';
   }
 
   // ฟังก์ชันหลัก: ของหนึ่งชิ้นอยู่หมวดไหน
@@ -374,6 +436,7 @@ window.ItemGroups = (function () {
     return write(async (sb) => {
       const { error } = await sb.from(tableName()).delete().eq('key', k);
       if (error) throw error;
+      aliasIndex = null;
       cats = cats.filter((c) => c.key !== k);
       return { ok: true, removed: k };
     });
