@@ -1,0 +1,397 @@
+// test/check-facet-pages.mjs
+// ชุดตรวจ "แผงกรองแบบติ๊กบนทุกหน้า" — บูตหน้าเว็บจริงทั้งหน้าใน jsdom แล้วลองติ๊กจริง
+//
+// ทำไมต้องแยกจาก smoke-browser.mjs:
+//   ผู้ใช้ขอให้ตัวกรอง "เหมือน ๆ กันทุกหน้าที่มีตัวกรอง" — กติกานี้ตรวจด้วย
+//   การอ่านโค้ดตามตัวอักษรไม่ได้ เพราะของแต่ละหน้าประกอบกันจาก 3 ชิ้นที่ต้องตรงกันจริง ๆ:
+//   (1) markup ของแผง (2) facetSpec ที่ประกาศกลุ่ม (3) filter/valuesOf ที่ต่อเข้ากับข้อมูล
+//   ชุดนี้จึงบูต inventory.html · accessories.html · setbuilder.html (ไทย + อังกฤษ)
+//   แล้ว "กดติ๊กจริง" ดูว่าตาราง/การ์ด/dropdown เปลี่ยนตาม และนับจำนวนถูก
+//
+// ต้องติดตั้ง jsdom ก่อน (โปรเจกต์นี้ไม่มี build system จึงไม่บังคับติดตั้ง):
+//   npm i --no-save jsdom        (หรือชี้ JSDOM_DIR ไปที่โฟลเดอร์ที่มี node_modules/jsdom)
+// ถ้าไม่มี jsdom ชุดนี้จะ "ข้าม" และคืนค่า 0 — ไม่ทำให้ run-all.mjs แดง
+//
+// รันด้วย: node test/check-facet-pages.mjs
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const THAI_RE = /[\u0e00-\u0e7f]/;
+
+// ---- โหลด jsdom (ถ้าไม่มีก็ข้ามอย่างสุภาพ) ---------------------------------
+async function loadJsdom() {
+  const tries = ['jsdom'];
+  if (process.env.JSDOM_DIR) {
+    tries.push(path.join(process.env.JSDOM_DIR, 'jsdom', 'lib', 'api.js'));
+    tries.push(path.join(process.env.JSDOM_DIR, 'lib', 'api.js'));
+  }
+  for (const spec of tries) {
+    try { return await import(spec); } catch { /* ลองตัวถัดไป */ }
+  }
+  return null;
+}
+
+const jsdom = await loadJsdom();
+if (!jsdom) {
+  console.log('\n[facet-pages] ข้าม — ยังไม่ได้ติดตั้ง jsdom');
+  console.log('  ติดตั้งด้วย: npm i --no-save jsdom   แล้วรันใหม่\n');
+  process.exit(0);
+}
+const { JSDOM, VirtualConsole } = jsdom;
+
+const SEEDS = [
+  { id: 1, key: 'light', label_th: 'ไฟ', label_en: 'Lights', sort_order: 10 },
+  { id: 2, key: 'support', label_th: 'อุปกรณ์ไฟ', label_en: 'Stands & Lighting Support', sort_order: 20 },
+  { id: 3, key: 'grip', label_th: 'กริป', label_en: 'Grip', sort_order: 30 },
+  { id: 4, key: 'rig', label_th: 'ริก', label_en: 'Rigging', sort_order: 40 },
+  { id: 5, key: 'camera', label_th: 'กล้อง', label_en: 'Camera', sort_order: 50 },
+  { id: 6, key: 'other', label_th: 'อื่น ๆ', label_en: 'Other', sort_order: 900 },
+];
+
+const STUB = `<script>
+(function(){
+  var SEEDS = ${JSON.stringify(SEEDS)};
+  function q(table){
+    var b = {
+      select: function(){ return b; }, eq: function(c, v){ b._eq = [c, v]; return b; }, neq: function(){ return b; },
+      order: function(){ return b; }, limit: function(){ return b; }, single: function(){ return b; },
+      maybeSingle: function(){ return b; }, in: function(){ return b; }, or: function(){ return b; },
+      gte: function(){ return b; }, lte: function(){ return b; }, gt: function(){ return b; }, lt: function(){ return b; },
+      insert: function(p){ b._kind = 'insert'; b._payload = p; return b; },
+      update: function(p){ b._kind = 'update'; b._payload = p; return b; },
+      upsert: function(){ return b; },
+      delete: function(){ b._kind = 'delete'; return b; },
+      then: function(res){
+        if (table === 'item_categories') {
+          if (b._kind === 'insert') {
+            var row = Object.assign({ id: SEEDS.length + 1 }, b._payload);
+            SEEDS.push(row);
+            return res({ data: [Object.assign({}, row)], error: null });
+          }
+          if (b._kind === 'delete') {
+            for (var i = SEEDS.length - 1; i >= 0; i--) if (b._eq && SEEDS[i][b._eq[0]] === b._eq[1]) SEEDS.splice(i, 1);
+            return res({ data: null, error: null });
+          }
+          return res({ data: SEEDS.map(function(r){ return Object.assign({}, r); }), error: null, count: SEEDS.length });
+        }
+        return res({ data: [], error: null, count: 0 });
+      }
+    };
+    return b;
+  }
+  window.supabase = { createClient: function(){ return {
+    from: function(t){ var base = q(t); return { select: function(){ return base.select(); },
+      insert: function(p){ return base.insert(p); }, update: function(p){ return base.update(p); },
+      delete: function(){ return base.delete(); } }; },
+    rpc: function(){ return Promise.resolve({ data: null, error: { message: 'stub' } }); },
+    auth: { getUser: function(){ return Promise.resolve({ data: { user: null }, error: null }); },
+      signInWithPassword: function(){ return Promise.resolve({ data: {}, error: { message: 'stub' } }); },
+      signOut: function(){ return Promise.resolve({ error: null }); },
+      onAuthStateChange: function(){ return { data: { subscription: { unsubscribe: function(){} } } }; } }
+  }; } };
+  window.bootstrap = {
+    Modal: (function(){
+      function M(){ return { show:function(){}, hide:function(){}, dispose:function(){} }; }
+      M.getOrCreateInstance = function(){ return { show:function(){}, hide:function(){}, dispose:function(){} }; };
+      M.getInstance = function(){ return null; };
+      return M;
+    })(),
+    Tooltip: function(){ return { show:function(){}, hide:function(){}, dispose:function(){} }; },
+    Popover: function(){ return { show:function(){}, hide:function(){}, dispose:function(){} }; },
+    Dropdown: function(){ return { show:function(){}, hide:function(){}, toggle:function(){} }; },
+    Collapse: function(){ return { show:function(){}, hide:function(){}, toggle:function(){} }; },
+    Tab: function(){ return { show:function(){} }; }, Alert: function(){ return { close:function(){} }; }
+  };
+})();
+<\/script>`;
+
+let pass = 0; const fails = [];
+const ok = (n, c, e) => { if (c) { pass++; console.log('  ✓ ' + n); } else { fails.push(n + (e === undefined ? '' : ' → ' + e)); console.log('  ✗ ' + n + (e === undefined ? '' : ' → ' + e)); } };
+const settle = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function boot(file, opts) {
+  const o = opts || {};
+  let html = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  html = html.replace(/<script src="https:\/\/cdn[^"]*supabase-js[^"]*"><\/script>/g, () => STUB);
+  html = html.replace(/<script src="https:[^"]*bootstrap[^"]*"><\/script>/g, () => '');
+  html = html.replace(/<script src="https:[^"]*"><\/script>/g, () => '<script><\/script>');
+  html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => {
+    const f = path.join(ROOT, src);
+    return fs.existsSync(f) ? `<script>\n${fs.readFileSync(f, 'utf8')}\n<\/script>` : '<script><\/script>';
+  });
+  const errs = [];
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', (e) => { if (/Not implemented: navigation/.test(e.message)) return; errs.push(String(e.message || e).slice(0, 220)); });
+  vc.on('error', (...a) => errs.push('console.error: ' + a.join(' ').slice(0, 220)));
+  const dom = new JSDOM(html, {
+    url: 'https://lighting-gh.vercel.app/' + file + (o.query || ''),
+    runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(window) {
+      window.fetch = async (url) => {
+        const rel = String(url).split('?')[0].replace(/^https?:\/\/[^/]+\//, '').replace(/^\//, '');
+        const f = path.join(ROOT, rel);
+        if (rel && fs.existsSync(f) && fs.statSync(f).isFile()) return { ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(f, 'utf8')) };
+        return { ok: false, status: 404, json: async () => ({}) };
+      };
+      if (o.lang === 'en') window.localStorage.setItem('lighting-gh-lang', 'en');
+    },
+  });
+  await settle(o.wait || 1800);
+  return { dom, w: dom.window, errs };
+}
+
+// ---- ตัวช่วยอ่านแผง ----
+function facetBox(d, key) { return d.querySelector(`[data-facet-box="${key}"]`); }
+function facetOptions(d, key) {
+  const box = facetBox(d, key);
+  if (!box) return [];
+  return [...box.querySelectorAll('input[data-facet]')].map((i) => ({
+    value: i.value, checked: i.checked,
+    label: i.closest('label').querySelector('.facet-opt-name').textContent.trim(),
+    n: Number(i.closest('label').querySelector('.facet-opt-n').textContent),
+    zero: i.closest('label').classList.contains('is-zero'),
+  }));
+}
+function tick(w, d, key, value, on) {
+  const box = facetBox(d, key);
+  const inp = [...box.querySelectorAll('input[data-facet]')].find((i) => i.value === value);
+  if (!inp) throw new Error(`ไม่พบตัวเลือก ${key}=${value}`);
+  inp.checked = on === undefined ? !inp.checked : on;
+  inp.dispatchEvent(new w.Event('change', { bubbles: true }));
+}
+const rc = (d) => Number((d.getElementById('resultCount').textContent.match(/(\d+)/) || [0, 0])[1]);
+const pillTexts = (d) => [...d.querySelectorAll('#facetPills .fpill')].map((b) => b.textContent.replace(/\s+/g, ' ').trim());
+
+// ===========================================================================
+console.log('\n[A] inventory.html — แผงติ๊ก + กลุ่ม "สถานะวันนี้" (ไทย)');
+{
+  const { w, errs } = await boot('inventory.html');
+  const d = w.document;
+  ok('สคริปต์ไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
+  ok('★ dropdown "ทุกกลุ่ม" (#inventoryType) หายไปแล้ว', !d.getElementById('inventoryType'));
+  ok('★ มีแผงติ๊ก + แถบ chip + ปุ่มล้างทั้งหมด',
+    !!d.getElementById('facetPanel') && !!d.getElementById('facetPills') && !!d.getElementById('inventoryReset'));
+  const keys = [...d.querySelectorAll('#facetPanel [data-facet-box]')].map((b) => b.getAttribute('data-facet-box'));
+  ok('★ กลุ่มกรองครบ 6 กลุ่ม (สถานะวันนี้/หมวด/ประเภท/แบรนด์/มี acc/ข้อมูลไม่ครบ)',
+    JSON.stringify(keys) === JSON.stringify(['today', 'categoryKey', 'category', 'brand', 'hasAcc', 'noStockRecord']), keys.join('/'));
+
+  const rowCount = () => d.querySelectorAll('#inventoryBody tr:not(.inventory-detail-row)').length;
+  const total = rowCount();
+  ok('ตารางวาดขึ้นจริงจาก data/*.json', total > 50, String(total));
+  ok('★ บอกจำนวนรายการที่เห็น', /ทั้งหมด \d+ รายการ/.test(d.getElementById('inventoryResult').textContent),
+    d.getElementById('inventoryResult').textContent);
+
+  const today = facetOptions(d, 'today');
+  ok('★ กลุ่มสถานะวันนี้มี 4 ค่า และนับรวมกันได้เท่ากับทั้งตาราง',
+    today.length === 4 && today.reduce((n, o) => n + o.n, 0) === total, JSON.stringify(today));
+  ok('★ ตอนนี้ยังไม่มีใบจองในฐานข้อมูล -> ของทั้งหมดยังว่างครบ',
+    (today.find((o) => o.value === 'free') || {}).n === total, JSON.stringify(today));
+  // data/fixtures.json ทั้ง 64 แถวระบุจำนวนไว้ครบ (ตรวจด้วยสคริปต์แล้ว) -> ไม่มีแถว "ยังไม่ระบุจำนวน"
+  // แต่ตัวเลือกต้องยังอยู่ เพราะของจริงในฐานข้อมูลเพิ่มได้ทุกเมื่อ และ 70 จาก 72 อุปกรณ์เสริมยังไม่ระบุ
+  ok('★ สถานะ "ยังไม่ระบุจำนวน" มีตัวเลือกให้ติ๊กแม้ตอนนี้จะนับได้ 0 (จองไม่ได้ต้องตามหาเจอ)',
+    today.some((o) => o.value === 'unknown') && today.every((o) => Number.isFinite(o.n)), JSON.stringify(today));
+  ok('★ ของทั้งตารางตอนนี้ว่างครบ เพราะยังไม่มีใบจองในฐานข้อมูล',
+    (today.find((o) => o.value === 'free') || {}).n === total
+      && (today.find((o) => o.value === 'booked') || {}).n === 0, JSON.stringify(today));
+
+  const acc = facetOptions(d, 'hasAcc');
+  ok('★ กลุ่ม "มี Accessories ผูกอยู่" นับได้จริง', acc.length === 1 && acc[0].n > 0, JSON.stringify(acc));
+  tick(w, d, 'hasAcc', 'yes');
+  await settle(400);
+  ok('★ ติ๊กแล้วตารางเหลือแต่แถวที่มีปุ่มกาง', rowCount() === acc[0].n && rowCount() < total,
+    `${rowCount()} / ${acc[0].n}`);
+  ok('★ ทุกแถวที่เหลือมีปุ่มกางจริง', [...d.querySelectorAll('#inventoryBody tr:not(.inventory-detail-row)')]
+    .every((tr) => tr.querySelector('.inventory-toggle')));
+  ok('★ สิ่งที่ติ๊กโผล่เป็น chip', pillTexts(d).some((t) => /Accessories/.test(t)), pillTexts(d).join(' | '));
+
+  tick(w, d, 'hasAcc', 'yes', false);
+  await settle(400);
+  ok('ยกเลิกติ๊กแล้วตารางกลับมาครบ', rowCount() === total, String(rowCount()));
+
+  const cats = facetOptions(d, 'categoryKey');
+  ok('★ หมวดหมู่: ทั้งตารางอยู่ใน "ไฟ" (กติการอบ 13)', (cats.find((c) => c.value === 'light') || {}).n === total,
+    JSON.stringify(cats.map((c) => `${c.value}:${c.n}`)));
+  tick(w, d, 'categoryKey', 'rig');
+  await settle(400);
+  ok('★ ติ๊กหมวดที่ไม่มีของ -> ขึ้นข้อความบอก ไม่ใช่ตารางว่างเฉย ๆ',
+    rowCount() === 1 && /ไม่พบข้อมูลตามตัวกรอง/.test(d.getElementById('inventoryBody').textContent));
+  d.getElementById('inventoryReset').click();
+  await settle(400);
+  ok('★ ล้างทั้งหมดแล้วกลับมาครบ + chip ซ่อน', rowCount() === total && d.getElementById('facetPills').hidden, String(rowCount()));
+
+  // ช่องค้น
+  const si = d.getElementById('inventorySearch');
+  si.value = 'aputure';
+  si.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await settle(500);
+  ok('★ ค้นแล้วตารางกรองตาม + ปุ่ม ✕ โผล่', rowCount() > 0 && rowCount() < total && !d.getElementById('inventorySearchClear').hidden,
+    `${rowCount()} hidden=${d.getElementById('inventorySearchClear').hidden}`);
+  d.getElementById('inventorySearchClear').click();
+  await settle(500);
+  ok('★ กด ✕ แล้วกลับมาครบ', rowCount() === total && si.value === '', String(rowCount()));
+
+  // แถวที่กางออกยังทำงาน
+  const tog = d.querySelector('#inventoryBody .inventory-toggle');
+  if (tog) { tog.click(); await settle(200); }
+  ok('★ กดปุ่มกางแล้วยังเห็น Accessories ของแถว', !!d.querySelector('#inventoryBody .inventory-detail-row')
+    && [...d.querySelectorAll('#inventoryBody .inventory-detail-row')].some((r) => r.style.display !== 'none'));
+  w.close();
+}
+
+console.log('\n[B] inventory.html — โหมดอังกฤษ');
+{
+  const { w, errs } = await boot('inventory.html', { lang: 'en' });
+  const d = w.document;
+  ok('สคริปต์ไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
+  const names = [...d.querySelectorAll('#facetPanel .facet-name')].map((e) => e.textContent.trim());
+  ok('★ ป้ายกลุ่มเป็นอังกฤษ', JSON.stringify(names) === JSON.stringify(['Today', 'Category', 'Type', 'Brand', 'Linked accessories', 'Missing data']), names.join('/'));
+  const t = [...d.querySelectorAll('[data-facet-box="today"] .facet-opt-name')].map((e) => e.textContent.trim());
+  ok('★ สถานะวันนี้เป็นอังกฤษ (Checked out/Reserved/Fully available/Stock not recorded)',
+    t.includes('Checked out') && t.includes('Reserved') && t.includes('Fully available') && t.includes('Stock not recorded'), t.join('/'));
+  ok('★ ไม่มีภาษาไทยในแผงกรอง', !THAI_RE.test(d.getElementById('facetPanel').textContent),
+    (d.getElementById('facetPanel').textContent.match(/[ก-๙]+/g) || []).slice(0, 6).join('/'));
+  ok('★ ป้ายทุกตัวมี data-i18n-skip', [...d.querySelectorAll('#facetPanel .facet-opt-name, #facetPanel .facet-name')]
+    .every((e) => e.hasAttribute('data-i18n-skip')));
+  w.close();
+}
+
+console.log('\n[C] accessories.html — แผงติ๊ก (ไทย)');
+{
+  const { w, errs } = await boot('accessories.html');
+  const d = w.document;
+  ok('สคริปต์ไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
+  ok('★ dropdown "ทุกหมวด" (#accessoryCategory) หายไปแล้ว', !d.getElementById('accessoryCategory'));
+  ok('★ ตัวเรียงลำดับกับจำนวนต่อหน้ายังอยู่', !!d.getElementById('accessorySort') && !!d.getElementById('accessoryPageSize'));
+  const keys = [...d.querySelectorAll('#facetPanel [data-facet-box]')].map((b) => b.getAttribute('data-facet-box'));
+  ok('★ กลุ่มกรองครบ 5 กลุ่ม', JSON.stringify(keys) === JSON.stringify(['categoryKey', 'category', 'brand', 'inStock', 'noStockRecord']), keys.join('/'));
+
+  const cardCount = () => d.querySelectorAll('#accessoryGrid .accessory-card').length;
+  const resultText = () => d.getElementById('accessoryResult').textContent;
+  ok('การ์ดวาดขึ้นจริง', /ทั้งหมด \d+ รายการ/.test(resultText()), resultText());
+  const total = Number((resultText().match(/(\d+)/) || [0, 0])[1]);
+  ok('★ นับอุปกรณ์เสริมได้ทั้ง 72 รายการ', total === 72, String(total));
+
+  const stock = facetOptions(d, 'noStockRecord');
+  ok('★ กลุ่ม "ข้อมูลไม่ครบ" นับของที่ยังไม่ระบุจำนวนได้จริง (70 จาก 72)',
+    stock.length === 1 && stock[0].n === 70, JSON.stringify(stock));
+  tick(w, d, 'noStockRecord', 'yes');
+  await settle(400);
+  ok('★ ติ๊กแล้วการ์ดเหลือ 12 ต่อหน้าจาก 70 รายการ', cardCount() === 12 && /พบ 70 จาก 72/.test(resultText()), resultText());
+  tick(w, d, 'noStockRecord', 'yes', false);
+  tick(w, d, 'inStock', 'yes');
+  await settle(400);
+  ok('★ ติ๊ก "ระบุจำนวนไว้แล้ว" เหลือ 2 รายการ และบอกว่ากรองจากกี่รายการ',
+    /พบ 2 จาก 72 รายการ/.test(resultText()), resultText());
+  ok('★ และเป็น 2 รายการที่มีตัวเลข stock จริง', cardCount() === 2);
+  d.getElementById('accessoryReset').click();
+  await settle(400);
+  ok('★ ล้างทั้งหมดแล้วกลับมาครบ และข้อความกลับเป็น "ทั้งหมด"', /ทั้งหมด 72 รายการ/.test(resultText()), resultText());
+
+  const brands = facetOptions(d, 'brand');
+  ok('★ แบรนด์มีตัวเลือกจริง', brands.length > 0, String(brands.length));
+  const b0 = brands[0].value;
+  tick(w, d, 'brand', b0);
+  await settle(400);
+  ok('★ ติ๊กแบรนด์แล้วการ์ดเหลือเฉพาะแบรนด์นั้น', cardCount() > 0 && cardCount() <= brands[0].n
+    && [...d.querySelectorAll('#accessoryGrid .accessory-card')].every((c) => c.textContent.includes(b0)),
+    `${cardCount()} / ${brands[0].n}`);
+  d.getElementById('accessoryReset').click();
+  await settle(400);
+
+  // ช่องค้นต้องเจอชื่อรุ่นที่ใช้ด้วยกันด้วย
+  const si = d.getElementById('accessorySearch');
+  si.value = 'diffuser';
+  si.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await settle(600);
+  ok('★ ค้นชื่อ accessory ได้', /พบ \d+ จาก 72 รายการ/.test(d.getElementById('accessoryResult').textContent),
+    d.getElementById('accessoryResult').textContent);
+  w.close();
+}
+
+console.log('\n[D] accessories.html — โหมดอังกฤษ');
+{
+  const { w, errs } = await boot('accessories.html', { lang: 'en' });
+  const d = w.document;
+  ok('สคริปต์ไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
+  const names = [...d.querySelectorAll('#facetPanel .facet-name')].map((e) => e.textContent.trim());
+  ok('★ ป้ายกลุ่มเป็นอังกฤษ', JSON.stringify(names) === JSON.stringify(['Category', 'Type', 'Brand', 'Stock', 'Missing data']), names.join('/'));
+  ok('★ ไม่มีภาษาไทยในแผงกรอง', !THAI_RE.test(d.getElementById('facetPanel').textContent),
+    (d.getElementById('facetPanel').textContent.match(/[ก-๙]+/g) || []).slice(0, 6).join('/'));
+  w.close();
+}
+
+console.log('\n[E] setbuilder.html — แผงติ๊กใน modal เพิ่มอุปกรณ์');
+{
+  const { w, errs } = await boot('setbuilder.html');
+  const d = w.document;
+  ok('สคริปต์ไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
+  ok('★ มีแผงติ๊กใน modal + ช่องค้นยังมีปุ่ม ✕', !!d.getElementById('facetPanel') && !!d.getElementById('builderSearchClear'));
+  const keys = [...d.querySelectorAll('#facetPanel [data-facet-box]')].map((b) => b.getAttribute('data-facet-box'));
+  ok('★ กลุ่มกรองครบ 9 กลุ่ม', JSON.stringify(keys) === JSON.stringify(
+    ['categoryKey', 'category', 'brand', 'wireless', 'color', 'battery', 'inStock', 'maxWeight', 'maxPower']), keys.join('/'));
+  ok('★ ทุกกลุ่มพับไว้ก่อน (modal มีที่จำกัด)', [...d.querySelectorAll('#facetPanel details')].every((e) => !e.hasAttribute('open')));
+
+  const optCount = () => d.getElementById('addSelect').options.length;
+  const total = optCount();
+  ok('รายการใน dropdown เติมขึ้นจริง', total > 100, String(total));
+
+  const brands = facetOptions(d, 'brand');
+  tick(w, d, 'brand', 'Aputure');
+  await settle(500);
+  ok('★ ติ๊กแบรนด์แล้ว dropdown เหลือเฉพาะแบรนด์นั้น', optCount() > 0 && optCount() < total
+    && [...d.getElementById('addSelect').options].every((o) => /Aputure/.test(o.textContent)),
+    `${optCount()} / ${total}`);
+  ok('★ ตัวตัวอย่างที่เลือกอยู่ยังวาด preview ได้', d.getElementById('selectedPreview').textContent.includes('Stock'));
+  ok('★ chip โผล่ให้กดปิด', pillTexts(d).some((t) => /Aputure/.test(t)), pillTexts(d).join(' | '));
+  tick(w, d, 'brand', 'Astera');
+  await settle(500);
+  ok('★ OR ในกลุ่มเดียวกัน: dropdown ยาวขึ้น', optCount() > 0 && pillTexts(d).length >= 2, String(optCount()));
+  d.getElementById('builderReset').click();
+  await settle(500);
+  ok('★ ล้างทั้งหมดแล้ว dropdown กลับมาครบ', optCount() === total && d.getElementById('facetPills').hidden,
+    `${optCount()} / ${total}`);
+
+  // จำกัดด้วยน้ำหนัก — ใช้ตอนจัดชุดที่ต้องแบก
+  const numW = d.getElementById('facetNum-maxWeight');
+  numW.value = '3';
+  numW.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await settle(700);
+  ok('★ กรองน้ำหนักไม่เกิน 3 kg ได้', optCount() < total && optCount() > 0, `${optCount()} / ${total}`);
+  d.getElementById('builderReset').click();
+  await settle(500);
+
+  const si = d.getElementById('builderSearch');
+  si.value = 'astera';
+  si.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await settle(600);
+  ok('★ ช่องค้นยังกรอง dropdown ได้ และมีปุ่ม ✕', optCount() > 0 && optCount() < total && !d.getElementById('builderSearchClear').hidden,
+    `${optCount()}`);
+  d.getElementById('builderSearchClear').click();
+  await settle(600);
+  ok('★ กด ✕ แล้วกลับมาครบ', optCount() === total && si.value === '', `${optCount()} / ${total}`);
+  w.close();
+}
+
+console.log('\n[F] setbuilder.html — โหมดอังกฤษ');
+{
+  const { w, errs } = await boot('setbuilder.html', { lang: 'en' });
+  const d = w.document;
+  ok('สคริปต์ไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
+  const names = [...d.querySelectorAll('#facetPanel .facet-name')].map((e) => e.textContent.trim());
+  const nums = [...d.querySelectorAll('#facetPanel .facet-num-label')].map((e) => e.textContent.trim());
+  ok('★ ป้ายกลุ่มเป็นอังกฤษ', JSON.stringify(names) === JSON.stringify(['Category', 'Type', 'Brand', 'Wireless', 'Color capability', 'Battery powered', 'In stock']), names.join('/'));
+  ok('★ ป้ายกลุ่มตัวเลขเป็นอังกฤษ + placeholder', JSON.stringify(nums) === JSON.stringify(['Max weight', 'Max power draw'])
+    && d.getElementById('facetNum-maxPower').getAttribute('placeholder') === 'e.g. 500', nums.join('/'));
+  const wless = [...d.querySelectorAll('[data-facet-box="wireless"] .facet-opt-name')].map((e) => e.textContent.trim());
+  ok('★ Wireless ไม่ถูกพจนานุกรมแปลมั่ว', JSON.stringify(wless.sort()) === JSON.stringify(['CRMX', 'No', 'Yes']), wless.join('/'));
+  ok('★ ไม่มีภาษาไทยในแผงกรอง', !THAI_RE.test(d.getElementById('facetPanel').textContent),
+    (d.getElementById('facetPanel').textContent.match(/[ก-๙]+/g) || []).slice(0, 6).join('/'));
+  w.close();
+}
+
+console.log('');
+if (fails.length) { console.log(`ไม่ผ่าน ${fails.length} ข้อ:`); fails.forEach((f) => console.log('  ✗ ' + f)); }
+console.log(`ผ่าน ${pass} ข้อ`);
+process.exit(fails.length ? 1 : 0);

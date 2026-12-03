@@ -500,47 +500,133 @@ function colorTagClass(item) {
   return colorTagStyleOf(item) === 'rainbow' ? 'badge-rgb' : 'bg-dark';
 }
 
-function filterFixtures(fixtures, filters) {
-  return fixtures.filter((f) => {
-    if (!filters?.includeHidden && isHiddenItem(f)) return false;
-    const accessoryText = Array.isArray(f.accessories) ? f.accessories.join(' ') : '';
-    const hay = [
-      f.id,
-      f.brand,
-      f.model,
-      f.category,
-      f.type,
-      f.color,
-      f.whiteLight,
-      f.wireless,
-      f.ip,
-      f.stock,
-      f.dimensions,
-      f.battery,
-      f.compatibleText,
-      accessoryText
-    ].join(" ").toLowerCase();
+// ---- ตัวกรองแบบ "ติ๊กได้หลายตัว" (รอบ 13) ---------------------------------
+// ผู้ใช้ขอเปลี่ยนจาก dropdown ทีละค่า เป็นติกรายการ จึงต้องรับค่าเป็น "ชุด" ได้
+// กติกา: ติ๊กหลายตัวใน facet เดียวกัน = OR · คนละ facet = AND
+// ค่าเดี่ยวแบบเดิม (string) ยังใช้ได้ทุกตัว — inventory.js และโค้ดเก่ายังเรียกอยู่
+function asFilterList(value) {
+  if (Array.isArray(value)) {
+    return value.filter((v) => v !== '' && v !== null && v !== undefined).map((v) => String(v));
+  }
+  if (value === '' || value === null || value === undefined) return [];
+  return [String(value)];
+}
 
-    if (filters.q && !hay.includes(normalizeText(filters.q))) return false;
-    if (filters.brand && f.brand !== filters.brand) return false;
-    if (filters.category && f.category !== filters.category) return false;
-    if (filters.type && inferItemType(f) !== filters.type) return false;
-    // ตัวกรอง "หมวดหมู่ใหญ่" — เทียบด้วยหมวดที่ admin ตั้งไว้ (หรือที่ระบบเดาให้)
-    if (filters.categoryKey && itemCategoryKey(f) !== filters.categoryKey) return false;
-    // เทียบด้วย "หัว tag" นอกวงเล็บ เพื่อให้ 'IP65' กับ 'IP65 (ทั้งหัวไฟ...)' จัดเป็นกลุ่มเดียวกัน
-    // ข้อมูลเดิมที่ไม่มีวงเล็บ shortTagText() คืนค่าเท่าเดิมทุกประการ จึงไม่กระทบของเก่า
-    if (filters.ip && shortTagText(f.ip) !== shortTagText(filters.ip)) return false;
-    if (filters.wireless === "yes" && !hasWireless(f)) return false;
-    if (filters.wireless === "no" && hasWireless(f)) return false;
-    if (filters.wireless === "crmx" && !hasCrmx(f)) return false;
-    if (filters.color === "rgb" && !isRgbFixture(f)) return false;
-    if (filters.color === "bicolor" && !isBiColorFixture(f)) return false;
-    if (filters.battery === "yes" && !hasBattery(f)) return false;
-    if (filters.inStock === "yes" && getStockCount(f) <= 0) return false;
-    if (filters.maxWeight && f.weight != null && f.weight > Number(filters.maxWeight)) return false;
+// ค่าของ item ต่อหนึ่ง facet — คืนเป็นชุดเพราะของชิ้นหนึ่งมีได้หลายค่า
+// (เช่น category = 'LED (หัวไฟ, Control Box)' มี 2 tag · ของที่ทั้ง wireless และ crmx)
+// ใช้ทั้งตอนกรองและตอนนับจำนวนข้างตัวเลือก
+function facetValueOf(item, key) {
+  const f = item || {};
+  switch (key) {
+    case 'categoryKey': {
+      const k = itemCategoryKey(f);
+      return k ? [k] : [];
+    }
+    case 'category': {
+      // รวม "ทั้งสาย" ไว้ด้วย เพื่อให้ลิงก์เก่า/ค่าเก่าที่ยังส่งชื่อเต็มยังจับคู่ได้
+      const full = String(f.category || '').trim();
+      const parts = splitTagParts(f.category).map((t) => String(t).trim()).filter(Boolean);
+      return [...new Set(full ? [full, ...parts] : parts)];
+    }
+    case 'brand':
+      return f.brand ? [String(f.brand)] : [];
+    case 'ip': {
+      // เทียบด้วย "หัว tag" นอกวงเล็บ — 'IP65' กับ 'IP65 (ทั้งหัวไฟ, Control Box และสายเคเบิล)'
+      // ต้องจัดเป็นกลุ่มเดียวกัน ไม่งั้น dropdown จะมีรายการซ้ำและเลือกแล้วไม่เจอ
+      const t = shortTagText(f.ip);
+      return t ? [t] : [];
+    }
+    case 'wireless': {
+      const out = [];
+      if (hasWireless(f)) out.push('yes');
+      if (hasCrmx(f)) out.push('crmx');
+      if (!hasWireless(f)) out.push('no');
+      return out;
+    }
+    case 'color': {
+      const out = [];
+      if (isRgbFixture(f)) out.push('rgb');
+      if (isBiColorFixture(f)) out.push('bicolor');
+      return out;
+    }
+    case 'battery':
+      return hasBattery(f) ? ['yes'] : [];
+    case 'inStock':
+      return getStockCount(f) > 0 ? ['yes'] : [];
+    // ---- คีย์ของหน้าสถานะสต็อก (inventory.html) ----
+    // หน้าเว็บแนบค่ามาให้ก่อนส่งเข้าตัวกรอง เพราะต้องอ่านยอดจองจริงของ "วันนี้"
+    // จาก BookingStore ซึ่ง helper ตัวนี้ไม่มีทางไปถึง (และต้องไม่พังถ้ายังไม่ได้รัน SQL)
+    case 'today':
+      return f._todayState ? [String(f._todayState)] : [];
+    case 'hasAcc':
+      return Number(f._accCount || 0) > 0 ? ['yes'] : [];
+    case 'noStockRecord':
+      // ของที่ยังไม่ระบุจำนวน (stock ว่าง) จองไม่ได้อยู่แล้ว — หน้าสต็อกต้องตามหาเจอเร็ว ๆ
+      return getStockCount(f) > 0 ? [] : ['yes'];
+    default:
+      return [];
+  }
+}
+
+// แปลง state ของ js/facet-filter.js -> filters ของ filterFixtures()
+// ทำเป็นตัวกลางตัวเดียวเพื่อทุกหน้า (คลัง · สต็อก · อุปกรณ์เสริม · Set Builder)
+// จะได้กติกาเดียวกันจริง ๆ — เดิมแต่ละหน้าคัดลอก toFilters ไปเขียนเอง
+// และพอเพิ่ม facet ใหม่ทีก็ต้องแก้ทุกหน้า (เคยลืมแก้จนตัวกรองใหม่นิ่งเฉย ๆ)
+function filtersFromFacetState(state, opts) {
+  const st = state || { q: '', facets: {}, nums: {} };
+  const o = opts || {};
+  const out = { q: st.q || '', includeHidden: !!o.includeHidden };
+  Object.keys(st.facets || {}).forEach((k) => { out[k] = asFilterList(st.facets[k]); });
+  Object.keys(st.nums || {}).forEach((k) => {
+    const v = String(st.nums[k] === null || st.nums[k] === undefined ? '' : st.nums[k]).trim();
+    if (v) out[k] = v;
+  });
+  return out;
+}
+
+// ตรวจว่า item ผ่าน "หนึ่ง facet" หรือไม่
+function facetMatches(item, key, wanted) {
+  const list = asFilterList(wanted);
+  if (!list.length) return true;                 // ไม่ได้ติ๊กอะไรใน facet นี้ = ผ่านหมด
+  const have = facetValueOf(item, key);
+  return list.some((v) => have.includes(v));     // OR ภายใน facet เดียวกัน
+}
+
+// ignoreKey = ชื่อ facet ที่ "ข้ามไปก่อน" — ใช้ตอนนับจำนวนข้างตัวเลือก
+// (ต้องนับจากผลของ facet อื่นทั้งหมด ไม่งั้นตัวเลขจะบอกว่ามีของทั้งที่เลือกแล้วหาไม่เจอ)
+function filterFixtures(fixtures, filters, ignoreKey) {
+  const f0 = filters || {};
+  return (fixtures || []).filter((f) => {
+    if (!f0.includeHidden && isHiddenItem(f)) return false;
+
+    if (f0.q && ignoreKey !== 'q') {
+      const accessoryText = Array.isArray(f.accessories) ? f.accessories.join(' ') : '';
+      const hay = [
+        f.id, f.brand, f.model, f.name, f.category, f.type, f.color, f.whiteLight,
+        f.wireless, f.ip, f.stock, f.dimensions, f.battery, f.compatibleText, accessoryText,
+      ].join(' ').toLowerCase();
+      if (!hay.includes(normalizeText(f0.q))) return false;
+    }
+
+    // ชนิดข้อมูล (ตัวกรองเดิมของ inventory.html) — หน้าคลังถอดออกไปแล้วแต่ยังรับไว้
+    if (f0.type && ignoreKey !== 'type' && inferItemType(f) !== f0.type) return false;
+
+    if (ignoreKey !== 'categoryKey' && !facetMatches(f, 'categoryKey', f0.categoryKey)) return false;
+    if (ignoreKey !== 'category' && !facetMatches(f, 'category', f0.category)) return false;
+    if (ignoreKey !== 'brand' && !facetMatches(f, 'brand', f0.brand)) return false;
+    if (ignoreKey !== 'ip' && !facetMatches(f, 'ip', f0.ip)) return false;
+    if (ignoreKey !== 'wireless' && !facetMatches(f, 'wireless', f0.wireless)) return false;
+    if (ignoreKey !== 'color' && !facetMatches(f, 'color', f0.color)) return false;
+    if (ignoreKey !== 'battery' && !facetMatches(f, 'battery', f0.battery)) return false;
+    if (ignoreKey !== 'inStock' && !facetMatches(f, 'inStock', f0.inStock)) return false;
+    if (ignoreKey !== 'noStockRecord' && !facetMatches(f, 'noStockRecord', f0.noStockRecord)) return false;
+    if (ignoreKey !== 'today' && !facetMatches(f, 'today', f0.today)) return false;
+    if (ignoreKey !== 'hasAcc' && !facetMatches(f, 'hasAcc', f0.hasAcc)) return false;
+
+    if (f0.maxWeight && ignoreKey !== 'maxWeight' && f.weight != null && f.weight > Number(f0.maxWeight)) return false;
     // ใช้กำลังไฟที่ "กิน" จริง — แหล่งจ่ายไฟไม่ใช่โหลด จึงไม่ควรถูกกรองออกด้วยเกณฑ์นี้
     // (เดิม EcoFlow DELTA Pro ที่ power=3600 โดนกรองทิ้งเมื่อค้น "ไม่เกิน 500W")
-    if (filters.maxPower && getPowerDraw(f) > Number(filters.maxPower)) return false;
+    if (f0.maxPower && ignoreKey !== 'maxPower' && getPowerDraw(f) > Number(f0.maxPower)) return false;
     return true;
   });
 }

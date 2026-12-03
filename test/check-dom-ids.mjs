@@ -142,6 +142,83 @@ if (orphans.length) {
   console.log('  ✓ js/ ทุกไฟล์ถูกโหลดจากอย่างน้อยหนึ่งหน้า');
 }
 
+
+// ---------------------------------------------------------------------------
+// เช็กเพิ่ม: โมดูลที่ต้องถูกอ่านผ่าน window.X ต้อง "ส่งออก" ตัวเองขึ้น window จริง
+//
+// บั๊กจริงที่หลุดไปถึง production สองรอบ: โมดูลเขียนเป็น
+//     const AdminAuth = (function () { ... })();
+// ซึ่งตามสเปกของ classic script แล้ว const ระดับบนสุด "ไม่" กลายเป็น property ของ
+// window (ต่างจาก var/function declaration) — ตัว identifier ยังเรียกข้ามไฟล์ได้ปกติ
+// แต่ทุกจุดที่อ่าน `window.AdminAuth` จะได้ undefined "เงียบ ๆ" ไม่ error ไม่พัง
+// ผลที่ผู้ใช้เห็นคือพฤติกรรมผิด เช่น
+//     · booking.html คิดว่ายังไม่ได้ sign in จึงเปิดปฏิทินเป็นข้อมูลตัวอย่าง
+//     · ItemGroups.canManage() เป็น false เสมอ -> admin ไม่เห็นปุ่ม "+ − จัดการหมวด"
+//       และทุกคำสั่งเขียนหมวดถูกปฏิเสธด้วยข้อความ "ต้องเป็น admin"
+// ชุดตรวจนี้จึงเทียบ "คนที่ประกาศ" กับ "คนที่อ่านผ่าน window." ทั้งโปรเจกต์
+// ---------------------------------------------------------------------------
+{
+  const stripComments = (code) => code
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1 ');
+
+  const allJs = jsFiles.map((f) => `js/${f}`);
+  // รหัสทั้งหมดที่ต้องสแกน = js/*.js + <script> ที่ฝังในหน้าเว็บ
+  const sources = allJs.map((rel) => ({ rel, code: stripComments(read(rel)) }));
+  for (const page of pages) {
+    inlineScripts(read(page)).forEach((body, i) => {
+      sources.push({ rel: `${page}#inline${i + 1}`, code: stripComments(body) });
+    });
+  }
+
+  // (1) ใครประกาศโมดูลเป็น const/let ตัวพิมพ์ใหญ่บ้าง
+  const declared = new Map();      // name -> [rel, ...]
+  // รับทุกรูปที่โปรเจกต์นี้ใช้จริง: `= (function () {`, `= (() => {`, `= function () {`
+  const reDecl = /(?:^|\n)\s*(?:const|let)\s+([A-Z][A-Za-z0-9_]*)\s*=\s*(?:\(\s*(?:function\b|\(\s*\)\s*=>)|function\b)/g;
+  for (const src of sources) {
+    let m;
+    reDecl.lastIndex = 0;
+    while ((m = reDecl.exec(src.code))) {
+      const list = declared.get(m[1]) || [];
+      list.push(src.rel);
+      declared.set(m[1], list);
+    }
+  }
+
+  // (2) ใครอ่านผ่าน window.<name> บ้าง (รวม `window.X = ...` ด้วย — การอ่านใน if ก็ต้องนับ)
+  const reUse = /window\.([A-Z][A-Za-z0-9_]*)/g;
+  const usedVia = new Map();       // name -> Set(rel)
+  for (const src of sources) {
+    let m;
+    reUse.lastIndex = 0;
+    while ((m = reUse.exec(src.code))) {
+      const set = usedVia.get(m[1]) || new Set();
+      set.add(src.rel);
+      usedVia.set(m[1], set);
+    }
+  }
+
+  let exportChecked = 0;
+  const broken = [];
+  for (const [name, files] of declared) {
+    const readers = usedVia.get(name);
+    if (!readers || !readers.size) continue;             // ไม่มีใครอ่านผ่าน window. ก็ไม่ต้องส่งออก
+    const owner = files.find((rel) => rel.startsWith('js/'));
+    if (!owner) continue;                                 // ประกาศในสคริปต์ฝังในหน้า — ข้าม
+    exportChecked++;
+    const code = read(owner);
+    // รับทั้ง `window.X = X;` และ `window.X = (function…` (ประกาศทับ window ตรง ๆ)
+    const exported = new RegExp(`window\\.${name}\\s*=`).test(stripComments(code));
+    if (!exported) broken.push(`${owner} ประกาศ const ${name} แต่มีผู้อ่านผ่าน window.${name} ใน ${[...readers].join(', ')}`);
+  }
+  if (broken.length) {
+    broken.forEach((b) => { console.log(`  !! ${b}`); failures++; });
+  } else {
+    console.log(`  ✓ โมดูลที่ถูกอ่านผ่าน window.X ส่งตัวเองขึ้น window ครบทุกตัว (ตรวจไป ${exportChecked} ตัว)`);
+    checked += exportChecked;
+  }
+}
+
 console.log('');
 try {
   assert.strictEqual(failures, 0, `พบ id ที่ไม่ตรงกัน ${failures} จุด`);

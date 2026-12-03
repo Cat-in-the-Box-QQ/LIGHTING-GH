@@ -322,3 +322,14 @@ const MemberStore = (() => {
     isSupabase: () => mode === 'supabase',
   };
 })();
+
+// ---- ส่งออกเป็น property ของ window ----------------------------------------
+// จำเป็นเพราะโมดูลนี้ประกาศเป็น `const MemberStore = ...` ระดับบนสุดของ classic script
+// ซึ่งตามสเปกแล้ว "ไม่" กลายเป็น property ของ window (ต่างจาก `var`/`function`)
+// แต่มีโค้ดหลายจุดอ่านผ่าน `window.MemberStore` — ถ้าไม่ส่งออกบรรทัดนี้ ค่าที่ได้จะเป็น
+// undefined "เงียบ ๆ" ทุกครั้ง ไม่ error ไม่พัง เห็นแค่พฤติกรรมผิด เช่น
+//   · booking.html คิดว่ายังไม่ได้ sign in จึงเปิดปฏิทินเป็นข้อมูลตัวอย่างทั้งที่ login แล้ว
+//   · item-groups.js canManage() เป็น false เสมอ -> admin ไม่เห็นปุ่ม "+ − จัดการหมวด"
+//     และทุกคำสั่งเขียนหมวดถูกปฏิเสธด้วยข้อความ "ต้องเป็น admin"
+// ตรวจจริงใน jsdom แล้วว่าการประกาศ const ไม่โผล่บน window (ดู test/check-window-exports.mjs)
+if (typeof window !== 'undefined') window.MemberStore = MemberStore;

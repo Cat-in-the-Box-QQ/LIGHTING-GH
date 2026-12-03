@@ -32,83 +32,27 @@
       <div id="equipmentFiltersPanel" class="mobile-filter-panel">
         <div class="filter-panel">
         <h6 class="mb-3">ค้นหา / กรอง</h6>
-        <input type="text" id="fSearch" class="form-control mb-2" placeholder="ค้นหา id / ยี่ห้อ / รุ่น / ชื่ออุปกรณ์เสริม...">
+        <!-- รอบ 13: ผู้ใช้ขอ "เอาชนิดข้อมูลออก ใช้ประเภทแทน" และ "ปรับให้ใช้ตัวค้นหา
+             ใช้งานง่ายกว่านี้ หรือแบบติกรายการ" — จึงเปลี่ยนจาก dropdown ทีละค่า
+             เป็นกลุ่ม checkbox ที่ js/facet-filter.js วาดให้ตอนโหลดหน้า
+             (แต่ละตัวเลือกโชว์จำนวนของจริง จึงเห็นก่อนติ๊กว่าจะเจออะไรบ้าง) -->
+        <div class="facet-search">
+          <input type="text" id="fSearch" class="form-control form-control-sm" placeholder="ค้นหา id / ยี่ห้อ / รุ่น / ชื่ออุปกรณ์เสริม..." autocomplete="off">
+          <button type="button" id="fSearchClear" class="facet-search-clear" title="ล้างคำค้น" aria-label="ล้างคำค้น" hidden>✕</button>
+        </div>
 
-        <!-- เดิมช่องนี้ชื่อ "กลุ่มข้อมูล" และเขียนตายตัวเป็น Fixture / ขาตั้งไฟ / อุปกรณ์กริป ...
-             ผู้ใช้ขอเปลี่ยนคำให้เป็น "หมวดหมู่" (หมวดหมู่ใหญ่: ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง)
-             และให้ admin เพิ่ม/แก้/ลบหมวดเองได้จากรูปแบบแก้ไขบนการ์ด (ดู js/category-picker.js)
-             ตัวเลือกจึงถูกเติมตอนโหลดหน้าจากตาราง public.item_categories -->
-        <label class="form-label small mb-0">หมวดหมู่</label>
-        <select id="fCategoryKey" class="form-select form-select-sm mb-2" data-catpick-filter>
-          <option value="">ทั้งหมด</option>
-        </select>
+        <div id="facetPanel" class="facet-panel"></div>
 
-        <label class="form-label small mb-0">ชนิดข้อมูล</label>
-        <select id="fType" class="form-select form-select-sm mb-2">
-          <option value="">ทั้งหมด</option>
-          <option value="fixture">Fixture</option>
-          <option value="stand">ขาตั้งไฟ</option>
-          <option value="grip">อุปกรณ์กริป</option>
-          <option value="accessory">Accessory</option>
-          <option value="controller">Controller</option>
-          <option value="power">Power / Battery</option>
-        </select>
-
-        <label class="form-label small mb-0">แบรนด์</label>
-        <select id="fBrand" class="form-select form-select-sm mb-2">
-          <option value="">ทั้งหมด</option>
-        </select>
-
-        <label class="form-label small mb-0">ประเภท</label>
-        <select id="fCategory" class="form-select form-select-sm mb-2">
-          <option value="">ทั้งหมด</option>
-        </select>
-
-        <label class="form-label small mb-0">IP Rating</label>
-        <select id="fIp" class="form-select form-select-sm mb-2">
-          <option value="">ทั้งหมด</option>
-        </select>
-
-        <label class="form-label small mb-0">Wireless</label>
-        <select id="fWireless" class="form-select form-select-sm mb-2">
-          <option value="">ทั้งหมด</option>
-          <option value="yes">มี</option>
-          <option value="crmx">CRMX</option>
-          <option value="no">ไม่มี</option>
-        </select>
-
-        <label class="form-label small mb-0">Color Capability</label>
-        <select id="fColor" class="form-select form-select-sm mb-2">
-          <option value="">ทั้งหมด</option>
-          <option value="rgb">RGB / Color</option>
-          <option value="bicolor">Bi-Color</option>
-        </select>
-
-        <label class="form-label small mb-0">ใช้แบตเตอรี่</label>
-        <select id="fBattery" class="form-select form-select-sm mb-2">
-          <option value="">ทั้งหมด</option>
-          <option value="yes">มีแบตเตอรี่</option>
-        </select>
-
-        <label class="form-label small mb-0">มี stock</label>
-        <select id="fInStock" class="form-select form-select-sm mb-2">
-          <option value="">ทั้งหมด</option>
-          <option value="yes">มี stock</option>
-        </select>
-
-        <label class="form-label small mb-0">น้ำหนักไม่เกิน (kg)</label>
-        <input type="number" id="fMaxWeight" class="form-control form-control-sm mb-2" placeholder="เช่น 5">
-
-        <label class="form-label small mb-0">กำลังไฟไม่เกิน (W)</label>
-        <input type="number" id="fMaxPower" class="form-control form-control-sm mb-3" placeholder="เช่น 500">
-
-        <button id="fReset" class="btn btn-sm btn-outline-secondary w-100">ล้างตัวกรอง</button>
+        <button id="fReset" class="btn btn-sm btn-outline-secondary w-100">ล้างตัวกรองทั้งหมด</button>
+        <p class="small text-muted mt-2 mb-0">ติ๊กได้หลายช่อง — ในกลุ่มเดียวกันคือ "อย่างใดอย่างหนึ่ง" ต่างกลุ่มกันคือ "ต้องตรงทุกกลุ่ม"</p>
       </div>
       </div>
     </div>
 
     <div class="col-md-9">
       <button id="mobileFilterToggle" class="btn btn-outline-dark btn-sm d-md-none w-100 mb-2" type="button">เปิดค้นหา / กรอง</button>
+      <!-- ตัวที่ติ๊กไว้โผล่เป็นป้ายที่นี่ กด ✕ ลบทีละตัวได้โดยไม่ต้องเปิดแผงกรอง -->
+      <div id="facetPills" class="facet-pills" hidden></div>
       <div class="d-flex justify-content-between align-items-center mb-2 gap-2 flex-wrap">
         <div id="resultCount" class="text-muted">กำลังโหลด...</div>
         <div class="d-flex gap-2 flex-wrap">
@@ -184,6 +128,7 @@
 <script src="js/item-groups.js"></script>
 <script src="js/category-picker.js"></script>
 <script src="js/search.js"></script>
+<script src="js/facet-filter.js"></script>
 <script src="js/setbuilder-helper.js"></script>
 <script src="js/accessory-store.js"></script>
 <script src="js/booking-store.js"></script>
@@ -196,6 +141,9 @@ let allFixtures = [];
 let allAccessoryItems = [];
 let filtered = [];
 let page = 1;
+// ตัวกรองแบบติกรายการ (js/facet-filter.js) — สร้างครั้งเดียวตอนโหลดหน้า
+// getFilters() อ่านสถานะจากตรงนี้ จึงต้องประกาศไว้ก่อน
+let facet = null;
 let currentModalItem = null;
 
 function currentPageSize() {
@@ -294,21 +242,28 @@ function addToSet(item, qty = 1) {
   flashStatus(`เพิ่ม ${item.brand || item.name || ''} ${item.model || ''} จำนวน ${safeQty} เข้าชุดแล้ว`);
 }
 
+// ---- รายการที่จะค้นหา: ทั้งสองตารางเสมอ ---------------------------------
+// เดิมหน้าคลังโชว์เฉพาะ fixtures และจะดึง accessories เข้ามาต่อเมื่อเลือก
+// "ชนิดข้อมูล = Accessory" หรือเลือกหมวดหมู่ไว้ — พอถอดชนิดข้อมูลออกแล้ว
+// กติกาแบบนั้นจะทำให้เข้าถึง accessories ไม่ได้ จึงค้นทั้งสองตารางเสมอ
+// (อยากดูฝั่งเดียวให้ติ๊ก "ประเภท" หรือ "หมวดหมู่" เอา ซึ่งแคบกว่าและตรงกว่า)
+function allItems() {
+  const admin = isAdminUnlocked();
+  return [...visibleItems(allFixtures, admin), ...visibleItems(allAccessoryItems, admin)];
+}
+
+// แปลงสถานะของ FacetFilter ({q, facets, nums}) เป็น filters ของ filterFixtures()
+// alwaysVisible = รายการที่ส่งเข้ามาถูกกรอง hidden ออกไปแล้ว จึงไม่ต้องตรวจซ้ำ
+// แปลง state ของแผงกรอง -> filters ของ filterFixtures()
+// ใช้ตัวกลางตัวเดียวกับหน้าอื่น (js/search.js: filtersFromFacetState) เพื่อให้กติกา
+// "OR ในกลุ่ม / AND ข้ามกลุ่ม" เหมือนกันทุกหน้าจริง ๆ ไม่ใช่คัดลอกกันไปกันมา
+// alwaysVisible = ข้ามการซ่อนของตามสิทธิ์ admin (หน้านี้กรองของซ่อนออกไว้ก่อนแล้ว)
+function toFilters(state, alwaysVisible) {
+  return filtersFromFacetState(state, { includeHidden: !!alwaysVisible });
+}
+
 function getFilters() {
-  return {
-    q: document.getElementById('fSearch').value.trim(),
-    type: document.getElementById('fType').value,
-    categoryKey: document.getElementById('fCategoryKey').value,
-    brand: document.getElementById('fBrand').value,
-    category: document.getElementById('fCategory').value,
-    ip: document.getElementById('fIp').value,
-    wireless: document.getElementById('fWireless').value,
-    color: document.getElementById('fColor').value,
-    battery: document.getElementById('fBattery').value,
-    inStock: document.getElementById('fInStock').value,
-    maxWeight: document.getElementById('fMaxWeight').value,
-    maxPower: document.getElementById('fMaxPower').value,
-  };
+  return toFilters(facet ? facet.raw() : null, true);
 }
 
 function renderPagination(totalPages) {
@@ -550,15 +505,8 @@ function showDetail(key) {
 
 function render() {
   const filters = getFilters();
-  filters.includeHidden = isAdminUnlocked();
-  // เลือก "หมวดหมู่" ไว้ = ค้นทั้งสองตาราง เพราะหมวดหนึ่งมีของได้ทั้งสองที่
-  // (เช่น อุปกรณ์ไฟ = ขาตั้งจาก fixtures + สาย/ดิเมอร์จาก accessories)
-  // ไม่ได้เลือกหมวด = คงพฤติกรรมเดิม (ชนิด accessory ดูตาราง accessories อย่างเดียว)
-  const sourceItems = filters.categoryKey
-    ? [...visibleItems(allFixtures, isAdminUnlocked()), ...visibleItems(allAccessoryItems, isAdminUnlocked())]
-    : (filters.type === 'accessory'
-      ? visibleItems(allAccessoryItems, isAdminUnlocked())
-      : visibleItems(allFixtures, isAdminUnlocked()));
+  // allItems() กรองของซ่อนตามสิทธิ์ admin ให้แล้ว จึงส่ง includeHidden = true
+  const sourceItems = allItems();
   filtered = sortFixtures(filterFixtures(sourceItems, filters), document.getElementById('fSort').value);
   document.getElementById('resultCount').textContent = `พบ ${filtered.length} รายการ`;
 
@@ -704,94 +652,147 @@ function render() {
   renderPagination(totalPages);
 }
 
-// เติมตัวเลือก "หมวดหมู่" จากตาราง item_categories (admin เพิ่ม/แก้/ลบเองได้)
-// ต้องเก็บ <option value=""> ทั้งหมด ไว้เสมอ เพราะ i18n แปลข้อความนั้นไปแล้ว
-// ถ้าวาดทั้งก้อนใหม่ในโหมด ENG จะได้ภาษาไทยกลับมาค้างบนจอ
-function fillCategoryFilter() {
-  const sel = document.getElementById('fCategoryKey');
-  if (!sel) return;
+// ---- โครงตัวกรอง (facet spec) ---------------------------------------------
+// อ่านใหม่ทุกครั้งที่วาด จึงตามการเปลี่ยนแปลงได้ 2 อย่างโดยไม่ต้องรีโหลดหน้า:
+//   · admin เพิ่ม/แก้ชื่อ/ลบหมวด (ตาราง item_categories)
+//   · เพิ่ม/แก้/ซ่อนอุปกรณ์ แล้วตัวเลือกแบรนด์/ประเภทเปลี่ยนไป
+// "ชนิดข้อมูล" (Fixture/Controller/Power/Accessory) ถูกถอดออกตามที่ผู้ใช้ขอ —
+// "ประเภท" ครอบอยู่แล้ว (Controller · Battery · Power Station · Accessory - Dimmer
+// เป็นค่าในคอลัมน์ category ทั้งหมด) และลิงก์เก่า ?type= ยังใช้ได้
+// เพราะ FacetFilter แปลงให้เป็นหมวดหมู่ให้ (ดู LEGACY_TYPE_TO_CATEGORY)
+function facetSpec() {
   const ig = window.ItemGroups;
-  const list = ig ? ig.list() : [];
-  const cur = sel.value;
-  const all = sel.querySelector('option[value=""]');
-  sel.innerHTML = '';
-  if (all) sel.appendChild(all);
-  list.forEach((c) => {
-    const o = document.createElement('option');
-    o.value = c.key;
-    o.textContent = ig.label(c.key);          // ตามภาษาที่กำลังแสดงอยู่
-    o.setAttribute('data-i18n-skip', '');     // ชื่อหมวดมาจากฐานข้อมูล ไม่ให้พจนานุกรมแปลทับ
-    sel.appendChild(o);
+  const items = allItems();
+  const uniq = (arr) => [...new Set(arr.filter(Boolean))];
+
+  return [
+    {
+      key: 'categoryKey', param: 'cat', label: 'หมวดหมู่', labelEn: 'Category',
+      // ชื่อหมวดมาจากฐานข้อมูลและมีสองภาษาอยู่แล้ว -> ItemGroups.label() เลือกภาษาให้เอง
+      values: (ig ? ig.list() : []).map((c) => ({ value: c.key, label: ig.label(c.key) })),
+      maxShown: 8,
+    },
+    {
+      key: 'category', param: 'ptype', label: 'ประเภท', labelEn: 'Type',
+      values: uniq(items.flatMap((it) => splitTagParts(it.category))).sort((a, b) => a.localeCompare(b))
+        .map((v) => ({ value: v, label: v })),
+      maxShown: 8,
+    },
+    {
+      key: 'brand', param: 'brand', label: 'แบรนด์', labelEn: 'Brand',
+      values: uniq(items.map((it) => it.brand)).sort((a, b) => a.localeCompare(b))
+        .map((v) => ({ value: v, label: v })),
+      maxShown: 8,
+    },
+    {
+      key: 'ip', param: 'ip', label: 'IP Rating', labelEn: 'IP Rating',
+      // dedupe ด้วย "หัว tag" นอกวงเล็บ — 'IP65' กับ 'IP65 (ทั้งหัวไฟ, Control Box และสายเคเบิล)'
+      // จะได้ไม่ขึ้นซ้ำกัน และตัวกรองก็เทียบด้วย shortTagText ทั้งสองข้างจึงยังจับคู่ได้ครบ
+      values: uniq(items.map((it) => shortTagText(it.ip))).sort((a, b) => a.localeCompare(b))
+        .map((v) => ({ value: v, label: v })),
+    },
+    {
+      key: 'wireless', param: 'wireless', label: 'Wireless', labelEn: 'Wireless',
+      // ป้ายพวกนี้เป็น "ข้อความของหน้าเว็บ" ไม่ใช่ข้อมูล จึงใส่ labelEn มาให้ตรง ๆ
+      // (ปล่อยให้พจนานุกรม i18n แปล "มี"/"ไม่มี" จะได้ "has"/"None" ซึ่งอ่านไม่รู้เรื่องตรงนี้)
+      values: [{ value: 'yes', label: 'มี', labelEn: 'Yes' },
+        { value: 'crmx', label: 'CRMX', labelEn: 'CRMX' },
+        { value: 'no', label: 'ไม่มี', labelEn: 'No' }],
+    },
+    {
+      key: 'color', param: 'color', label: 'Color Capability', labelEn: 'Color capability',
+      values: [{ value: 'rgb', label: 'RGB / Color', labelEn: 'RGB / Color' },
+        { value: 'bicolor', label: 'Bi-Color', labelEn: 'Bi-Color' }],
+    },
+    {
+      key: 'battery', param: 'battery', label: 'ใช้แบตเตอรี่', labelEn: 'Battery powered',
+      values: [{ value: 'yes', label: 'มีแบตเตอรี่', labelEn: 'Has battery' }],
+    },
+    {
+      key: 'inStock', param: 'stock', label: 'มี stock', labelEn: 'In stock',
+      // ของที่ยังไม่ระบุจำนวน (stock ว่าง) จองไม่ได้อยู่แล้ว จึงแยกให้เห็นชัด ๆ
+      values: [{ value: 'yes', label: 'มี stock', labelEn: 'Stock recorded' }],
+    },
+    { key: 'maxWeight', param: 'w', type: 'number', label: 'น้ำหนักไม่เกิน', labelEn: 'Max weight',
+      unit: 'kg', placeholder: 'เช่น 5', placeholderEn: 'e.g. 5' },
+    { key: 'maxPower', param: 'p', type: 'number', label: 'กำลังไฟไม่เกิน', labelEn: 'Max power draw',
+      unit: 'W', placeholder: 'เช่น 500', placeholderEn: 'e.g. 500' },
+  ];
+}
+
+function createFacet() {
+  return FacetFilter.create({
+    panel: document.getElementById('facetPanel'),
+    pills: document.getElementById('facetPills'),
+    searchInput: document.getElementById('fSearch'),
+    facets: facetSpec,
+    items: allItems,
+    // allItems() กรองของซ่อนตามสิทธิ์ admin มาแล้ว จึงส่ง includeHidden = true
+    filter: (items, state, ignoreKey) => filterFixtures(items, toFilters(state, true), ignoreKey),
+    valuesOf: (item, key) => facetValueOf(item, key),
+    onChange: () => { page = 1; render(); syncSearchClear(); },
+    onRender: () => syncSearchClear(),
   });
-  sel.value = list.some((c) => c.key === cur) ? cur : '';
+}
+
+// ปุ่ม ✕ ในช่องค้น โผล่เฉพาะตอนมีข้อความ (ไม่งั้นเป็นปุ่มเปล่าให้กดพลาด)
+function syncSearchClear() {
+  const btn = document.getElementById('fSearchClear');
+  const input = document.getElementById('fSearch');
+  if (!btn || !input) return;
+  btn.hidden = !input.value;
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
   // BookingStore.load() ไม่ throw (จับ error ไว้ใน status()) จึงใส่ใน Promise.all ได้
   // และถ้าอ่าน view ไม่ได้ การ์ดจะหน้าตาเหมือนเดิมทุกอย่าง แค่ไม่มีบรรทัดยอดจอง
-  // ItemGroups.ready() ต้องอยู่ในก้อนเดียวกัน — ป้ายหมวดบนการ์ดและตัวเลือกตัวกรอง
+  // ItemGroups.ready() ต้องอยู่ในก้อนเดียวกัน — ชื่อหมวดในแผงกรองและบนการ์ด
   // อ่านจากตาราง item_categories ที่ admin ตั้งไว้ ถ้าไม่รอจะได้ค่าตั้งต้นแล้วไม่ยอมเปลี่ยน
   // (ready() ไม่ reject เด็ดขาด อ่านไม่ได้ก็ใช้หมวดตั้งต้น หน้าเว็บไม่พัง)
   const [fixtures, accessories] = await Promise.all([DB.load(), AccessoryStore.load(), VerificationStore.load(), AdminAuth.ready, BookingStore.load(),
     (window.ItemGroups ? window.ItemGroups.ready() : Promise.resolve(null))]);
   allFixtures = buildFixtureItems(fixtures.filter((item) => inferItemType(item) !== 'accessory'));
   allAccessoryItems = buildAccessoryItems(accessories);
-  fillCategoryFilter();
 
-  // admin เพิ่ม/แก้ชื่อ/ลบหมวดจากฟอร์มบนการ์ด -> วาดตัวเลือกและการ์ดใหม่ให้ตรงกันทันที
-  window.addEventListener('itemgroups:changed', () => { fillCategoryFilter(); render(); });
+  // สร้างตัวกรองก่อน แล้วค่อยอ่าน query string (รวมลิงก์เก่า ?type= / ?brand= / ?cat= / ?q=)
+  facet = createFacet();
+  facet.readUrl(location.search);
 
-  const mobileFilterToggle = document.getElementById('mobileFilterToggle');
+  // admin เพิ่ม/แก้ชื่อ/ลบหมวดจากฟอร์มบนการ์ด -> วาดแผงกรองและการ์ดใหม่ให้ตรงกันทันที
+  window.addEventListener('itemgroups:changed', () => { facet.render(); render(); });
+
+  // ปุ่มเปิด/ซ่อนแผงบนมือถือ — ให้ js/facet-filter.js จัดการป้ายเอง (รวมตัวเลขตัวกรองที่ติ๊กไว้)
   const mobileFilterPanel = document.getElementById('equipmentFiltersPanel');
-  if (mobileFilterToggle && mobileFilterPanel) {
-    mobileFilterToggle.addEventListener('click', () => {
-      const open = mobileFilterPanel.classList.toggle('is-open');
-      mobileFilterToggle.textContent = open ? 'ซ่อนค้นหา / กรอง' : 'เปิดค้นหา / กรอง';
+  if (mobileFilterPanel) {
+    facet.bindMobileToggle(document.getElementById('mobileFilterToggle'), mobileFilterPanel);
+  }
+
+  const searchClear = document.getElementById('fSearchClear');
+  if (searchClear) {
+    searchClear.addEventListener('click', () => {
+      const input = document.getElementById('fSearch');
+      input.value = '';
+      facet.setState({ q: '' });
+      input.focus();
     });
   }
 
-  const brandSel = document.getElementById('fBrand');
-  [...new Set([...allFixtures, ...allAccessoryItems].map((item) => item.brand).filter(Boolean))].sort().forEach((brand) => {
-    const o = document.createElement('option');
-    o.value = brand; o.textContent = brand;
-    brandSel.appendChild(o);
+  ['fSort', 'fPageSize'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => { page = 1; render(); });
+    el.addEventListener('change', () => { page = 1; render(); });
   });
-
-  const catSel = document.getElementById('fCategory');
-  [...new Set([...allFixtures, ...allAccessoryItems].flatMap((item) => splitTagParts(item.category)).filter(Boolean))].sort().forEach((category) => {
-    const o = document.createElement('option');
-    o.value = category; o.textContent = category;
-    catSel.appendChild(o);
-  });
-
-  const ipSel = document.getElementById('fIp');
-  // dedupe ด้วย "หัว tag" นอกวงเล็บ — 'IP65' กับ 'IP65 (ทั้งหัวไฟ, Control Box และสายเคเบิล)'
-  // จะได้ไม่ขึ้นซ้ำกันใน dropdown
-  // ตัวกรองเทียบด้วย shortTagText ทั้งสองข้าง จึงยังจับคู่ได้ครบทุกรายการในกลุ่มเดียวกัน
-  [...new Set([...allFixtures, ...allAccessoryItems].map((item) => shortTagText(item.ip)).filter(Boolean))].sort().forEach((ip) => {
-    const o = document.createElement('option');
-    o.value = ip; o.textContent = ip;
-    ipSel.appendChild(o);
-  });
-
-  ['fSearch','fType','fCategoryKey','fBrand','fCategory','fIp','fWireless','fColor','fBattery','fInStock','fMaxWeight','fMaxPower','fSort','fPageSize']
-    .forEach((id) => {
-      const el = document.getElementById(id);
-      el.addEventListener('input', () => { page = 1; render(); });
-      el.addEventListener('change', () => { page = 1; render(); });
-    });
 
   document.getElementById('fReset').addEventListener('click', () => {
-    document.getElementById('fSearch').value = '';
-    ['fType','fCategoryKey','fBrand','fCategory','fIp','fWireless','fColor','fBattery','fInStock'].forEach((id) => document.getElementById(id).value = '');
-    document.getElementById('fMaxWeight').value = '';
-    document.getElementById('fMaxPower').value = '';
+    facet.reset();
     page = 1;
     render();
 
     if (mobileFilterPanel) {
       mobileFilterPanel.classList.remove('is-open');
-      if (mobileFilterToggle) mobileFilterToggle.textContent = 'เปิดค้นหา / กรอง';
+      const tgl = document.getElementById('mobileFilterToggle');
+        if (tgl && tgl.__setLabel) tgl.__setLabel(false);
     }
   });
 
@@ -810,13 +811,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       flashAddSuccess(document.getElementById('detailAddSetBtn'));
     }
   });
-
-  const params = new URLSearchParams(location.search);
-  if (params.get('brand')) document.getElementById('fBrand').value = params.get('brand');
-  if (params.get('type')) document.getElementById('fType').value = params.get('type');
-  // ลิงก์แบบ ?cat=light ใช้กรองตามหมวดหมู่ใหญ่ (ป้ายบนการ์ดก็เป็นหมวดนี้)
-  if (params.get('cat')) document.getElementById('fCategoryKey').value = params.get('cat');
-  if (params.get('q')) document.getElementById('fSearch').value = params.get('q');
 
   render();
 });

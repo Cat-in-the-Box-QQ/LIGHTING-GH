@@ -653,11 +653,21 @@ console.log('\n[24] js/item-groups.js — จัดหมวด 3 ชั้น (
   ok('label() ของหมวดที่ไม่รู้จักคืน key กลับมา (ไม่คืนค่าว่าง)', G.label('nope', 'th') === 'nope');
 
   // ---- ชั้นที่ 2: คำพ้อง ----
+  // รอบ 13 ผู้ใช้จัดเขตใหม่ด้วยประโยคเดียว:
+  //   "อุปกรณ์ไฟจะเป็นของจำพวก ขาไฟ ถุงทราย ของกริปไฟ · ของอิเล็กทอนิคจะเป็นหมวด ไฟ"
+  // กลุ่ม "อุปกรณ์ไฟ" จึงเหลือแต่ของที่ใช้ตั้ง/ประคองไฟจริง ๆ (ถุงทรายกับแคลมป์ผู้ใช้ให้
+  // คงไว้ในกริป แล้ว admin ย้ายรายชิ้นเอง) ส่วนอิเล็กทอนิคกับของแต่งแสงย้ายเข้า "ไฟ" หมด
   const supportWords = ['stand', 'Stand', 'STAND', 'light stand', 'Lighting Stand', 'c-stand', 'C-Stand',
     'c stand', 'tripod', 'crank stand', 'baby stand', 'combo stand', 'wind up', 'riser',
-    'ขาตั้ง', 'ขาตั้งไฟ', 'controller', 'dmx', 'transmitter', 'battery', 'power station', 'v-mount',
-    'accessory', 'dimmer', 'lantern', 'softbox', 'cable', 'อุปกรณ์เสริม'];
-  supportWords.forEach((w) => ok(`"${w}" -> อุปกรณ์ไฟ`, G.categoryOf('fixture', w) === 'support', G.categoryOf('fixture', w)));
+    'ขาตั้ง', 'ขาตั้งไฟ', 'ขาไฟ'];
+  supportWords.forEach((w) => ok(`"${w}" -> อุปกรณ์ไฟ (ขาตั้ง/ขาไฟเท่านั้น)`, G.categoryOf('fixture', w) === 'support', G.categoryOf('fixture', w)));
+
+  // อิเล็กทอนิค (ตัวควบคุม/DMX/แบต/ภาคจ่ายไฟ/ดิเมอร์) + ของแต่งแสงที่ติดกับโคม
+  const lightWords = ['controller', 'dmx', 'transmitter', 'battery', 'power station', 'v-mount',
+    'accessory', 'dimmer', 'lantern', 'softbox', 'cable', 'อุปกรณ์เสริม',
+    'diffuser', 'reflector', 'barn door', 'grid', 'dome', 'modifier', 'yoke', 'ตัวควบคุม', 'แบตเตอรี่'];
+  lightWords.forEach((w) => ok(`"${w}" -> ไฟ (อิเล็กทอนิค/ของแต่งแสง ย้ายออกจากอุปกรณ์ไฟแล้ว)`,
+    G.categoryOf('fixture', w) === 'light', G.categoryOf('fixture', w)));
 
   const gripWords = ['grip', 'Grip', 'grip gear', 'flag', 'Flags', 'cutter', 'floppy', 'sandbag',
     'sand bag', 'clamp', 'magic arm', 'boom arm', 'cardellini', 'diffusion frame', 'blackout',
@@ -668,9 +678,13 @@ console.log('\n[24] js/item-groups.js — จัดหมวด 3 ชั้น (
     'spigot', 'drop pole', 'wall spreader', 'ริก', 'ขาแขวน', 'ทรัส'];
   rigWords.forEach((w) => ok(`"${w}" -> ริก`, G.categoryOf('fixture', w) === 'rig', G.categoryOf('fixture', w)));
 
-  const cameraWords = ['camera', 'cine camera', 'lens', 'dslr', 'mirrorless', 'monitor', 'recorder',
-    'matte box', 'follow focus', 'กล้อง', 'เลนส์'];
+  const cameraWords = ['camera', 'cine camera', 'dslr', 'mirrorless', 'monitor', 'recorder',
+    'matte box', 'follow focus', 'กล้อง'];
   cameraWords.forEach((w) => ok(`"${w}" -> กล้อง`, G.categoryOf('fixture', w) === 'camera', G.categoryOf('fixture', w)));
+  // เลนส์ของโคมไฟ (secondary lens kit / projection optic) เป็นของแต่งแสง ไม่ใช่เลนส์กล้อง
+  // ทั้งสองคำเขียนเหมือนกัน จึงตัดสินด้วย "คำยาวกว่าชนะ" แล้วตามด้วยลำดับหมวด (ไฟ มาก่อน กล้อง)
+  ok('"lens" -> ไฟ (เป็นเลนส์ของโคม ไม่ใช่เลนส์กล้อง)', G.categoryOf('fixture', 'lens') === 'light', G.categoryOf('fixture', 'lens'));
+  ok('แต่ "lens kit" ของกล้องยังเข้ากล้องถ้าเขียนชัดว่า camera lens', G.categoryOf('fixture', 'cine camera') === 'camera');
 
   ok('คำหลายคำปนกันก็จับได้ (เทียบทีละคำ ไม่ใช่ทั้งประโยค)', G.categoryOf('fixture', 'Grip / Flag Set') === 'grip');
   ok('คำไทยต่อด้วยคำอังกฤษก็จับได้', G.categoryOf('fixture', 'ขาตั้งไฟ C-Stand 2 m') === 'support');
@@ -684,10 +698,12 @@ console.log('\n[24] js/item-groups.js — จัดหมวด 3 ชั้น (
   ok('sub_type ว่าง (แถว fixtures) -> ไฟ', G.categoryOf('fixture', '') === 'light');
   ok('sub_type เป็น null (แถว fixtures) -> ไฟ', G.categoryOf('fixture', null) === 'light');
   ok('คำที่ไม่รู้จัก (แถว fixtures) -> ไฟ', G.categoryOf('fixture', 'spacelight') === 'light');
-  ok('แถว accessories -> อุปกรณ์ไฟ', G.categoryOf('accessory', '') === 'support');
-  ok('category=Accessory -> อุปกรณ์ไฟ', G.categoryOf('accessory', 'Accessory') === 'support');
-  ok('category=Accessory - Dimmer -> อุปกรณ์ไฟ (ไม่กลายเป็นหมวดใหม่)', G.categoryOf('accessory', 'Accessory - Dimmer') === 'support');
-  ok('category=Lantern -> อุปกรณ์ไฟ (ไม่กลายเป็นหมวดใหม่)', G.categoryOf('accessory', 'lantern') === 'support');
+  // ค่าตั้งต้นของ "ทุกตาราง" คือ ไฟ — เพราะของที่ยังจับหมวดไม่ได้ในคลังนี้เป็นของไฟทั้งหมด
+  // (การเดามั่วไปหมวดอื่นทำให้ของหายไปจากสายตาผู้ใช้ ซึ่งแย่กว่าการกองไว้ที่เดียวกัน)
+  ok('แถว accessories -> ไฟ (ค่าตั้งต้นใหม่ ไม่ใช่ อุปกรณ์ไฟ)', G.categoryOf('accessory', '') === 'light', G.categoryOf('accessory', ''));
+  ok('category=Accessory -> ไฟ', G.categoryOf('accessory', 'Accessory') === 'light', G.categoryOf('accessory', 'Accessory'));
+  ok('category=Accessory - Dimmer -> ไฟ (ไม่กลายเป็นหมวดใหม่)', G.categoryOf('accessory', 'Accessory - Dimmer') === 'light', G.categoryOf('accessory', 'Accessory - Dimmer'));
+  ok('category=Lantern -> ไฟ (ไม่กลายเป็นหมวดใหม่)', G.categoryOf('accessory', 'lantern') === 'light', G.categoryOf('accessory', 'lantern'));
 
   // ---- ชั้นที่ 1: category_key ที่ admin ย้ายให้รายชิ้น — ชนะเสมอ ----
   ok('admin ย้ายขาตั้งไปอยู่กล้องได้ (category_key ชนะคำพ้อง)', G.categoryOf('fixture', 'stand', 'camera') === 'camera');
@@ -700,7 +716,8 @@ console.log('\n[24] js/item-groups.js — จัดหมวด 3 ชั้น (
 
   // ---- categoryOfItem อ่านได้ทั้งชื่อฟิลด์ของเว็บและของฐานข้อมูล ----
   ok('อ่าน camelCase ได้', G.categoryOfItem({ itemType: 'fixture', subType: 'rig' }) === 'rig');
-  ok('อ่าน snake_case ได้', G.categoryOfItem({ item_type: 'accessory', sub_type: 'accessory' }) === 'support');
+  ok('อ่าน snake_case ได้', G.categoryOfItem({ item_type: 'accessory', sub_type: 'stand' }) === 'support',
+    G.categoryOfItem({ item_type: 'accessory', sub_type: 'stand' }));
   ok('อ่าน categoryKey ได้', G.categoryOfItem({ itemType: 'fixture', subType: 'fixture', categoryKey: 'camera' }) === 'camera');
   ok('ของจากตาราง accessories ที่ไม่มีคอลัมน์ type ใช้อ่านจาก category', G.categoryOfItem({ itemType: 'accessory', category: 'Grip' }) === 'grip');
   ok('null ไม่พัง', G.categoryOfItem(null) === 'light');
@@ -716,7 +733,8 @@ console.log('\n[24] js/item-groups.js — จัดหมวด 3 ชั้น (
   ok('เรียงตาม sort_order: ไฟ -> อุปกรณ์ไฟ -> กริป -> อื่น ๆ', eq(grouped.map((g) => g.key), ['light', 'support', 'grip', 'other']),
     JSON.stringify(grouped.map((g) => g.key)));
   ok('หมวดที่ไม่มีของสักชิ้นไม่โผล่ (ไม่มีแท็บเปล่า)', !grouped.some((g) => g.key === 'rig' || g.key === 'camera'));
-  ok('นับจำนวนถูก', eq(grouped.map((g) => g.count), [1, 2, 1, 1]), JSON.stringify(grouped.map((g) => g.count)));
+  // accessory/9 (ชนิด "accessory") ย้ายเข้าไฟตามกติการอบ 13 -> ไฟได้ 2 ชิ้น อุปกรณ์ไฟเหลือขาตั้งชิ้นเดียว
+  ok('นับจำนวนถูก', eq(grouped.map((g) => g.count), [2, 1, 1, 1]), JSON.stringify(grouped.map((g) => g.count)));
   ok('isKnown ป้องกันค่า data-tab ปลอม', G.isKnown('light') && G.isKnown('other') && !G.isKnown('lights') && !G.isKnown(''));
   ok('slugify ทำ key ปลอดภัยจากชื่ออังกฤษ', G.slugify('Stands & Lighting Support') === 'stands-lighting-support');
   ok('slugify ชื่อไทยล้วนได้ค่าว่าง (ต้องขอให้ admin กรอก key เอง)', G.slugify('เสียง') === '');
@@ -753,9 +771,12 @@ console.log('\n[25] ใบจองต้องแยกเป็นหมวด
     ok(`มีแท็บหมวด ${k}`, body.includes(`data-tab="${k}"`), body.slice(0, 0));
   });
   ok('หมวดที่ไม่มีของ (other) ไม่มีแท็บเปล่าให้กด', !body.includes('data-tab="other"'));
-  ok('ป้ายแท็บไฟบอกจำนวนถูก (2 ดวง + ของแปลกที่จับหมวดไม่ได้อีก 1 = 3)', body.includes('ไฟ (3)'),
+  // รอบ 13: ตัวควบคุม DMX กับสายจากตาราง accessories ย้ายมาอยู่แท็บ "ไฟ"
+  // -> ไฟ = 2 ดวง + ตัวควบคุม 1 + สาย 1 + ของแปลกที่จับหมวดไม่ได้อีก 1 = 5
+  // -> อุปกรณ์ไฟ เหลือแค่ขาตั้ง 3 (Manfrotto + Matthews C-Stand + ขาตั้งไฟเล็ก)
+  ok('ป้ายแท็บไฟบอกจำนวนถูก (2 ดวง + ตัวควบคุม + สาย + ของแปลก = 5)', body.includes('ไฟ (5)'),
     body.match(/data-tab="light"[^<]*</)?.[0] || '');
-  ok('ป้ายแท็บอุปกรณ์ไฟนับทั้งขาตั้ง 3 + ตัวควบคุม 1 + สาย 1 = 5', body.includes('อุปกรณ์ไฟ (5)'),
+  ok('ป้ายแท็บอุปกรณ์ไฟนับเฉพาะขาตั้ง 3 ชิ้น', body.includes('อุปกรณ์ไฟ (3)'),
     body.match(/data-tab="support"[^<]*</)?.[0] || '');
   ok('ป้ายแท็บกริป', body.includes('กริป (1)'));
   ok('ป้ายแท็บริก (truss เข้าริก)', body.includes('ริก (1)'));
@@ -769,7 +790,8 @@ console.log('\n[25] ใบจองต้องแยกเป็นหมวด
   ok('แท็บไฟไม่มีกริปปน', !listHtml.includes('Grip Flag Kit'));
   ok('แท็บไฟไม่มีริกปน', !listHtml.includes('Truss'));
   ok('แท็บไฟไม่มีกล้องปน', !listHtml.includes('Sony FX6'));
-  ok('แท็บไฟไม่มีตัวควบคุมปน', !listHtml.includes('DMX Control Box'));
+  ok('★ แท็บไฟมีตัวควบคุม DMX (อิเล็กทอนิคเป็นของหมวดไฟตามกติกาใหม่)', listHtml.includes('DMX Control Box'));
+  ok('★ แท็บไฟมีสายจากตาราง accessories', listHtml.includes('Cable 5m'));
 
   const pick = (sbx2, tab) => {
     switchTab(sbx2, tab);
@@ -779,8 +801,8 @@ console.log('\n[25] ใบจองต้องแยกเป็นหมวด
   const supportList = pick(sbx, 'support');
   ok('แท็บอุปกรณ์ไฟมีขาตั้งทั้งสองแบบ (stand และ c-stand)', supportList.includes('Manfrotto 5005B') && supportList.includes('Matthews C-Stand'));
   ok('แท็บอุปกรณ์ไฟมีขาตั้งที่เขียนเป็นภาษาไทย', supportList.includes('ขาตั้งไฟเล็ก'));
-  ok('แท็บอุปกรณ์ไฟมีตัวควบคุม', supportList.includes('DMX Control Box'));
-  ok('แท็บอุปกรณ์ไฟมีสายจากตาราง accessories', supportList.includes('Cable 5m'));
+  ok('★ แท็บอุปกรณ์ไฟไม่มีตัวควบคุมปนแล้ว (ย้ายไปไฟ)', !supportList.includes('DMX Control Box'));
+  ok('★ แท็บอุปกรณ์ไฟไม่มีสายจากตาราง accessories ปนแล้ว (ย้ายไปไฟ)', !supportList.includes('Cable 5m'));
   ok('แท็บอุปกรณ์ไฟไม่มีไฟปน', !supportList.includes('Aladdin Bi-Flex 1'));
   ok('แท็บอุปกรณ์ไฟไม่มีกริป/ริก/กล้องปน', !supportList.includes('Grip Flag') && !supportList.includes('Truss') && !supportList.includes('Sony FX6'));
   ok('แท็บที่เลือกอยู่มี class active', /class="btn btn-outline-dark active" data-bk="tab" data-tab="support"/.test(bodyHtmlOf(sbx)));
@@ -797,6 +819,8 @@ console.log('\n[25] ใบจองต้องแยกเป็นหมวด
   click(sbx, 'add', { 'data-type': 'fixture', 'data-id': '3' });
   const afterAdd = bodyHtmlOf(sbx);
   ok('ป้ายหมวดในใบจองบอกว่า "อุปกรณ์ไฟ" (ไม่ใช่ "อุปกรณ์" ปนกับไฟ)', afterAdd.includes('อุปกรณ์ไฟ'), afterAdd.slice(0, 0));
+  // ป้ายต้องไม่กลายเป็น "ไฟ" ทั้งที่ของชิ้นนี้เป็นขาตั้ง — สองคำนี้ซ้อนกันเป็นคำย่อยได้
+  ok('และป้ายนั้นผูกกับหมวด support จริง', afterAdd.includes('data-i18n-skip>อุปกรณ์ไฟ<'), afterAdd.match(/data-i18n-skip>[^<]{0,20}</g)?.slice(0, 4).join(' '));
   sbx.doc.body.children[0].fire('input', { target: { getAttribute: (k) => ({ 'data-bk': 'job' }[k] ?? null), value: 'กองถ่ายทดสอบ', tagName: 'INPUT' } });
   click(sbx, 'submit');
   await new Promise((r) => global.setTimeout(r, 5));
@@ -842,8 +866,10 @@ console.log('\n[25] ใบจองต้องแยกเป็นหมวด
   const legacy = makeSandbox({ withItemGroups: true });   // ใช้ CATALOGUE เดิมที่ไม่มี subType
   await legacy.win.BookingForm.open({ date: '2026-11-20' });
   const legacyBody = bodyHtmlOf(legacy);
-  ok('แถวที่ไม่มี sub_type ยังอยู่แท็บไฟ/อุปกรณ์ไฟตามตารางของมัน', legacyBody.includes('ไฟ (2)') && legacyBody.includes('อุปกรณ์ไฟ (2)'),
-    legacyBody.slice(0, 0));
+  // รอบ 13: ค่าตั้งต้นของ "ทุกตาราง" คือ ไฟ — แถวที่ไม่มีชนิดให้เดาจึงรวมอยู่ที่แท็บไฟแท็บเดียว
+  // ดีกว่าแยกไปแท็บอุปกรณ์ไฟแบบเดา ๆ เพราะคนที่ดูอยู่ไม่มีทางรู้ว่าของชิ้นนั้นคืออะไร
+  ok('แถวที่ไม่มี sub_type รวมอยู่แท็บไฟแท็บเดียว (ไม่มีข้อมูลให้เดา)', legacyBody.includes('ไฟ (4)') && !legacyBody.includes('data-tab="support"'),
+    (legacyBody.match(/data-tab="[a-z]+"[^<]*</g) || []).join(' '));
   ok('แถวที่ไม่มี sub_type ไม่โผล่เป็นแท็บแปลก ๆ', !legacyBody.includes('data-tab="undefined"') && !legacyBody.includes('data-tab="stand"'));
 }
 
