@@ -115,7 +115,7 @@ const BookingAdmin = (() => {
     if (/permission denied|42501/i.test(raw)) {
       return 'บัญชีนี้ไม่มีสิทธิ์ทำงานนี้ — แผงจัดการใบจองเป็นของ admin เท่านั้น';
     }
-    if (/jwt|token|401/i.test(raw)) return 'เซสชันหมดอายุ — กรุณา sign in ใหม่';
+    if (/jwt|token|401/i.test(raw)) return 'เซสชันหมดอายุ — กรุณาเข้าสู่ระบบใหม่';
     return raw;
   }
 

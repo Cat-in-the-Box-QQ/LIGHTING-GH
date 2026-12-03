@@ -40,8 +40,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       },
       {
         key: 'category', param: 'ptype', label: 'ประเภท', labelEn: 'Type',
-        values: uniq(rows.flatMap((it) => splitTagParts(it.category))).sort((a, b) => a.localeCompare(b))
-          .map((v) => ({ value: v, label: v })),
+        values: typeNameLabelList(uniq(rows.flatMap((it) => splitTagParts(it.category))).sort((a, b) => a.localeCompare(b))),
         maxShown: 8,
       },
       {
@@ -159,7 +158,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const accessory = AccessoryStore.getById(accessoryId);
     if (!accessory) return;
 
-    document.getElementById('accessoryEditorTitle').textContent = `แก้ไข Accessory · ${accessory.name}`;
+    document.getElementById('accessoryEditorTitle').textContent = `แก้ไขอุปกรณ์เสริม · ${accessory.name}`;
     document.getElementById('accessoryEditorBody').innerHTML = accessoryEditorHtml(accessory, 'modalAccessoryEditor');
 
     bindAccessoryEditor('modalAccessoryEditor', Number(accessoryId), async ({ item }) => {
@@ -244,15 +243,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const compatible = fixtureNames(item.compatibleWith || []);
     document.getElementById('accessoryTitle').textContent = item.name;
     document.getElementById('accessoryBody').innerHTML = `
-      <div class="spec-row"><span>Brand</span><span>${item.brand || '-'}</span></div>
-      <div class="spec-row"><span>Category</span><span>${item.category ? badgesHtmlFromCommaList(item.category, 'bg-dark') : '-'}</span></div>
-      <div class="spec-row"><span>Status</span><span>${item.hidden ? 'Hidden' : 'Visible'}</span></div>
-      <div class="spec-row"><span>Stock</span><span>${item.stock || '-'}</span></div>
+      <div class="spec-row"><span>แบรนด์</span><span>${item.brand || '-'}</span></div>
+      <div class="spec-row"><span>ประเภท</span><span>${item.category ? badgesHtmlFromCommaList(item.category, 'bg-dark') : '-'}</span></div>
+      <div class="spec-row"><span>สถานะ</span><span>${item.hidden ? 'ถูกซ่อน' : 'แสดง'}</span></div>
+      <div class="spec-row"><span>จำนวนในคลัง</span><span>${item.stock || '-'}</span></div>
       <div class="filter-panel mt-3">
         <h6 class="mb-2">ใช้กับอุปกรณ์</h6>
         ${compatible.length
           ? `<ul class="mb-0 small">${compatible.map((name) => `<li>${name}</li>`).join('')}</ul>`
-          : `<div class="text-muted small">ยังไม่ระบุ fixture ที่ใช้ร่วมกัน</div>`}
+          : `<div class="text-muted small">ยังไม่ระบุอุปกรณ์ที่ใช้ร่วมกัน</div>`}
       </div>`;
     renderAdminArea(id);
 
@@ -302,12 +301,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       ? `ทั้งหมด ${allCount} รายการ`
       : `พบ ${filtered.length} จาก ${allCount} รายการ`;
     adminInfoEl.textContent = adminUnlocked()
-      ? 'Admin mode active: มีปุ่มแก้ไข / ซ่อน / ลบ ใน popup รายละเอียด'
-      : 'หากต้องการแก้ไข Accessories ให้ปลดล็อกผ่านหน้า Admin ก่อน';
+      ? 'โหมดผู้ดูแลระบบ (admin) ทำงานอยู่: มีปุ่มแก้ไข / ซ่อน / ลบ ในกล่องรายละเอียด'
+      : 'หากต้องการแก้ไขอุปกรณ์เสริม ให้ปลดล็อกผู้ดูแลระบบผ่านหน้าเข้าสู่ระบบก่อน';
     listEl.innerHTML = '';
 
     if (!filtered.length) {
-      listEl.innerHTML = '<div class="col-12"><div class="alert alert-warning">ไม่พบ accessory ตามคำค้น</div></div>';
+      listEl.innerHTML = '<div class="col-12"><div class="alert alert-warning">ไม่พบอุปกรณ์เสริมตามคำค้น</div></div>';
       renderPagination(1);
       return;
     }
@@ -333,15 +332,15 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
             <strong>${item.name}</strong>
             <div class="d-flex gap-1 flex-wrap">
-              <span class="badge bg-light text-dark border">Accessory</span>
-              ${item.hidden ? `<span class="badge bg-danger">Hidden</span>` : ''}
+              <span class="badge bg-light text-dark border" data-i18n-skip>${typeNameLabel('accessory')}</span>
+              ${item.hidden ? `<span class="badge bg-danger">ถูกซ่อน</span>` : ''}
             </div>
           </div>
           <div class="small text-muted mb-1">${item.brand || '-'}</div>
           <div class="d-flex flex-wrap gap-1 mb-2">${item.category ? badgesHtmlFromCommaList(item.category, 'bg-dark', { short: true }) : ''}</div>
-          ${stockPill || bookingLine ? '' : `<div class="small text-muted mb-2">ไม่ระบุ stock</div>`}
+          ${stockPill || bookingLine ? '' : `<div class="small text-muted mb-2">ยังไม่ระบุจำนวน</div>`}
           <div class="small"><strong>ใช้กับ:</strong> ${compatible.length ? compatible.join(', ') : 'ยังไม่ระบุ'}</div>
-          ${adminUnlocked() ? `<div class="small text-danger mt-2">Admin: คลิกเพื่อแก้ไข / ซ่อน / ลบ</div>` : ''}
+          ${adminUnlocked() ? `<div class="small text-danger mt-2">ผู้ดูแลระบบ: คลิกเพื่อแก้ไข / ซ่อน / ลบ</div>` : ''}
           ${stockPill ? `<div class="card-stock-row">${stockPill}</div>` : ''}
           ${bookingLine ? `<div class="card-booking-row">${bookingLine}</div>` : ''}
           ${bookLink ? `<div class="card-book-row">${bookLink}</div>` : ''}

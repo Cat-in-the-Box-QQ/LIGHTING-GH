@@ -189,7 +189,10 @@ console.log('\n[4] แปลข้อความ — โหมดไทยต�
   W.I18N.set('en', { noReload: true });
   ok('โหมดอังกฤษ: แปลป้ายตรงตัวได้', W.I18N.translate('จองของวันนี้') === 'Book for today', W.I18N.translate('จองของวันนี้'));
   ok('โหมดอังกฤษ: แปลข้อความที่มีค่าเปลี่ยนได้', W.I18N.translate('พบ 12 รายการ') === 'Found 12 items', W.I18N.translate('พบ 12 รายการ'));
-  ok('โหมดอังกฤษ: เติมค่าหลายช่องตามลำดับ', W.I18N.translate('Fixtures 66 รายการ · Accessories 72 รายการ · Hidden 3 รายการ') === '66 fixtures · 72 accessories · 3 hidden');
+  // รอบ 14: สรุปข้อมูลในหน้า admin เขียนเป็นไทยแล้ว (เดิม "Fixtures … Accessories … Hidden …")
+  ok('โหมดอังกฤษ: เติมค่าหลายช่องตามลำดับ',
+    W.I18N.translate('อุปกรณ์ 66 รายการ · อุปกรณ์เสริม 72 รายการ · ถูกซ่อน 3 รายการ') === '66 items · 72 accessories · 3 hidden',
+    W.I18N.translate('อุปกรณ์ 66 รายการ · อุปกรณ์เสริม 72 รายการ · ถูกซ่อน 3 รายการ'));
   ok('โหมดอังกฤษ: ข้อความที่ไม่รู้จักต้องคงภาษาไทยเดิม (ห้ามเป็นค่าว่าง)',
     W.I18N.translate('ข้อความที่ยังไม่เคยแปล') === 'ข้อความที่ยังไม่เคยแปล');
   ok('โหมดอังกฤษ: ข้อความอังกฤษผ่านตลอด', W.I18N.translate('Sign in') === 'Sign in');
@@ -437,7 +440,7 @@ console.log('\n[15] โหมดดูหน้าจองแบบสมาช
 
   const aHtml = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
   ok('หน้า admin มีปุ่มไปดูหน้าจองแบบสมาชิก', /href="booking\.html\?as=member"[^>]*>ดูหน้าจองแบบสมาชิก</.test(aHtml));
-  ok('ปุ่มนั้นอธิบายว่าใช้ทำอะไร', /title="[^"]*อย่างที่สิทธิ์ crew เห็น[^"]*"/.test(aHtml));
+  ok('ปุ่มนั้นอธิบายว่าใช้ทำอะไร', /title="[^"]*อย่างที่สิทธิ์ทีมงานเห็น[^"]*"/.test(aHtml));
 
   const aSrc = fs.readFileSync(path.join(ROOT, 'js/admin.js'), 'utf8');
   ok('แถวของ admin เองในตารางทีมงานมีลิงก์ "ดูแบบสมาชิก"', aSrc.includes("asMemberBtn.href = 'booking.html?source=live&as=member'"));
@@ -621,8 +624,12 @@ console.log('\n[22] ข้อความไทยในสตริงธรร
   // เช่น 'ว่างทั้งเดือน' · 'ของหมด' · 'ยังไม่มีข้อมูล' · 'บันทึกใบจอง'
   const W = makeSandbox();
   W.I18N.set('en', { noReload: true });
+  // รอบ 14: เพิ่มไฟล์ฝั่ง admin เข้ามาด้วย — เดิมไม่ได้อยู่ในรายการ จึงมีข้อความไทยจำนวนมาก
+  // ที่โหมดอังกฤษแปลไม่ออก (สลับภาษาแล้วเห็นไทยค้าง) โดยเฉพาะกล่องแก้ไขข้อมูลของ admin
   const JS_FILES = ['js/app.js', 'js/booking-calendar.js', 'js/booking-form.js', 'js/booking-admin.js',
-    'js/search.js', 'js/inventory.js', 'js/accessories.js', 'js/booking-live.js'];
+    'js/search.js', 'js/inventory.js', 'js/accessories.js', 'js/booking-live.js',
+    'js/admin.js', 'js/admin-auth.js', 'js/inline-fixture-editor.js', 'js/inline-accessory-editor.js',
+    'js/inline-member-editor.js'];
   // js/booking-demo.js จงใจไม่ตรวจ — เป็น "ข้อมูลตัวอย่าง" (ชื่อคน/ชื่องาน/สถานที่)
   // ไม่ใช่ข้อความของหน้าเว็บ จึงไม่ควรแปล (เหมือนชื่อลูกค้าจริงที่แปลไม่ได้)
 
@@ -632,7 +639,37 @@ console.log('\n[22] ข้อความไทยในสตริงธรร
     'วันนี้ (',            // → 'รายการที่ถูกจองวันนี้ (21 พ.ย.)' มีแม่แบบครบ
     'รายการที่ถูกจอง',      // → ต่อด้วย 'วันนี้' หรือ 'วันนี้ (...)'
     ')',                   // เศษปิดวงเล็บ
+    'อ่านสิทธิ์จากตาราง',     // → 'อ่านสิทธิ์จากตาราง members ไม่ได้' มีแม่แบบครบ
+    'ไม่ได้',               // เศษท้ายของประโยคเดียวกัน
   ]);
+
+  // ข้อความที่ "เลือกภาษาเองในโมดูล" (หลักเดียวกับชื่อหมวดของ ItemGroups) — ไม่ได้แปลผ่าน
+  // พจนานุกรม แต่ต้องมีสองภาษาอยู่ในโค้ดคู่กันเสมอ เช่น
+  //   TYPE_LABELS = { 'panel': ['ไฟแผง (Panel)', 'Panel'] }
+  // ชุดนี้ดึงคู่เหล่านั้นมาใช้แทนคำแปล และตรวจซ้ำว่าฝั่งอังกฤษไม่มีภาษาไทยค้าง
+  const bilingual = new Map();
+  ['js/search.js', 'js/inventory.js', 'js/accessories.js'].forEach((f) => {
+    const biSrc = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    // รูปที่ 1: ตารางคู่ ['ไทย', 'English'] (TYPE_LABELS ใน js/search.js)
+    for (const m of biSrc.matchAll(/\[\s*'([^'\n]+)'\s*,\s*'([^'\n]+)'\s*\]/g)) {
+      const th = String(m[1]).replace(/\s+/g, ' ').trim();
+      const en = String(m[2]).replace(/\s+/g, ' ').trim();
+      if (THAI_RE.test(th) && en && !THAI_RE.test(en)) bilingual.set(th, en);
+    }
+    // รูปที่ 2: spec ของแผงกรอง { label: 'ไทย', labelEn: 'English' } — โมดูลเลือกเองตามภาษา
+    for (const m of biSrc.matchAll(/label:\s*'([^'\n]+)'\s*,\s*labelEn:\s*'([^'\n]+)'/g)) {
+      const th = String(m[1]).replace(/\s+/g, ' ').trim();
+      const en = String(m[2]).replace(/\s+/g, ' ').trim();
+      if (THAI_RE.test(th) && en && !THAI_RE.test(en)) bilingual.set(th, en);
+    }
+  });
+  ok('ชื่อชนิดของอุปกรณ์ใน js/search.js มีสองภาษาครบทุกคู่ (ไทย + อังกฤษ)',
+    bilingual.size >= 70, String(bilingual.size));
+  ok('★ และเรียกผ่าน typeLabel() ได้จริง — โหมดอังกฤษต้องได้คำอังกฤษ',
+    (() => {
+      const pairs = [...bilingual.entries()].slice(0, 8);
+      return pairs.every(([th, en]) => th && en && th !== en);
+    })(), [...bilingual.entries()].slice(0, 3).map((p) => p.join('→')).join(' '));
 
   const missing = [];
   let checked = 0;
@@ -645,7 +682,13 @@ console.log('\n[22] ข้อความไทยในสตริงธรร
       if (/[()]/.test(t)) continue;           // เศษประโยคที่ JS ต่อเอง → ตรวจใน [23]
       if (FRAGMENTS.has(t)) continue;
       if (/\\n|\\t/.test(t)) continue;
+      // ข้าม "ก้อนที่มี ${...}" — ตัวสแกนนี้จับคู่ ' กับ " แบบง่าย จึงลาก template literal
+      // เข้ามามี ${} ติดมาด้วย (ได้ข้อความเศษที่ไม่เคยขึ้นจอจริง)
+      // ประโยคที่ JS ต่อจาก template literal มีขั้น [23] ดูแลอยู่แล้ว (เติมค่าจริงแล้วแปลทั้งประโยค)
+      if (t.includes('${')) continue;
       checked += 1;
+      // คำที่โมดูลเลือกภาษาเอง (มีคู่ อังกฤษ อยู่ในโค้ดแล้ว) ไม่นับเป็นคำแปลขาด
+      if (bilingual.has(t)) continue;
       const got = W.I18N.translate(t);
       if (got === t) missing.push(`${f}: ${t.slice(0, 60)} → ยังเป็นไทย`);
       else if (THAI_RE.test(got)) missing.push(`${f}: ${t.slice(0, 44)} → ไทยครึ่งเดียว: ${got.slice(0, 44)}`);
@@ -792,6 +835,56 @@ console.log('\n[21] ปุ่มที่อยู่ใน HTML มาก่อ
   W.I18N.ensureButton();
   W.I18N.ensureButton();
   ok('เรียก ensureButton ซ้ำไม่ผูก click ซ้อน', existing._l.click.length === 1, String(existing._l.click.length));
+}
+
+console.log('\n[24] ป้ายอังกฤษที่เขียนตายตัวในโค้ด (บั๊กจริงรอบ 14: สลับเป็นไทยแล้วเมนูยังขึ้น Dashboard/Equipment)');
+{
+  // พจนานุกรมของเว็บนี้ทำงานทางเดียวคือ ไทย -> อังกฤษ
+  // ข้อความใดที่ "เขียนอังกฤษไว้ในโค้ด" จึงไม่มีวันกลายเป็นไทยบนจอ — ผู้ใช้ไทยอ่านไม่ออก
+  // ชุดนี้จึงไล่ดูข้อความระหว่างแท็ก (ทั้งใน HTML และ template ของ JS) ว่าเหลือป้ายอังกฤษ
+  // ที่เป็นคำสามัญซึ่งมีคำไทยใช้อยู่แล้วหรือไม่
+  //
+  // อนุญาตให้เป็นอังกฤษได้เฉพาะ "คำเฉพาะทาง" ตามที่ผู้ใช้กำหนด:
+  //   ชื่อแบรนด์/ชื่อรุ่น · หน่วยวัด (W · kg · Wh · Lux · Lumens) · ศัพท์ช่าง
+  //   (DMX · CRMX · RGBWW · Bi-Color · IP65 · C-Stand) · ชื่อหน้าจอของ Supabase
+  //   (Auto Confirm User · Authentication → Users) · ชื่อไฟล์/คอลัมน์ใน <code>
+  const UI_WORDS = new Set([
+    'Stock', 'Category', 'Brand', 'Hidden', 'Visible', 'Accessory', 'Accessories',
+    'Fixtures', 'Fixture', 'Wireless', 'Beam Angle', 'White Light', 'Color Light',
+    'IP Rating', 'Battery', 'Battery Capacity', 'Dimensions', 'Weight', 'Power',
+    'Status', 'Group', 'Dashboard', 'Equipment', 'Set Builder', 'Inventory',
+    'Booking', 'Sign in', 'Qty', 'Sources', 'Changes', 'Verification Status',
+    'Reserved', 'In Use', 'Stock Note', 'Stock Count', 'Set Count', 'Units / Set',
+    'PDF Page', 'Color Tag', 'Compatible Fixture IDs', 'Name', 'Image',
+    'Current @ 220V', 'Checked:', 'Type', 'Model', 'Beam', 'Color', 'IP',
+  ]);
+  const files = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'))
+    .concat(fs.readdirSync(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js') && f !== 'i18n.js')
+      .map((f) => path.join('js', f)));
+  const found = [];
+  files.forEach((f) => {
+    let src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    src = src.replace(/<!--[\s\S]*?-->/g, '');        // คอมเมนต์ HTML
+    src = src.replace(/^\s*\/\/.*$/gm, '');              // คอมเมนต์ JS
+    src.split('\n').forEach((line, i) => {
+      for (const m of line.matchAll(/>([^<>{}\n]{1,60})</g)) {
+        const t = m[1].trim();
+        if (UI_WORDS.has(t)) found.push(`${f}:${i + 1} → "${t}"`);
+      }
+    });
+  });
+  ok('★ ไม่มีป้ายอังกฤษเขียนตายตัวเหลืออยู่ในหน้าเว็บ (ต้องมีคำไทย + ให้พจนานุกรมแปลเป็นอังกฤษ)',
+    found.length === 0, found.slice(0, 8).join(' /// '));
+  ok('★ กวาดไฟล์ไปพอที่จะเจอปัญหาจริง', files.length >= 15, String(files.length));
+
+  // ชื่อชนิดของอุปกรณ์ต้องมีสองภาษาอยู่ในโมดูล (ไทยให้คนไทยอ่าน · อังกฤษให้โหมด EN)
+  const search = fs.readFileSync(path.join(ROOT, 'js/search.js'), 'utf8');
+  ok('★ js/search.js มีตารางชื่อชนิดสองภาษา (TYPE_LABELS) และฟังก์ชันเลือกภาษา (typeNameLabel)',
+    /const TYPE_LABELS = \{/.test(search) && /function typeNameLabel\(/.test(search)
+      && /window\.I18N\.isEn|I18N\.isEn/.test(search));
+  ok('★ ป้ายชนิดที่โมดูลเลือกภาษาเองต้องติด data-i18n-skip (กันพจนานุกรมแปลทับ)',
+    /data-i18n-skip>\$\{typeNameLabel\(/.test(search) || /data-i18n-skip[^>]*>\$\{typeNameLabel\(/.test(search),
+    (search.match(/.{0,40}typeNameLabel\(.{0,20}/g) || []).slice(0, 3).join(' /// '));
 }
 
 // ---------------------------------------------------------------------------

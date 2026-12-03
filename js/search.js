@@ -184,14 +184,13 @@ function inferItemType(item) {
   return "fixture";
 }
 
+// ชื่อชนิดแบบหยาบ (fixture/stand/grip/controller/power/accessory) ที่ใช้ตอนยังไม่รู้หมวด
+// เดิมคืนอังกฤษตายตัว — ตอนนี้ให้ typeNameLabel() เลือกภาษาจาก TYPE_LABELS แทน
+// จุดที่เรนเดอร์ต้องติด data-i18n-skip เพราะคำแปลถูกเลือกที่นี่แล้ว
 function itemTypeLabel(item) {
   const type = inferItemType(item);
-  if (type === "stand") return "Stand";
-  if (type === "grip") return "Grip";
-  if (type === "controller") return "Controller";
-  if (type === "power") return "Power";
-  if (type === "accessory") return "Accessory";
-  return "Fixture";
+  const known = ["stand", "grip", "controller", "power", "accessory"];
+  return typeNameLabel(known.includes(type) ? type : "fixture");
 }
 
 // แยก comma-list เป็น tag ย่อย — แต่ต้อง "ไม่" แยก comma ที่อยู่ข้างในวงเล็บ
@@ -258,12 +257,13 @@ function shortTagText(value) {
 function shortBadgeHtml(value, className = 'bg-secondary') {
   const full = String(value ?? '').trim();
   if (!full) return '';
-  const label = shortTagText(full);
+  // แปลชื่อชนิดก่อน แล้วค่อยตัดให้สั้น — ค่าเต็มยังอยู่ใน title ให้ hover อ่านได้
+  const label = typeNameLabel(shortTagText(full));
   // ผูก title กับ "label สั้นกว่าค่าเต็ม" ไม่ใช่กับการหาวงเล็บให้ครบคู่
   // เคสวงเล็บปิดไม่ครบ เช่น 'LED (หัวไฟ, Fresnel' จะถูกตัดเหลือ 'LED'
   // ถ้ารอให้เจอวงเล็บปิดก่อนจึงใส่ title ข้อความส่วนนั้นจะหายถาวรไม่มีทางดูได้เลย
   const title = label === full ? '' : ` title="${escapeAttrText(full)}"`;
-  return `<span class="badge ${className}"${title}>${escapeAttrText(label)}</span>`;
+  return `<span class="badge ${className}" data-i18n-skip${title}>${escapeAttrText(label)}</span>`;
 }
 
 // หน้ารายละเอียด: คงข้อความ "ทั้งหมด" ไว้ แต่ทำส่วนในวงเล็บให้จางลง
@@ -285,10 +285,132 @@ function tagDetailHtml(value) {
 
 // opts.short = true  -> แสดงเฉพาะหัว tag (สำหรับการ์ด) พร้อม title ให้ hover ดูค่าเต็ม
 // opts.short = false -> แสดงค่าเต็มตามเดิม (สำหรับหน้ารายละเอียด)
+// ---- ชื่อชนิดของอุปกรณ์: ไทย <-> อังกฤษ ------------------------------------
+// ผู้ใช้บอก (รอบ 14): "คนไทยบางส่วนอ่านอังกฤษไม่ออก อังกฤษใช้ในคำเฉพาะ"
+// ค่าในคอลัมน์ category/type ของข้อมูลจริงเป็นอังกฤษเกือบหมด (Panel · COB · Fresnel …)
+// และโผล่บนจอหลายจุด (ป้ายบนการ์ด · ตัวเลือกในกลุ่ม "ประเภท" · แถวตาราง · กล่องรายละเอียด)
+// ชื่อชนิดพวกนี้ "ไม่ใช่คำเฉพาะทาง" แบบ DMX/CRMX/IP/Wh จึงแปลเป็นไทยให้
+// โดยเก็บศัพท์ช่างที่คนในวงการใช้จริงไว้ในวงเล็บ
+//
+// กติกาเดียวกับชื่อหมวด (ItemGroups.label): โมดูลเลือกภาษาเองจาก window.I18N.isEn()
+// และจุดที่วาดต้องติด data-i18n-skip — ห้ามส่งคำพวกนี้ให้พจนานุกรม i18n แปลซ้ำ
+// ค่าที่ไม่มีในตารางนี้คงข้อความเดิมไว้ (ไม่เดาแปลเอง — หลัก "ไม่มั่วสเปก" ของโปรเจกต์)
+const TYPE_LABELS = {
+  'fixture': ['อุปกรณ์', 'Fixture'],
+  'power': ['แหล่งจ่ายไฟ', 'Power'],
+  'accessory': ['อุปกรณ์เสริม', 'Accessory'],
+  'accessory - dimmer': ['อุปกรณ์เสริม - ดิมเมอร์', 'Accessory - Dimmer'],
+  'panel': ['ไฟแผง (Panel)', 'Panel'],
+  'mat panel': ['ไฟแผงชนิด Mat (Mat Panel)', 'Mat Panel'],
+  'battery panel': ['ไฟแผงแบบแบตเตอรี่', 'Battery Panel'],
+  'cob': ['ไฟ COB', 'COB'],
+  'fresnel': ['ไฟเลนส์เฟรสเนล (Fresnel)', 'Fresnel'],
+  'fresnel/cob': ['เฟรสเนล / COB', 'Fresnel/COB'],
+  'tube': ['ไฟท่อ (Tube)', 'Tube'],
+  'par': ['ไฟพาร์ (Par)', 'Par'],
+  'battery par': ['ไฟพาร์แบบแบตเตอรี่', 'Battery Par'],
+  'ellipsoidal': ['ไฟโปรไฟล์ (Ellipsoidal)', 'Ellipsoidal'],
+  'bulb': ['หลอดไฟ', 'Bulb'],
+  'pocket light': ['ไฟพกพา', 'Pocket Light'],
+  'lantern': ['โคม Lantern', 'Lantern'],
+  'controller': ['ตัวควบคุม', 'Controller'],
+  'control panel': ['แผงควบคุม', 'Control Panel'],
+  'wireless control': ['ตัวควบคุมไร้สาย', 'Wireless Control'],
+  'wireless dmx transmitter': ['ตัวส่งสัญญาณ DMX ไร้สาย', 'Wireless DMX Transmitter'],
+  'transmitter': ['ตัวส่งสัญญาณ', 'Transmitter'],
+  'receiver': ['ตัวรับสัญญาณ', 'Receiver'],
+  'battery': ['แบตเตอรี่', 'Battery'],
+  'power station': ['สถานีจ่ายไฟ', 'Power Station'],
+  'power supply': ['แหล่งจ่ายไฟ', 'Power Supply'],
+  'dimmer': ['ดิมเมอร์', 'Dimmer'],
+  'diffuser': ['แผ่นกระจายแสง (Diffuser)', 'Diffuser'],
+  'dome diffuser': ['โดมกระจายแสง', 'Dome Diffuser'],
+  'bubble diffuser': ['กระจายแสงแบบฟอง', 'Bubble Diffuser'],
+  'flat diffuser': ['แผ่นกระจายแสงแบบราบ', 'Flat Diffuser'],
+  'diffusion panel': ['แผงกระจายแสง', 'Diffusion Panel'],
+  'reflector': ['ตัวสะท้อนแสง', 'Reflector'],
+  'hyper reflector': ['ตัวสะท้อนแสง Hyper', 'Hyper Reflector'],
+  'reflector kit': ['ชุดตัวสะท้อนแสง', 'Reflector Kit'],
+  'standard reflector': ['ตัวสะท้อนแสงมาตรฐาน', 'Standard Reflector'],
+  'barn door': ['บานกั้นแสง (Barn Door)', 'Barn Door'],
+  'barn doors': ['บานกั้นแสง (Barn Doors)', 'Barn Doors'],
+  'grid': ['ตะแกรงควบคุมแสง', 'Grid'],
+  'control grid': ['ตะแกรงควบคุมแสง', 'Control Grid'],
+  'snapgrid': ['ตะแกรง Snapgrid', 'SnapGrid'],
+  'dome': ['โดม', 'Dome'],
+  'light dome': ['โดมกระจายแสง', 'Light Dome'],
+  'softbox': ['ซอฟต์บ็อกซ์', 'Softbox'],
+  'lens': ['เลนส์', 'Lens'],
+  'lens kit': ['ชุดเลนส์', 'Lens Kit'],
+  'secondary lens kit': ['ชุดเลนส์เสริม', 'Secondary Lens Kit'],
+  'projection optic': ['ชุดเลนส์ฉาย', 'Projection Optic'],
+  'spotlight': ['ไฟสปอตไลท์', 'Spotlight'],
+  'spotlight mini zoom': ['สปอตไลท์ซูมเล็ก', 'Spotlight Mini Zoom'],
+  'spotlight max': ['สปอตไลท์ Max', 'Spotlight Max'],
+  'yoke': ['แขนยึดโคม (Yoke)', 'Yoke'],
+  'removable yoke': ['แขนยึดโคมถอดได้', 'Removable Yoke'],
+  'pole-operated yoke': ['แขนยึดโคมแบบก้านชัก', 'Pole-Operated Yoke'],
+  'mount': ['ฐานยึด', 'Mount'],
+  'magnet mount': ['ฐานยึดแม่เหล็ก', 'Magnet Mount'],
+  'adapter': ['อะแดปเตอร์', 'Adapter'],
+  'adapter disk': ['จานอะแดปเตอร์', 'Adapter Disk'],
+  'bowens mount adapter': ['อะแดปเตอร์ฐาน Bowens', 'Bowens Mount Adapter'],
+  'cable': ['สาย', 'Cable'],
+  'extension cable': ['สายต่อ', 'Extension Cable'],
+  'head cable': ['สายหัวไฟ', 'Head Cable'],
+  'power cable': ['สายไฟ', 'Power Cable'],
+  'data cable': ['สายสัญญาณ', 'Data Cable'],
+  'case': ['เคส', 'Case'],
+  'carrying case': ['เคสพกพา', 'Carrying Case'],
+  'rolling carrying case': ['เคสลาก', 'Rolling Carrying Case'],
+  'charging case': ['เคสชาร์จ', 'Charging Case'],
+  'cover': ['ฝาครอบ', 'Cover'],
+  'rain cover': ['ฝาครอบกันฝน', 'Rain Cover'],
+  'metal frame': ['กรอบโลหะ', 'Metal Frame'],
+  'lamp socket': ['ขั้วหลอด', 'Lamp Socket'],
+  'socket': ['ขั้วหลอด', 'Socket'],
+  'stand': ['ขาตั้ง', 'Stand'],
+  'light stand': ['ขาตั้งไฟ', 'Light Stand'],
+  'lighting stand': ['ขาตั้งไฟ', 'Lighting Stand'],
+  'c-stand': ['ขาตั้ง C-Stand', 'C-Stand'],
+  'tripod': ['ขาตั้งสามขา', 'Tripod'],
+  'grip': ['กริป', 'Grip'],
+  'flag': ['ธงบังแสง (Flag)', 'Flag'],
+  'sandbag': ['ถุงทราย', 'Sandbag'],
+  'clamp': ['แคลมป์', 'Clamp'],
+  'truss': ['ทรัส', 'Truss'],
+  'rig': ['ริก', 'Rig'],
+  'camera': ['กล้อง', 'Camera'],
+  'monitor': ['จอมอนิเตอร์', 'Monitor'],
+};
+
+// คืนป้ายของชื่อชนิดตามภาษาจอปัจจุบัน — ใช้ทุกจุดที่โชว์ค่า category/type ให้ผู้ใช้เห็น
+function typeNameLabel(value) {
+  const full = String(value ?? '').trim();
+  if (!full) return '';
+  const hit = TYPE_LABELS[full.toLowerCase()];
+  if (!hit) return full;                     // ไม่รู้จัก = คงของเดิม (ไม่เดาแปลเอง)
+  const en = typeof window !== 'undefined' && window.I18N && typeof window.I18N.isEn === 'function'
+    && window.I18N.isEn();
+  return en ? hit[1] : hit[0];
+}
+
+// คืนคู่ไทย/อังกฤษ — ตัวกรองแบบติ๊กต้องเอาทั้งสองภาษาไปทำ label/labelEn
+function typeNameLabelPair(value) {
+  const full = String(value ?? '').trim();
+  const hit = TYPE_LABELS[full.toLowerCase()];
+  return hit ? { value: full, label: hit[0], labelEn: hit[1] } : { value: full, label: full, labelEn: full };
+}
+
+// แปลงรายการชนิด (ที่ dedupe + เรียงแล้ว) เป็นตัวเลือกของแผงกรอง
+function typeNameLabelList(values) {
+  return (values || []).filter(Boolean).map((v) => typeNameLabelPair(v));
+}
+
 function badgesHtmlFromCommaList(value, className = 'bg-dark', opts = {}) {
   return splitTagParts(value)
     .map((tag) => {
-      if (!opts.short) return `<span class="badge ${className}">${tag}</span>`;
+      if (!opts.short) return `<span class="badge ${className}" data-i18n-skip>${typeNameLabel(tag)}</span>`;
       return shortBadgeHtml(tag, className);
     })
     .join(' ');

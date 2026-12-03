@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<title>Equipment - Lighting GH</title>
+<title>อุปกรณ์ - Lighting GH</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link href="css/style.css" rel="stylesheet">
@@ -15,13 +15,13 @@
   <div class="container">
     <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
     <div class="d-flex gap-3 flex-wrap">
-      <a class="nav-link text-light" href="index.html">Dashboard</a>
-      <a class="nav-link text-light active" href="equipment.html">Equipment</a>
-      <a class="nav-link text-light" href="accessories.html">Accessories</a>
-      <a class="nav-link text-light" href="setbuilder.html">Set Builder</a>
-      <a class="nav-link text-light" href="inventory.html">Inventory</a>
-      <a class="nav-link text-light" href="booking.html">Booking</a>
-      <a class="nav-link text-light" href="admin.html">Sign in</a>
+      <a class="nav-link text-light" href="index.html">แดชบอร์ด</a>
+      <a class="nav-link text-light active" href="equipment.html">อุปกรณ์</a>
+      <a class="nav-link text-light" href="accessories.html">อุปกรณ์เสริม</a>
+      <a class="nav-link text-light" href="setbuilder.html">จัดชุดอุปกรณ์</a>
+      <a class="nav-link text-light" href="inventory.html">สถานะสต็อก</a>
+      <a class="nav-link text-light" href="booking.html">จองอุปกรณ์</a>
+      <a class="nav-link text-light" href="admin.html">เข้าสู่ระบบ</a>
     </div>
   </div>
 </nav>
@@ -65,8 +65,8 @@
             <option value="power_desc">กำลังไฟ มาก → น้อย</option>
             <option value="weight_asc">น้ำหนัก น้อย → มาก</option>
             <option value="weight_desc">น้ำหนัก มาก → น้อย</option>
-            <option value="stock_desc">Stock มาก → น้อย</option>
-            <option value="stock_asc">Stock น้อย → มาก</option>
+            <option value="stock_desc">จำนวนในคลังมาก → น้อย</option>
+            <option value="stock_asc">จำนวนในคลังน้อย → มาก</option>
           </select>
           <select id="fPageSize" class="form-select form-select-sm" style="width:140px">
             <option value="6">แสดง 6</option>
@@ -312,7 +312,7 @@ function openItemEditor(item) {
   if (item.source === 'accessory') {
     const current = AccessoryStore.getById(item.id);
     if (!current) return;
-    editorTitle.textContent = `แก้ไข Accessory · ${current.name}`;
+    editorTitle.textContent = `แก้ไขอุปกรณ์เสริม · ${current.name}`;
     editorBody.innerHTML = accessoryEditorHtml(current, 'equipmentAccessoryEditor');
     bindAccessoryEditor('equipmentAccessoryEditor', Number(item.id), async ({ item: savedItem }) => {
       await reloadCatalogData();
@@ -327,7 +327,7 @@ function openItemEditor(item) {
   } else {
     const current = DB.getById(item.id);
     if (!current) return;
-    editorTitle.textContent = `แก้ไข Fixture · ${current.brand} ${current.model}`;
+    editorTitle.textContent = `แก้ไขอุปกรณ์ · ${current.brand} ${current.model}`;
     editorBody.innerHTML = fixtureEditorHtml(current, 'equipmentFixtureEditor');
     bindFixtureEditor('equipmentFixtureEditor', Number(item.id), async ({ item: savedItem }) => {
       await reloadCatalogData();
@@ -453,15 +453,15 @@ function showDetail(key) {
           <img src="${item.image || ''}" class="img-fluid rounded" alt="${item.model}" onerror="this.onerror=null;this.src='images/placeholder.svg'">
         </div>
         <div class="col-md-7">
-          <div class="spec-row"><span>ID / Group</span><span>#${item.id} · ${itemTypeLabel(item)}</span></div>
-          <div class="spec-row"><span>Brand</span><span>${item.brand || '-'}</span></div>
-          <div class="spec-row"><span>Category</span><span>${item.category || '-'}</span></div>
-          <div class="spec-row"><span>Stock</span><span>${item.stock || '-'}</span></div>
+          <div class="spec-row"><span>รหัส (ID) / หมวดหมู่</span><span data-i18n-skip>#${item.id} · ${itemTypeLabel(item)}</span></div>
+          <div class="spec-row"><span>แบรนด์</span><span>${item.brand || '-'}</span></div>
+          <div class="spec-row"><span>ประเภท</span><span data-i18n-skip>${typeNameLabel(item.category) || '-'}</span></div>
+          <div class="spec-row"><span>จำนวนในคลัง</span><span>${item.stock || '-'}</span></div>
           <div class="filter-panel mt-3">
             <h6 class="mb-2">ใช้กับอุปกรณ์</h6>
             ${compatible.length
               ? `<ul class="mb-0 small">${compatible.map((name) => `<li>${name}</li>`).join('')}</ul>`
-              : `<div class="text-muted small">ยังไม่ระบุ fixture ที่ใช้ร่วมกัน</div>`}
+              : `<div class="text-muted small">ยังไม่ระบุอุปกรณ์ที่ใช้ร่วมกัน</div>`}
           </div>
         </div>
       </div>`;
@@ -473,23 +473,23 @@ function showDetail(key) {
           <img src="${item.image || ''}" class="img-fluid rounded" alt="${item.model}" onerror="this.onerror=null;this.src='images/placeholder.svg'">
         </div>
         <div class="col-md-7">
-          <div class="spec-row"><span>ID / Group</span><span>#${item.id} · ${itemTypeLabel(item)}</span></div>
+          <div class="spec-row"><span>รหัส (ID) / หมวดหมู่</span><span data-i18n-skip>#${item.id} · ${itemTypeLabel(item)}</span></div>
           <div class="spec-row"><span>ประเภท</span><span>${item.category ? badgesHtmlFromCommaList(item.category, 'bg-dark') : '-'}</span></div>
           <div class="spec-row"><span>Lux</span><span>${item.lux || '-'}</span></div>
           <div class="spec-row"><span>Lumens</span><span>${item.lumens ?? '-'}</span></div>
-          <div class="spec-row"><span>Beam Angle</span><span>${item.beam || '-'}</span></div>
-          ${specRowHtml('Dimensions', item.dimensions || '-', isAdminUnlocked() ? item.id : null, 'dimensions')}
+          <div class="spec-row"><span>มุมลำแสง (Beam Angle)</span><span>${item.beam || '-'}</span></div>
+          ${specRowHtml('ขนาด', item.dimensions || '-', isAdminUnlocked() ? item.id : null, 'dimensions')}
           ${specRowHtml(isPowerSource(item) ? 'ความจุแบตเตอรี่' : 'กำลังไฟ', powerSpecText(item), isAdminUnlocked() ? item.id : null, 'powerRaw')}
           ${isPowerSource(item) ? '<div class="spec-row"><span>หมายเหตุ</span><span class="small text-muted">แหล่งจ่ายไฟ — ไม่นับเป็นโหลดใน Set Builder</span></div>' : ''}
           ${specRowHtml('น้ำหนัก', item.weightRaw || (item.weight != null ? `${item.weight} kg` : '-'), isAdminUnlocked() ? item.id : null, 'weightRaw')}
-          ${specRowHtml('Wireless', item.wireless || '-', isAdminUnlocked() ? item.id : null, 'wireless')}
-          <div class="spec-row"><span>White Light</span><span>${item.whiteLight || '-'}</span></div>
-          <div class="spec-row"><span>Color Light</span><span>${item.color || '-'}</span></div>
-          ${specRowHtml('Battery', item.battery || '-', isAdminUnlocked() ? item.id : null, 'battery')}
-          <div class="spec-row"><span>IP Rating</span><span>${tagDetailHtml(item.ip)}</span></div>
-          <div class="spec-row"><span>Stock</span><span>${stockCount}${item.stockNote ? ` · ${item.stockNote}` : ''}</span></div>
+          ${specRowHtml('ไร้สาย', item.wireless || '-', isAdminUnlocked() ? item.id : null, 'wireless')}
+          <div class="spec-row"><span>แสงขาว</span><span>${item.whiteLight || '-'}</span></div>
+          <div class="spec-row"><span>แสงสี</span><span>${item.color || '-'}</span></div>
+          ${specRowHtml('แบตเตอรี่', item.battery || '-', isAdminUnlocked() ? item.id : null, 'battery')}
+          <div class="spec-row"><span>ค่า IP (กันน้ำ/ฝุ่น)</span><span>${tagDetailHtml(item.ip)}</span></div>
+          <div class="spec-row"><span>จำนวนในคลัง</span><span>${stockCount}${item.stockNote ? ` · ${item.stockNote}` : ''}</span></div>
           <div class="filter-panel mt-3">
-            <h6 class="mb-2">Accessories / อุปกรณ์เสริม</h6>
+            <h6 class="mb-2">อุปกรณ์เสริม</h6>
             ${Array.isArray(item.accessories) && item.accessories.length
               ? `<ul class="mb-0 small">${item.accessories.map((acc) => `<li>${acc}</li>`).join('')}</ul>`
               : `<div class="text-muted small">ไม่มีข้อมูลอุปกรณ์เสริม</div>`}
@@ -551,17 +551,17 @@ function render() {
           <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
             <strong>${item.model}</strong>
             <div class="d-flex gap-1 flex-wrap">
-              <span class="badge bg-light text-dark border">Accessory</span>
-              ${item.hidden ? `<span class="badge bg-danger">Hidden</span>` : ''}
+              <span class="badge bg-light text-dark border" data-i18n-skip>${typeNameLabel('accessory')}</span>
+              ${item.hidden ? `<span class="badge bg-danger">ถูกซ่อน</span>` : ''}
             </div>
           </div>
           <div class="small text-muted mb-1">${item.brand || '-'}</div>
           <div class="d-flex flex-wrap gap-1 mb-2">
             ${item.category ? badgesHtmlFromCommaList(item.category, 'bg-dark', { short: true }) : ''}
             ${crmxBadge}
-            ${item.wireless ? `<span class="badge bg-secondary">Wireless</span>` : ''}
+            ${item.wireless ? `<span class="badge bg-secondary">ไร้สาย</span>` : ''}
           </div>
-          ${stockPill || bookingLine ? '' : `<div class="small text-muted mb-2">ไม่ระบุ stock</div>`}
+          ${stockPill || bookingLine ? '' : `<div class="small text-muted mb-2">ยังไม่ระบุจำนวน</div>`}
           <div class="small"><strong>ใช้กับ:</strong> ${compatible.length ? compatible.join(', ') : 'ยังไม่ระบุ'}</div>
           ${stockPill ? `<div class="card-stock-row">${stockPill}</div>` : ''}
           ${bookingLine ? `<div class="card-booking-row">${bookingLine}</div>` : ''}
@@ -577,7 +577,7 @@ function render() {
               <strong>${item.model}</strong>
               <div class="d-flex gap-1 flex-wrap">
                 ${shortBadgeHtml(item.ip)}
-                ${item.hidden ? `<span class="badge bg-danger">Hidden</span>` : ''}
+                ${item.hidden ? `<span class="badge bg-danger">ถูกซ่อน</span>` : ''}
               </div>
             </div>
             <div class="text-muted small mb-1">#${item.id} · ${item.brand}</div>
@@ -590,7 +590,7 @@ function render() {
             </div>
             <div class="d-flex flex-wrap gap-1 mb-2">
               ${colorLabel && colorLabel !== '-' ? shortBadgeHtml(colorLabel, colorBadgeClass) : ''}
-              ${item.wireless ? `<span class="badge bg-secondary">Wireless</span>` : ''}
+              ${item.wireless ? `<span class="badge bg-secondary">ไร้สาย</span>` : ''}
               ${crmxBadge}
               ${shortBadgeHtml(item.stockNote, 'bg-light text-dark border')}
             </div>
@@ -674,8 +674,8 @@ function facetSpec() {
     },
     {
       key: 'category', param: 'ptype', label: 'ประเภท', labelEn: 'Type',
-      values: uniq(items.flatMap((it) => splitTagParts(it.category))).sort((a, b) => a.localeCompare(b))
-        .map((v) => ({ value: v, label: v })),
+      // ชื่อชนิดแปลเป็นไทยให้ (typeLabelList) — โหมดอังกฤษจะได้คำอังกฤษกลับคืนเอง
+      values: typeNameLabelList(uniq(items.flatMap((it) => splitTagParts(it.category))).sort((a, b) => a.localeCompare(b))),
       maxShown: 8,
     },
     {
@@ -685,14 +685,14 @@ function facetSpec() {
       maxShown: 8,
     },
     {
-      key: 'ip', param: 'ip', label: 'IP Rating', labelEn: 'IP Rating',
+      key: 'ip', param: 'ip', label: 'ค่า IP (กันน้ำ/ฝุ่น)', labelEn: 'IP Rating',
       // dedupe ด้วย "หัว tag" นอกวงเล็บ — 'IP65' กับ 'IP65 (ทั้งหัวไฟ, Control Box และสายเคเบิล)'
       // จะได้ไม่ขึ้นซ้ำกัน และตัวกรองก็เทียบด้วย shortTagText ทั้งสองข้างจึงยังจับคู่ได้ครบ
       values: uniq(items.map((it) => shortTagText(it.ip))).sort((a, b) => a.localeCompare(b))
         .map((v) => ({ value: v, label: v })),
     },
     {
-      key: 'wireless', param: 'wireless', label: 'Wireless', labelEn: 'Wireless',
+      key: 'wireless', param: 'wireless', label: 'ไร้สาย', labelEn: 'Wireless',
       // ป้ายพวกนี้เป็น "ข้อความของหน้าเว็บ" ไม่ใช่ข้อมูล จึงใส่ labelEn มาให้ตรง ๆ
       // (ปล่อยให้พจนานุกรม i18n แปล "มี"/"ไม่มี" จะได้ "has"/"None" ซึ่งอ่านไม่รู้เรื่องตรงนี้)
       values: [{ value: 'yes', label: 'มี', labelEn: 'Yes' },
@@ -700,18 +700,18 @@ function facetSpec() {
         { value: 'no', label: 'ไม่มี', labelEn: 'No' }],
     },
     {
-      key: 'color', param: 'color', label: 'Color Capability', labelEn: 'Color capability',
-      values: [{ value: 'rgb', label: 'RGB / Color', labelEn: 'RGB / Color' },
-        { value: 'bicolor', label: 'Bi-Color', labelEn: 'Bi-Color' }],
+      key: 'color', param: 'color', label: 'ความสามารถเรื่องสี', labelEn: 'Color capability',
+      values: [{ value: 'rgb', label: 'RGB / เปลี่ยนสีได้', labelEn: 'RGB / Color' },
+        { value: 'bicolor', label: 'สองอุณหภูมิสี (Bi-Color)', labelEn: 'Bi-Color' }],
     },
     {
       key: 'battery', param: 'battery', label: 'ใช้แบตเตอรี่', labelEn: 'Battery powered',
       values: [{ value: 'yes', label: 'มีแบตเตอรี่', labelEn: 'Has battery' }],
     },
     {
-      key: 'inStock', param: 'stock', label: 'มี stock', labelEn: 'In stock',
+      key: 'inStock', param: 'stock', label: 'มีจำนวนในคลัง', labelEn: 'In stock',
       // ของที่ยังไม่ระบุจำนวน (stock ว่าง) จองไม่ได้อยู่แล้ว จึงแยกให้เห็นชัด ๆ
-      values: [{ value: 'yes', label: 'มี stock', labelEn: 'Stock recorded' }],
+      values: [{ value: 'yes', label: 'มีจำนวนในคลัง', labelEn: 'Stock recorded' }],
     },
     { key: 'maxWeight', param: 'w', type: 'number', label: 'น้ำหนักไม่เกิน', labelEn: 'Max weight',
       unit: 'kg', placeholder: 'เช่น 5', placeholderEn: 'e.g. 5' },

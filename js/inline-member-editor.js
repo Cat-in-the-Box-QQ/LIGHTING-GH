@@ -56,14 +56,14 @@ function memberEditorHtml(member = {}, formId = 'memberEditorForm', options = {}
           <div class="col-md-4">
             <label class="form-label small mb-0">สิทธิ์</label>
             <select class="form-select" name="role">
-              <option value="crew"${isAdmin ? '' : ' selected'}>crew — จองได้อย่างเดียว</option>
-              <option value="admin"${isAdmin ? ' selected' : ''}>admin — แก้ไขข้อมูลได้</option>
+              <option value="crew" data-i18n-skip${isAdmin ? '' : ' selected'}>ทีมงาน (crew) — จองได้อย่างเดียว</option>
+              <option value="admin" data-i18n-skip${isAdmin ? ' selected' : ''}>ผู้ดูแลระบบ (admin) — แก้ไขข้อมูลได้</option>
             </select>
           </div>
           <div class="col-md-4 d-flex align-items-end">
             <div class="form-check">
               <input class="form-check-input" type="checkbox" id="${activeId}" name="active"${m.active ? ' checked' : ''}>
-              <label class="form-check-label small" for="${activeId}">เปิดใช้งาน (ให้ login ได้)</label>
+              <label class="form-check-label small" for="${activeId}">เปิดใช้งาน (ให้เข้าสู่ระบบได้)</label>
             </div>
           </div>
 
@@ -146,7 +146,7 @@ function bindMemberEditor(formId, memberId, onSaved, options = {}) {
       const who = isSelf ? 'บัญชีของคุณเอง' : `${current.fullName || current.code}`;
       const ok = window.confirm(
         `กำลังจะลดสิทธิ์หรือปิดใช้งาน ${who}\n\n`
-        + 'ถ้าเหลือ admin ที่ใช้งานอยู่อีก ระบบจะบันทึกให้\n'
+        + 'ถ้าเหลือผู้ดูแลระบบ (admin) ที่ใช้งานอยู่อีก ระบบจะบันทึกให้\n'
         + 'แต่ถ้าเป็นคนสุดท้าย ฐานข้อมูลจะปฏิเสธเพื่อไม่ให้ทุกคนถูกล็อกออก\n\n'
         + 'ต้องการทำต่อหรือไม่?'
       );

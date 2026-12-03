@@ -226,7 +226,7 @@ const tb = tbodyOf(byId.memberList);
 chk('สร้างตาราง 3 แถว', tb.children.length === 3, 'ได้ ' + tb.children.length);
 chk(
   'summary นับถูก',
-  /admin ใช้งาน 1 คน.*crew ใช้งาน 1 คน.*ปิดใช้งาน 1 คน.*ทั้งหมด 3 แถว/.test(byId.memberSummary.textContent),
+  /ผู้ดูแลระบบ \(admin\) ใช้งาน 1 คน.*ทีมงาน \(crew\) ใช้งาน 1 คน.*ปิดใช้งาน 1 คน.*ทั้งหมด 3 แถว/.test(byId.memberSummary.textContent),
   byId.memberSummary.textContent,
 );
 chk('แถบปิดใช้งานโผล่', byId.memberPendingBox.style.display === 'block', byId.memberPendingBox.textContent.slice(0, 50));
@@ -251,7 +251,19 @@ const pend = rowOf(tb, 'M001');
 chk('แถวที่ถูกปิดใช้งานมีปุ่ม แก้ไข + เปิดใช้งาน', btnTexts(pend).join(',') === 'แก้ไข,เปิดใช้งาน', btnTexts(pend).join(','));
 chk('แถวที่ถูกปิดใช้งาน badge = ปิดใช้งาน', badgeTexts(pend).includes('ปิดใช้งาน'), badgeTexts(pend).join(','));
 chk('แถว crew แสดงอีเมลจริง', cellTexts(rowOf(tb, 'TK01')).join('|').includes('somchai@company.com'), cellTexts(rowOf(tb, 'TK01')).join(' | '));
-chk('badge สิทธิ์ถูก', badgeTexts(self).includes('admin') && badgeTexts(rowOf(tb, 'TK01')).includes('crew'));
+// รอบ 14: ป้ายสิทธิ์แสดงเป็นไทย (ผู้ใช้บอก "คนไทยบางส่วนอ่านอังกฤษไม่ออก")
+// แต่ค่าจริงในฐานข้อมูลต้องยังอ่านได้จาก title ของป้าย — เวลาไล่ดู migration ต้องใช้คำนั้น
+chk('badge สิทธิ์เป็นไทย', badgeTexts(self).includes('ผู้ดูแลระบบ') && badgeTexts(rowOf(tb, 'TK01')).includes('ทีมงาน'),
+  badgeTexts(self).join(',') + ' | ' + badgeTexts(rowOf(tb, 'TK01')).join(','));
+const findBadge = (tr, text) => {
+  let hit = null;
+  const walk = (n) => (n.children || []).forEach((c) => { if (!hit && c.textContent === text) hit = c; walk(c); });
+  walk(tr);
+  return hit;
+};
+chk('★ และยังเก็บค่าจริง (admin/crew) ไว้ใน title ของป้าย',
+  /admin/.test(findBadge(self, 'ผู้ดูแลระบบ')?.title || '') && /crew/.test(findBadge(rowOf(tb, 'TK01'), 'ทีมงาน')?.title || ''),
+  String(findBadge(self, 'ผู้ดูแลระบบ')?.title));
 chk('ทุกช่องเป็น textContent ไม่ใช่ innerHTML (กัน XSS)', tb.children.every((tr) => tr.children.every((c) => c._html === '')));
 
 // ---------- เคส 2: เปิด modal ----------

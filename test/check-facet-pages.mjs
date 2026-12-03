@@ -197,18 +197,38 @@ console.log('\n[A] inventory.html — แผงติ๊ก + กลุ่ม "�
       && (today.find((o) => o.value === 'booked') || {}).n === 0, JSON.stringify(today));
 
   const acc = facetOptions(d, 'hasAcc');
-  ok('★ กลุ่ม "มี Accessories ผูกอยู่" นับได้จริง', acc.length === 1 && acc[0].n > 0, JSON.stringify(acc));
+  ok('★ กลุ่ม "อุปกรณ์เสริมที่ผูกอยู่" นับได้จริง', acc.length === 1 && acc[0].n > 0, JSON.stringify(acc));
+  ok('★ ชื่อกลุ่มนั้นเป็นไทยแล้ว (เดิมเขียน "Accessories ผูกอยู่")',
+    acc.length === 1 && /อุปกรณ์เสริม/.test(acc[0].label || ''), JSON.stringify(acc[0] || {}));
   tick(w, d, 'hasAcc', 'yes');
   await settle(400);
   ok('★ ติ๊กแล้วตารางเหลือแต่แถวที่มีปุ่มกาง', rowCount() === acc[0].n && rowCount() < total,
     `${rowCount()} / ${acc[0].n}`);
   ok('★ ทุกแถวที่เหลือมีปุ่มกางจริง', [...d.querySelectorAll('#inventoryBody tr:not(.inventory-detail-row)')]
     .every((tr) => tr.querySelector('.inventory-toggle')));
-  ok('★ สิ่งที่ติ๊กโผล่เป็น chip', pillTexts(d).some((t) => /Accessories/.test(t)), pillTexts(d).join(' | '));
+  ok('★ สิ่งที่ติ๊กโผล่เป็น chip', pillTexts(d).some((t) => /อุปกรณ์เสริม/.test(t))
+    && !pillTexts(d).some((t) => /Accessories/.test(t)), pillTexts(d).join(' | '));
 
   tick(w, d, 'hasAcc', 'yes', false);
   await settle(400);
   ok('ยกเลิกติ๊กแล้วตารางกลับมาครบ', rowCount() === total, String(rowCount()));
+
+  // รอบ 14: ผู้ใช้บอก "คนไทยบางส่วนอ่านอังกฤษไม่ออก" — ชื่อชนิดของอุปกรณ์บนแผงจึงต้องเป็นไทย
+  const typesTh = facetOptions(d, 'category').map((o) => o.label);
+  ok('★ โหมดไทย: ชื่อชนิดของอุปกรณ์แปลเป็นไทยแล้ว (ไม่ใช่ Panel/Controller ดิบ ๆ)',
+    typesTh.some((t) => /ไฟแผง/.test(t)) && typesTh.some((t) => /ตัวควบคุม/.test(t))
+      && typesTh.some((t) => /ไฟท่อ/.test(t)) && !typesTh.includes('Panel') && !typesTh.includes('Controller'),
+    typesTh.slice(0, 8).join('/'));
+  ok('★ แต่ยังเก็บศัพท์ช่างที่คนในวงการใช้จริงไว้ (COB · Panel · Fresnel · DMX)',
+    typesTh.some((t) => /COB/.test(t)) && typesTh.some((t) => /Panel/.test(t))
+      && typesTh.some((t) => /Fresnel/.test(t)), typesTh.slice(0, 10).join('/'));
+  ok('★ แถวตารางแสดงชนิดเป็นไทยด้วย', /ไฟแผง|ตัวควบคุม|อุปกรณ์เสริม/.test(d.getElementById('inventoryBody').textContent),
+    d.getElementById('inventoryBody').textContent.slice(0, 80));
+  ok('★ โหมดไทย: แถบเมนูเป็นไทยหมด (เดิมเขียนอังกฤษตายตัวจึงไม่ยอมเปลี่ยน)',
+    JSON.stringify([...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()))
+      === JSON.stringify(['แดชบอร์ด', 'อุปกรณ์', 'อุปกรณ์เสริม', 'จัดชุดอุปกรณ์', 'สถานะสต็อก', 'จองอุปกรณ์', 'เข้าสู่ระบบ']),
+    [...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()).join('/'));
+  ok('★ ชื่อหน้าบนแท็บเป็นไทย', /สถานะสต็อก/.test(d.title), d.title);
 
   const cats = facetOptions(d, 'categoryKey');
   ok('★ หมวดหมู่: ทั้งตารางอยู่ใน "ไฟ" (กติการอบ 13)', (cats.find((c) => c.value === 'light') || {}).n === total,
@@ -254,6 +274,15 @@ console.log('\n[B] inventory.html — โหมดอังกฤษ');
     (d.getElementById('facetPanel').textContent.match(/[ก-๙]+/g) || []).slice(0, 6).join('/'));
   ok('★ ป้ายทุกตัวมี data-i18n-skip', [...d.querySelectorAll('#facetPanel .facet-opt-name, #facetPanel .facet-name')]
     .every((e) => e.hasAttribute('data-i18n-skip')));
+  // รอบ 14: เดิมแถบเมนูเขียนอังกฤษตายตัวใน HTML ระบบแปล (ไทย -> อังกฤษ) จึงไม่เคยแตะมัน
+  // ตอนนี้เขียนเป็นไทยแล้ว โหมดอังกฤษต้องได้คำอังกฤษกลับคืน และชื่อหน้าบนแท็บก็ต้องแปลตาม
+  ok('★ แถบเมนูเป็นอังกฤษครบทุกป้าย (โหมดไทยจะได้ป้ายไทย)',
+    JSON.stringify([...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()))
+      === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Set Builder', 'Inventory', 'Booking', 'Sign in']),
+    [...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()).join('/'));
+  ok('★ ชื่อหน้าบนแท็บเบราว์เซอร์ (document.title) เป็นอังกฤษ',
+    !THAI_RE.test(d.title) && /Lighting GH/.test(d.title), d.title);
+
   w.close();
 }
 
@@ -319,6 +348,24 @@ console.log('\n[D] accessories.html — โหมดอังกฤษ');
   ok('★ ป้ายกลุ่มเป็นอังกฤษ', JSON.stringify(names) === JSON.stringify(['Category', 'Type', 'Brand', 'Stock', 'Missing data']), names.join('/'));
   ok('★ ไม่มีภาษาไทยในแผงกรอง', !THAI_RE.test(d.getElementById('facetPanel').textContent),
     (d.getElementById('facetPanel').textContent.match(/[ก-๙]+/g) || []).slice(0, 6).join('/'));
+  // รอบ 14: ชื่อชนิดของอุปกรณ์ (Panel/COB/Fresnel…) ต้องเป็นอังกฤษในโหมดนี้
+  // เพราะ typeLabel() เลือกภาษาเองจาก window.I18N.isEn() ไม่ผ่านพจนานุกรม
+  // หน้านี้โชว์เฉพาะอุปกรณ์เสริม ชนิดที่เจอจึงเป็น Accessory / Lantern / Accessory - Dimmer
+  const typesEn = facetOptions(d, 'category').map((o) => o.label);
+  ok('★ ชื่อชนิดของอุปกรณ์เป็นอังกฤษ (Accessory · Lantern ไม่ใช่ อุปกรณ์เสริม/โคม Lantern)',
+    typesEn.includes('Accessory') && typesEn.includes('Lantern') && typesEn.includes('Accessory - Dimmer')
+      && !typesEn.some((t) => THAI_RE.test(t)), typesEn.slice(0, 6).join('/'));
+  ok('★ การ์ดอุปกรณ์เสริมก็โชว์ชนิดเป็นอังกฤษ', /Accessory/.test(d.getElementById('accessoryGrid').textContent)
+    && !/อุปกรณ์เสริม - ดิมเมอร์/.test(d.getElementById('accessoryGrid').textContent));
+  // รอบ 14: เดิมแถบเมนูเขียนอังกฤษตายตัวใน HTML ระบบแปล (ไทย -> อังกฤษ) จึงไม่เคยแตะมัน
+  // ตอนนี้เขียนเป็นไทยแล้ว โหมดอังกฤษต้องได้คำอังกฤษกลับคืน และชื่อหน้าบนแท็บก็ต้องแปลตาม
+  ok('★ แถบเมนูเป็นอังกฤษครบทุกป้าย (โหมดไทยจะได้ป้ายไทย)',
+    JSON.stringify([...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()))
+      === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Set Builder', 'Inventory', 'Booking', 'Sign in']),
+    [...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()).join('/'));
+  ok('★ ชื่อหน้าบนแท็บเบราว์เซอร์ (document.title) เป็นอังกฤษ',
+    !THAI_RE.test(d.title) && /Lighting GH/.test(d.title), d.title);
+
   w.close();
 }
 
@@ -343,7 +390,11 @@ console.log('\n[E] setbuilder.html — แผงติ๊กใน modal เพ�
   ok('★ ติ๊กแบรนด์แล้ว dropdown เหลือเฉพาะแบรนด์นั้น', optCount() > 0 && optCount() < total
     && [...d.getElementById('addSelect').options].every((o) => /Aputure/.test(o.textContent)),
     `${optCount()} / ${total}`);
-  ok('★ ตัวตัวอย่างที่เลือกอยู่ยังวาด preview ได้', d.getElementById('selectedPreview').textContent.includes('Stock'));
+  // รอบ 14: ป้ายในกล่องตัวอย่างเปลี่ยนเป็นไทยหมดแล้ว (Power/Weight/Stock/Color/Wireless)
+  const preview = d.getElementById('selectedPreview').textContent;
+  ok('★ ตัวตัวอย่างที่เลือกอยู่ยังวาด preview ได้ (ป้ายเป็นไทยครบ)',
+    ['กำลังไฟที่กิน', 'น้ำหนัก', 'จำนวนในคลัง', 'สี', 'ไร้สาย'].every((t) => preview.includes(t))
+      && !/\b(Stock|Weight|Power)\b/.test(preview), preview.replace(/\s+/g, ' ').slice(0, 120));
   ok('★ chip โผล่ให้กดปิด', pillTexts(d).some((t) => /Aputure/.test(t)), pillTexts(d).join(' | '));
   tick(w, d, 'brand', 'Astera');
   await settle(500);
@@ -384,6 +435,15 @@ console.log('\n[F] setbuilder.html — โหมดอังกฤษ');
   ok('★ ป้ายกลุ่มเป็นอังกฤษ', JSON.stringify(names) === JSON.stringify(['Category', 'Type', 'Brand', 'Wireless', 'Color capability', 'Battery powered', 'In stock']), names.join('/'));
   ok('★ ป้ายกลุ่มตัวเลขเป็นอังกฤษ + placeholder', JSON.stringify(nums) === JSON.stringify(['Max weight', 'Max power draw'])
     && d.getElementById('facetNum-maxPower').getAttribute('placeholder') === 'e.g. 500', nums.join('/'));
+  // รอบ 14: เดิมแถบเมนูเขียนอังกฤษตายตัวใน HTML ระบบแปล (ไทย -> อังกฤษ) จึงไม่เคยแตะมัน
+  // ตอนนี้เขียนเป็นไทยแล้ว โหมดอังกฤษต้องได้คำอังกฤษกลับคืน และชื่อหน้าบนแท็บก็ต้องแปลตาม
+  ok('★ แถบเมนูเป็นอังกฤษครบทุกป้าย (โหมดไทยจะได้ป้ายไทย)',
+    JSON.stringify([...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()))
+      === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Set Builder', 'Inventory', 'Booking', 'Sign in']),
+    [...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()).join('/'));
+  ok('★ ชื่อหน้าบนแท็บเบราว์เซอร์ (document.title) เป็นอังกฤษ',
+    !THAI_RE.test(d.title) && /Lighting GH/.test(d.title), d.title);
+
   const wless = [...d.querySelectorAll('[data-facet-box="wireless"] .facet-opt-name')].map((e) => e.textContent.trim());
   ok('★ Wireless ไม่ถูกพจนานุกรมแปลมั่ว', JSON.stringify(wless.sort()) === JSON.stringify(['CRMX', 'No', 'Yes']), wless.join('/'));
   ok('★ ไม่มีภาษาไทยในแผงกรอง', !THAI_RE.test(d.getElementById('facetPanel').textContent),

@@ -22,9 +22,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   const byCat = {};
 
   fixtures.forEach((f) => {
-    if (!byBrand[f.brand]) byBrand[f.brand] = { count: 0, stock: 0 };
-    byBrand[f.brand].count += 1;
-    byBrand[f.brand].stock += getStockCount(f);
+    // ของบางชิ้นยังไม่ได้กรอกแบรนด์ (เช่น id 55 "Gaffer's Control") — ถ้าเอาค่า null
+    // ไปเป็นคีย์ตรง ๆ หน้าแรกจะโชว์คำว่า "null" ให้ผู้ใช้เห็น จึงรวมไว้เป็นป้ายเดียว
+    const brandName = String(f.brand || '').trim();
+    const brandKey = brandName || '(ไม่ระบุแบรนด์)';
+    if (!byBrand[brandKey]) byBrand[brandKey] = { count: 0, stock: 0, noBrand: !brandName };
+    byBrand[brandKey].count += 1;
+    byBrand[brandKey].stock += getStockCount(f);
 
     const key = itemCategoryKey(f);
     if (!key) return;
@@ -39,12 +43,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const info = byBrand[brand];
     const li = document.createElement("li");
     li.className = "list-group-item d-flex justify-content-between align-items-center";
+    // แถว "(ไม่ระบุแบรนด์)" ไม่มีปุ่ม "ดู" เพราะเอาไปกรองต่อไม่ได้
+    // (ลิงก์ ?brand=(ไม่ระบุแบรนด์) จะพาไปหน้าว่าง ซึ่งแย่กว่าการไม่มีปุ่ม)
     li.innerHTML = `
       <div>
         <strong>${brand}</strong>
-        <div class="small text-muted">${info.count} รายการ · stock ${info.stock}</div>
+        <div class="small text-muted">${info.count} รายการ · จำนวน ${info.stock}</div>
       </div>
-      <a href="equipment.html?brand=${encodeURIComponent(brand)}" class="btn btn-sm btn-outline-dark">ดู</a>
+      ${info.noBrand ? '' : `<a href="equipment.html?brand=${encodeURIComponent(brand)}" class="btn btn-sm btn-outline-dark">ดู</a>`}
     `;
     brandList.appendChild(li);
   });
@@ -65,7 +71,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     li.innerHTML = `
       <div>
         <strong data-i18n-skip>${info.label}</strong>
-        <div class="small text-muted">${info.count} รายการ · stock ${info.stock}</div>
+        <div class="small text-muted">${info.count} รายการ · จำนวน ${info.stock}</div>
       </div>
       <a href="equipment.html?cat=${encodeURIComponent(key)}" class="btn btn-sm btn-outline-dark">ดู</a>
     `;
