@@ -57,8 +57,10 @@ window.FacetFilter = (function () {
 
   // ข้อความของตัวแผงเอง (ไม่ใช่ข้อมูล) — มีสองภาษาให้เรียบร้อย
   const TEXT = {
-    th: { more: (n) => `แสดงอีก ${n} ตัวเลือก`, less: 'ซ่อนตัวเลือก', clearAll: 'ล้างทั้งหมด', search: 'ค้น' },
-    en: { more: (n) => `Show ${n} more`, less: 'Show less', clearAll: 'Clear all', search: 'Search' },
+    th: { more: (n) => `แสดงอีก ${n} ตัวเลือก`, less: 'ซ่อนตัวเลือก', clearAll: 'ล้างทั้งหมด', search: 'ค้น',
+      openFilters: 'เปิดค้นหา / กรอง', hideFilters: 'ซ่อนค้นหา / กรอง' },
+    en: { more: (n) => `Show ${n} more`, less: 'Show less', clearAll: 'Clear all', search: 'Search',
+      openFilters: 'Open search / filter', hideFilters: 'Hide search / filter' },
   };
   function T() { return isEn() ? TEXT.en : TEXT.th; }
 
@@ -451,6 +453,27 @@ window.FacetFilter = (function () {
       },
       activeCount: () => activeCount(state),
       isEmpty: () => isEmpty(state),
+      // ปุ่มเปิด/ซ่อนแผงกรองบนมือถือ + ตัวเลขบอกจำนวนตัวกรองที่ติ๊กค้างไว้
+      // เก็บไว้ที่นี่เพราะทุกหน้าต้องใช้เหมือนกันเป๊ะ — เดิมแต่ละหน้าคัดลอกไปเขียนเอง
+      // แล้วป้ายดันไปผ่านพจนานุกรม i18n ซึ่งแปล "เปิดค้นหา / กรอง (2)" ไม่ได้เลย
+      bindMobileToggle(button, panelEl) {
+        if (!button || !panelEl) return null;
+        const setLabel = (open) => {
+          const n = activeCount(state);
+          button.textContent = `${open ? T().hideFilters : T().openFilters}${n ? ` (${n})` : ''}`;
+        };
+        if (!button.__facetBound) {
+          button.__facetBound = true;
+          button.addEventListener('click', () => setLabel(!panelEl.classList.toggle('is-open')));
+          // ป้ายตัวกรองเปลี่ยน -> ตัวเลขบนปุ่มต้องตาม (มือถือไม่เปิดแผงก็ไม่รู้ตัวว่ากรองอยู่)
+          if (typeof window !== 'undefined') {
+            window.addEventListener('facet:changed', () => setLabel(panelEl.classList.contains('is-open')));
+          }
+        }
+        setLabel(panelEl.classList.contains('is-open'));
+        button.__setLabel = setLabel;
+        return setLabel;
+      },
       toQuery: () => toQuery(state, spec),
       _internals: { esc, asList, emptyState, cloneState, toQuery, fromQuery, applyLegacyParams,
         countOptions, facetHtml, pillsHtml, activeCount, LEGACY_TYPE_TO_CATEGORY },

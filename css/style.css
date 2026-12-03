@@ -2641,3 +2641,15 @@ body.bk-open { overflow: hidden; }
   .fpill-v { max-width: 9rem; }
   .facet-body { padding-left: .5rem; }
 }
+
+/* ---- แผงกรองที่อยู่ใน modal (Set Builder) ----
+   modal มีที่แนวตั้งจำกัด ถ้าแผงยืดตามเนื้อหา ปุ่ม "+ เพิ่ม" จะหลุดนอกจอ
+   จึงให้แผงเลื่อนได้เองและพับทุกกลุ่มไว้ก่อน (ผู้ใช้เปิดเฉพาะกลุ่มที่สนใจ) */
+.facet-panel--modal {
+  max-height: 38vh;
+  overflow-y: auto;
+  border: 1px solid #edf0f2;
+  border-radius: 10px;
+  padding: .25rem .6rem;
+  background: #fff;
+}

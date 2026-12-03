@@ -197,6 +197,23 @@ const I18N = (() => {
     "ล้างตัวกรองทั้งหมด": "Clear all filters",
     "ติ๊กได้หลายช่อง — ในกลุ่มเดียวกันคือ \"อย่างใดอย่างหนึ่ง\" ต่างกลุ่มกันคือ \"ต้องตรงทุกกลุ่ม\"": "Tick as many boxes as you like — within one group it means \"any of these\", across groups it means \"must match all groups\"",
     "ล้างคำค้น": "Clear search",
+    // ---- แผงกรองแบบติ๊กบนหน้าสต็อก / หน้าอุปกรณ์เสริม (รอบ 13) ----
+    // ป้ายกลุ่มพวกนี้เป็น "ข้อความของหน้าเว็บ" จึงแปลผ่านพจนานุกรมได้ตามปกติ
+    // (ต่างจาก "ชื่อตัวเลือก" ที่เป็นข้อมูล เช่น ชื่อแบรนด์/ชนิด/หมวด ซึ่ง js/facet-filter.js
+    //  เลือกภาษาเองจาก labelEn และติด data-i18n-skip ไว้กันพจนานุกรมแปลทับ)
+    "สถานะวันนี้": "Today",
+    "จ่ายออกจากคลังแล้ว": "Checked out",
+    "มีของติดจอง": "Reserved",
+    "ยังว่างครบ": "Fully available",
+    "Accessories ผูกอยู่": "Linked accessories",
+    "มี Accessories ผูกอยู่": "Has linked accessories",
+    "ข้อมูลไม่ครบ": "Missing data",
+    "จำนวนในคลัง": "Stock",
+    "ระบุจำนวนไว้แล้ว": "Stock recorded",
+    "ไม่พบข้อมูลตามตัวกรองที่เลือก": "No items match the selected filters",
+    "ค้นหา accessory / แบรนด์ / รุ่นที่ใช้ด้วยกัน...": "Search accessory / brand / compatible model...",
+    "ค้นหา brand / model / ชื่ออุปกรณ์เสริม...": "Search brand / model / accessory name...",
+    "ซ่อนค้นหา / กรอง": "Hide search / filter",
     "วันนี้": "Today",
     "วิธีใช้งาน": "How to use",
     "สต็อกรวม": "Total stock",
@@ -688,6 +705,8 @@ const I18N = (() => {
   const PATTERN_PAIRS = [
     ["หมุนไปดู{}", "Go to {}"],
     ["พบ {} รายการ", "Found {} items"],
+    ["พบ {} จาก {} รายการ", "Found {} of {} items"],
+    ["ทั้งหมด {} รายการ", "All {} items"],
     ["มีทั้งหมด {} ชิ้น", "Total in stock: {} pcs"],
     ["ถูกจองวันนี้ {} ชิ้น", "Booked today: {} pcs"],
     ["จ่ายออกจากคลังแล้ว {} ชิ้น", "Checked out: {} pcs"],

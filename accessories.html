@@ -33,10 +33,6 @@
       <p class="text-muted small mb-0">รายการอุปกรณ์เสริม แยกดูเป็นหมวดได้ พร้อมแสดงว่าใช้กับ fixture ตัวไหน และค้นหาด้วยชื่อ accessory ได้</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-      <input type="text" id="accessorySearch" class="form-control form-control-sm" style="min-width:220px" placeholder="ค้นหา accessory...">
-      <select id="accessoryCategory" class="form-select form-select-sm" style="width:220px">
-        <option value="">ทุกหมวด</option>
-      </select>
       <select id="accessorySort" class="form-select form-select-sm" style="width:180px">
         <option value="name_asc">ชื่อ A → Z</option>
         <option value="name_desc">ชื่อ Z → A</option>
@@ -54,13 +50,41 @@
       </select>
     </div>
   </div>
-  <div id="accessoryResult" class="text-muted mb-1"></div>
-  <div id="accessoryAdminInfo" class="small text-muted mb-1"></div>
-  <div id="accessoryActionStatus" class="small text-success inline-status mb-3"></div>
-  <div class="row g-3" id="accessoryGrid"></div>
-  <nav class="mt-4">
-    <ul class="pagination justify-content-center" id="accessoryPagination"></ul>
-  </nav>
+
+  <!-- รอบ 13: ผู้ใช้ขอ "ให้เหมือน ๆ กันทุกหน้าที่มีตัวกรอง" — dropdown "ทุกหมวด"
+       จึงกลายเป็นแผงติ๊กตัวเดียวกับหน้าคลัง (js/facet-filter.js) และเพิ่มกลุ่ม
+       "ข้อมูลไม่ครบ" เพราะอุปกรณ์เสริม 70 จาก 72 รายการยังไม่ระบุจำนวน
+       (ของพวกนั้นจองไม่ได้อยู่แล้ว ต้องตามหาให้เจอเร็ว ๆ เพื่อไปกรอก) -->
+  <div class="row g-3">
+    <div class="col-md-3">
+      <div id="accessoryFiltersPanel" class="mobile-filter-panel">
+        <div class="filter-panel">
+          <h6 class="mb-3">ค้นหา / กรอง</h6>
+          <div class="facet-search">
+            <input type="text" id="accessorySearch" class="form-control form-control-sm" placeholder="ค้นหา accessory / แบรนด์ / รุ่นที่ใช้ด้วยกัน..." autocomplete="off">
+            <button type="button" id="accessorySearchClear" class="facet-search-clear" title="ล้างคำค้น" aria-label="ล้างคำค้น" hidden>✕</button>
+          </div>
+
+          <div id="facetPanel" class="facet-panel"></div>
+
+          <button id="accessoryReset" class="btn btn-sm btn-outline-secondary w-100">ล้างตัวกรองทั้งหมด</button>
+          <p class="small text-muted mt-2 mb-0">ติ๊กได้หลายช่อง — ในกลุ่มเดียวกันคือ "อย่างใดอย่างหนึ่ง" ต่างกลุ่มกันคือ "ต้องตรงทุกกลุ่ม"</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-9">
+      <button id="mobileFilterToggle" class="btn btn-outline-dark btn-sm d-md-none w-100 mb-2" type="button">เปิดค้นหา / กรอง</button>
+      <div id="facetPills" class="facet-pills" hidden></div>
+      <div id="accessoryResult" class="text-muted mb-1"></div>
+      <div id="accessoryAdminInfo" class="small text-muted mb-1"></div>
+      <div id="accessoryActionStatus" class="small text-success inline-status mb-3"></div>
+      <div class="row g-3" id="accessoryGrid"></div>
+      <nav class="mt-4">
+        <ul class="pagination justify-content-center" id="accessoryPagination"></ul>
+      </nav>
+    </div>
+  </div>
 </div>
 
 <div class="modal fade" id="accessoryModal" tabindex="-1">
@@ -104,6 +128,7 @@
 <script src="js/item-groups.js"></script>
 <script src="js/category-picker.js"></script>
 <script src="js/search.js"></script>
+<script src="js/facet-filter.js"></script>
 <script src="js/accessory-store.js"></script>
 <script src="js/booking-store.js"></script>
 <script src="js/admin-auth.js"></script>

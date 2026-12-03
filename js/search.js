@@ -553,9 +553,35 @@ function facetValueOf(item, key) {
       return hasBattery(f) ? ['yes'] : [];
     case 'inStock':
       return getStockCount(f) > 0 ? ['yes'] : [];
+    // ---- คีย์ของหน้าสถานะสต็อก (inventory.html) ----
+    // หน้าเว็บแนบค่ามาให้ก่อนส่งเข้าตัวกรอง เพราะต้องอ่านยอดจองจริงของ "วันนี้"
+    // จาก BookingStore ซึ่ง helper ตัวนี้ไม่มีทางไปถึง (และต้องไม่พังถ้ายังไม่ได้รัน SQL)
+    case 'today':
+      return f._todayState ? [String(f._todayState)] : [];
+    case 'hasAcc':
+      return Number(f._accCount || 0) > 0 ? ['yes'] : [];
+    case 'noStockRecord':
+      // ของที่ยังไม่ระบุจำนวน (stock ว่าง) จองไม่ได้อยู่แล้ว — หน้าสต็อกต้องตามหาเจอเร็ว ๆ
+      return getStockCount(f) > 0 ? [] : ['yes'];
     default:
       return [];
   }
+}
+
+// แปลง state ของ js/facet-filter.js -> filters ของ filterFixtures()
+// ทำเป็นตัวกลางตัวเดียวเพื่อทุกหน้า (คลัง · สต็อก · อุปกรณ์เสริม · Set Builder)
+// จะได้กติกาเดียวกันจริง ๆ — เดิมแต่ละหน้าคัดลอก toFilters ไปเขียนเอง
+// และพอเพิ่ม facet ใหม่ทีก็ต้องแก้ทุกหน้า (เคยลืมแก้จนตัวกรองใหม่นิ่งเฉย ๆ)
+function filtersFromFacetState(state, opts) {
+  const st = state || { q: '', facets: {}, nums: {} };
+  const o = opts || {};
+  const out = { q: st.q || '', includeHidden: !!o.includeHidden };
+  Object.keys(st.facets || {}).forEach((k) => { out[k] = asFilterList(st.facets[k]); });
+  Object.keys(st.nums || {}).forEach((k) => {
+    const v = String(st.nums[k] === null || st.nums[k] === undefined ? '' : st.nums[k]).trim();
+    if (v) out[k] = v;
+  });
+  return out;
 }
 
 // ตรวจว่า item ผ่าน "หนึ่ง facet" หรือไม่
@@ -593,6 +619,9 @@ function filterFixtures(fixtures, filters, ignoreKey) {
     if (ignoreKey !== 'color' && !facetMatches(f, 'color', f0.color)) return false;
     if (ignoreKey !== 'battery' && !facetMatches(f, 'battery', f0.battery)) return false;
     if (ignoreKey !== 'inStock' && !facetMatches(f, 'inStock', f0.inStock)) return false;
+    if (ignoreKey !== 'noStockRecord' && !facetMatches(f, 'noStockRecord', f0.noStockRecord)) return false;
+    if (ignoreKey !== 'today' && !facetMatches(f, 'today', f0.today)) return false;
+    if (ignoreKey !== 'hasAcc' && !facetMatches(f, 'hasAcc', f0.hasAcc)) return false;
 
     if (f0.maxWeight && ignoreKey !== 'maxWeight' && f.weight != null && f.weight > Number(f0.maxWeight)) return false;
     // ใช้กำลังไฟที่ "กิน" จริง — แหล่งจ่ายไฟไม่ใช่โหลด จึงไม่ควรถูกกรองออกด้วยเกณฑ์นี้

@@ -15,6 +15,7 @@ const suites = [
   ['Booking admin (แผงจัดการใบจองของ admin — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-admin.mjs'],
   ['หมวดหมู่ใหญ่ (admin เพิ่ม/แก้/ลบหมวดเองได้จากการ์ด)', 'check-item-categories.mjs'],
   ['สลับภาษา TH/EN (js/i18n.js — พจนานุกรม + ตัวเดิน DOM)', 'check-i18n.mjs'],
+  ['แผงกรองแบบติ๊กทุกหน้า (inventory · accessories · setbuilder) · ข้ามเองถ้าไม่มี jsdom', 'check-facet-pages.mjs'],
   ['เบราว์เซอร์จำลอง (jsdom) — หน้าเว็บจริงทั้งหน้า · ข้ามเองถ้าไม่ได้ติดตั้ง jsdom', 'smoke-browser.mjs'],
 ];
 

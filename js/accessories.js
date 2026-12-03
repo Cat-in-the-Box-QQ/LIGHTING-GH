@@ -9,20 +9,81 @@ document.addEventListener('DOMContentLoaded', async () => {
   const adminInfoEl = document.getElementById('accessoryAdminInfo');
   const actionStatusEl = document.getElementById('accessoryActionStatus');
   const searchEl = document.getElementById('accessorySearch');
-  const catEl = document.getElementById('accessoryCategory');
   const sortEl = document.getElementById('accessorySort');
   const pageSizeEl = document.getElementById('accessoryPageSize');
   const paginationEl = document.getElementById('accessoryPagination');
   const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('accessoryModal'));
   const editorModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('accessoryEditorModal'));
 
-  const categories = [...new Set(accessories.map((a) => a.category).filter(Boolean))].sort();
-  categories.forEach((category) => {
-    const option = document.createElement('option');
-    option.value = category;
-    option.textContent = category;
-    catEl.appendChild(option);
-  });
+  // รอบ 13: dropdown "ทุกหมวด" ถูกแทนด้วยแผงติ๊ก (js/facet-filter.js) ตัวเดียวกับหน้าคลัง
+  // — ผู้ใช้ขอให้ตัวกรองเหมือนกันทุกหน้า ตัวเลือกจึงต้องโชว์จำนวนของจริงและติ๊กได้หลายค่า
+  let facet = null;
+
+  // แถวที่ส่งเข้าตัวกรอง: แนบชื่อรุ่นที่ใช้ด้วยกันไว้ให้ค้นเจอด้วย
+  // (เดิมค้นได้จากชื่อ fixture ในช่องค้น แต่ตัวกรองไม่รู้ว่าของชิ้นนั้นใช้กับอะไร)
+  function facetRows() {
+    return visibleItems(accessories, adminUnlocked()).map((item) => ({
+      ...item,
+      _compatibleText: fixtureNames(item.compatibleWith || []).join(' '),
+    }));
+  }
+
+  function facetSpec() {
+    const ig = window.ItemGroups;
+    const rows = facetRows();
+    const uniq = (arr) => [...new Set(arr.filter(Boolean))];
+    return [
+      {
+        key: 'categoryKey', param: 'cat', label: 'หมวดหมู่', labelEn: 'Category',
+        values: (ig ? ig.list() : []).map((c) => ({ value: c.key, label: ig.label(c.key) })),
+        maxShown: 8,
+      },
+      {
+        key: 'category', param: 'ptype', label: 'ประเภท', labelEn: 'Type',
+        values: uniq(rows.flatMap((it) => splitTagParts(it.category))).sort((a, b) => a.localeCompare(b))
+          .map((v) => ({ value: v, label: v })),
+        maxShown: 8,
+      },
+      {
+        key: 'brand', param: 'brand', label: 'แบรนด์', labelEn: 'Brand',
+        values: uniq(rows.map((it) => it.brand)).sort((a, b) => a.localeCompare(b))
+          .map((v) => ({ value: v, label: v })),
+        maxShown: 8,
+      },
+      {
+        key: 'inStock', param: 'stock', label: 'จำนวนในคลัง', labelEn: 'Stock',
+        values: [{ value: 'yes', label: 'ระบุจำนวนไว้แล้ว', labelEn: 'Stock recorded' }],
+      },
+      {
+        // อุปกรณ์เสริม 70 จาก 72 รายการยังไม่ระบุจำนวน -> จองไม่ได้
+        // กลุ่มนี้มีไว้ตามหาของที่ต้องไปกรอกข้อมูลเพิ่มให้เจอในคลิกเดียว
+        key: 'noStockRecord', param: 'nostock', label: 'ข้อมูลไม่ครบ', labelEn: 'Missing data',
+        values: [{ value: 'yes', label: 'ยังไม่ระบุจำนวน', labelEn: 'Stock not recorded' }],
+      },
+    ];
+  }
+
+  function createFacet() {
+    return FacetFilter.create({
+      panel: document.getElementById('facetPanel'),
+      pills: document.getElementById('facetPills'),
+      searchInput: searchEl,
+      facets: facetSpec,
+      items: facetRows,
+      // visibleItems() กรองของซ่อนตามสิทธิ์ admin ให้แล้ว จึงส่ง includeHidden = true
+      filter: (items, state, ignoreKey) => filterFixtures(items, filtersFromFacetState(state, { includeHidden: true }), ignoreKey),
+      valuesOf: (item, key) => facetValueOf(item, key),
+      onChange: () => { page = 1; render(); syncSearchClear(); },
+      onRender: () => syncSearchClear(),
+    });
+  }
+
+  // ปุ่ม ✕ ในช่องค้น โผล่เฉพาะตอนมีข้อความ (ไม่งั้นเป็นปุ่มเปล่าให้กดพลาด)
+  function syncSearchClear() {
+    const btn = document.getElementById('accessorySearchClear');
+    if (!btn || !searchEl) return;
+    btn.hidden = !searchEl.value;
+  }
 
   function flashStatus(message, ok = true) {
     actionStatusEl.className = `small inline-status mb-3 ${ok ? 'text-success' : 'text-danger'}`;
@@ -36,6 +97,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function reloadData() {
     await Promise.all([DB.load(), AccessoryStore.load()]);
     accessories = AccessoryStore.getAll();
+    // ตัวเลือกในแผงกรองมาจากข้อมูลจริง (แบรนด์/ชนิด) จึงต้องวาดใหม่หลังข้อมูลเปลี่ยน
+    // ไม่งั้นของที่เพิ่งเพิ่มจะไม่มีให้เลือกกรองจนกว่าจะรีโหลดหน้า
+    if (facet) facet.render();
   }
 
   function currentPageSize() {
@@ -219,19 +283,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function render() {
-    const q = (searchEl.value || '').trim().toLowerCase();
-    const category = catEl.value;
-    let filtered = visibleItems(accessories, adminUnlocked()).filter((item) => {
-      const compatibleText = fixtureNames(item.compatibleWith || []).join(' ');
-      const hay = `${item.name} ${item.brand || ''} ${item.category || ''} ${compatibleText}`.toLowerCase();
-      if (q && !hay.includes(q)) return false;
-      if (category && !hasCommaTag(item.category, category)) return false;
-      return true;
-    });
+    // ช่องค้นต้องเจอชื่อรุ่นที่ใช้ด้วยกันด้วย (เช่นค้น "600d" แล้วเจอสายที่ต่อกับโคมรุ่นนั้น)
+    // filterFixtures() อ่าน f.compatibleText อยู่แล้ว จึงแนบค่าที่คำนวณไว้เข้าไปให้
+    const q = (facet ? facet.raw().q : (searchEl.value || '')).trim();
+    let filtered = filterFixtures(facetRows(), filtersFromFacetState(facet ? facet.raw() : null, { includeHidden: true }))
+      .filter((item) => {
+        if (!q) return true;
+        const hay = `${item.name} ${item.brand || ''} ${item.category || ''} ${item._compatibleText || ''}`.toLowerCase();
+        return hay.includes(q.toLowerCase());
+      });
 
     filtered = sortAccessories(filtered);
 
-    resultEl.textContent = `พบ ${filtered.length} รายการ`;
+    // บอกด้วยว่ากรองจากกี่รายการ — ถ้าเขียนแค่ "พบ 2 รายการ" ผู้ใช้จะไม่รู้ว่า
+    // ตัวกรองค้างอยู่ แล้วนึกว่าของในคลังหายไปจริง ๆ
+    const allCount = facetRows().length;
+    resultEl.textContent = filtered.length === allCount
+      ? `ทั้งหมด ${allCount} รายการ`
+      : `พบ ${filtered.length} จาก ${allCount} รายการ`;
     adminInfoEl.textContent = adminUnlocked()
       ? 'Admin mode active: มีปุ่มแก้ไข / ซ่อน / ลบ ใน popup รายละเอียด'
       : 'หากต้องการแก้ไข Accessories ให้ปลดล็อกผ่านหน้า Admin ก่อน';
@@ -290,10 +359,48 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderPagination(totalPages);
   }
 
-  [searchEl, catEl, sortEl, pageSizeEl].forEach((el) => {
+  // ช่องค้นถูกจัดการโดยแผงกรองแล้ว (มี debounce 220ms ของตัวเอง) — ผูกแค่ตัวเรียงลำดับกับจำนวนต่อหน้า
+  [sortEl, pageSizeEl].forEach((el) => {
+    if (!el) return;
     el.addEventListener('input', () => { page = 1; render(); });
     el.addEventListener('change', () => { page = 1; render(); });
   });
+
+  // สร้างตัวกรองก่อน แล้วค่อยอ่าน query string (ลิงก์ ?q= / ?cat= / ?ptype= / ?brand= ใช้ได้)
+  facet = createFacet();
+  facet.readUrl(location.search);
+
+  // admin เพิ่ม/แก้ชื่อ/ลบหมวดจากการ์ด -> วาดแผงกรองและการ์ดใหม่ให้ตรงกันทันที
+  window.addEventListener('itemgroups:changed', () => { facet.render(); render(); });
+
+  // ปุ่มเปิด/ซ่อนแผงบนมือถือ — ให้ js/facet-filter.js จัดการป้ายเอง (รวมตัวเลขตัวกรองที่ติ๊กไว้)
+  const mobileFilterPanel = document.getElementById('accessoryFiltersPanel');
+  if (mobileFilterPanel) {
+    facet.bindMobileToggle(document.getElementById('mobileFilterToggle'), mobileFilterPanel);
+  }
+
+  const searchClear = document.getElementById('accessorySearchClear');
+  if (searchClear) {
+    searchClear.addEventListener('click', () => {
+      searchEl.value = '';
+      facet.setState({ q: '' });
+      searchEl.focus();
+    });
+  }
+
+  const resetBtn = document.getElementById('accessoryReset');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      facet.reset();
+      page = 1;
+      render();
+      if (mobileFilterPanel) {
+        mobileFilterPanel.classList.remove('is-open');
+        const tgl = document.getElementById('mobileFilterToggle');
+        if (tgl && tgl.__setLabel) tgl.__setLabel(false);
+      }
+    });
+  }
 
   render();
 });

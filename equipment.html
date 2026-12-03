@@ -254,24 +254,12 @@ function allItems() {
 
 // แปลงสถานะของ FacetFilter ({q, facets, nums}) เป็น filters ของ filterFixtures()
 // alwaysVisible = รายการที่ส่งเข้ามาถูกกรอง hidden ออกไปแล้ว จึงไม่ต้องตรวจซ้ำ
+// แปลง state ของแผงกรอง -> filters ของ filterFixtures()
+// ใช้ตัวกลางตัวเดียวกับหน้าอื่น (js/search.js: filtersFromFacetState) เพื่อให้กติกา
+// "OR ในกลุ่ม / AND ข้ามกลุ่ม" เหมือนกันทุกหน้าจริง ๆ ไม่ใช่คัดลอกกันไปกันมา
+// alwaysVisible = ข้ามการซ่อนของตามสิทธิ์ admin (หน้านี้กรองของซ่อนออกไว้ก่อนแล้ว)
 function toFilters(state, alwaysVisible) {
-  const st = state || { q: '', facets: {}, nums: {} };
-  const f = st.facets || {};
-  const n = st.nums || {};
-  return {
-    q: st.q || '',
-    includeHidden: !!alwaysVisible,
-    categoryKey: f.categoryKey || [],
-    category: f.category || [],
-    brand: f.brand || [],
-    ip: f.ip || [],
-    wireless: f.wireless || [],
-    color: f.color || [],
-    battery: f.battery || [],
-    inStock: f.inStock || [],
-    maxWeight: n.maxWeight || '',
-    maxPower: n.maxPower || '',
-  };
+  return filtersFromFacetState(state, { includeHidden: !!alwaysVisible });
 }
 
 function getFilters() {
@@ -773,18 +761,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // admin เพิ่ม/แก้ชื่อ/ลบหมวดจากฟอร์มบนการ์ด -> วาดแผงกรองและการ์ดใหม่ให้ตรงกันทันที
   window.addEventListener('itemgroups:changed', () => { facet.render(); render(); });
 
-  const mobileFilterToggle = document.getElementById('mobileFilterToggle');
+  // ปุ่มเปิด/ซ่อนแผงบนมือถือ — ให้ js/facet-filter.js จัดการป้ายเอง (รวมตัวเลขตัวกรองที่ติ๊กไว้)
   const mobileFilterPanel = document.getElementById('equipmentFiltersPanel');
-  if (mobileFilterToggle && mobileFilterPanel) {
-    const setLabel = (open) => {
-      // บอกจำนวนตัวกรองที่ติ๊กไว้บนปุ่ม — มือถือแผงถูกซ่อนอยู่ จึงต้องรู้ว่ากรองอะไรค้างไว้
-      const n = facet ? facet.activeCount() : 0;
-      mobileFilterToggle.textContent = `${open ? 'ซ่อน' : 'เปิด'}ค้นหา / กรอง${n ? ` (${n})` : ''}`;
-    };
-    mobileFilterToggle.addEventListener('click', () => setLabel(!mobileFilterPanel.classList.toggle('is-open')));
-    // ป้ายตัวกรองเปลี่ยน -> ตัวเลขบนปุ่มต้องตาม (มือถือไม่เปิดแผงก็ไม่รู้ตัวว่ากรองอยู่)
-    window.addEventListener('facet:changed', () => setLabel(mobileFilterPanel.classList.contains('is-open')));
-    mobileFilterToggle.__setLabel = setLabel;
+  if (mobileFilterPanel) {
+    facet.bindMobileToggle(document.getElementById('mobileFilterToggle'), mobileFilterPanel);
   }
 
   const searchClear = document.getElementById('fSearchClear');
@@ -811,7 +791,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (mobileFilterPanel) {
       mobileFilterPanel.classList.remove('is-open');
-      if (mobileFilterToggle && mobileFilterToggle.__setLabel) mobileFilterToggle.__setLabel(false);
+      const tgl = document.getElementById('mobileFilterToggle');
+        if (tgl && tgl.__setLabel) tgl.__setLabel(false);
     }
   });
 

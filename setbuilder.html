@@ -94,20 +94,26 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
-        <div class="row g-3 align-items-end">
-          <div class="col-md-5">
-            <label class="form-label small mb-0">ค้นหา Fixture</label>
-            <input type="text" id="builderSearch" class="form-control form-control-sm" placeholder="ค้นหา brand / model / category...">
-          </div>
-          <div class="col-md-5">
+        <!-- รอบ 13: ผู้ใช้ขอ "ให้เหมือน ๆ กันทุกหน้าที่มีตัวกรอง" — ช่องค้นเดี่ยว ๆ
+             จึงกลายเป็นแผงติ๊กตัวเดียวกับหน้าคลัง (js/facet-filter.js) เพื่อให้เลือก
+             "อย่างใดอย่างหนึ่ง" ในกลุ่มเดียวกันได้ และเห็นว่าติ๊กแล้วจะเหลือกี่ชิ้น -->
+        <div class="facet-search">
+          <input type="text" id="builderSearch" class="form-control form-control-sm" placeholder="ค้นหา brand / model / category..." autocomplete="off">
+          <button type="button" id="builderSearchClear" class="facet-search-clear" title="ล้างคำค้น" aria-label="ล้างคำค้น" hidden>✕</button>
+        </div>
+        <div id="facetPills" class="facet-pills mt-2 mb-0" hidden></div>
+        <div id="facetPanel" class="facet-panel facet-panel--modal mt-2"></div>
+        <div class="row g-3 align-items-end mt-1">
+          <div class="col-md-9">
             <label class="form-label small mb-0">เลือกรายการ</label>
             <select id="addSelect" class="form-select"></select>
           </div>
-          <div class="col-md-2">
+          <div class="col-md-3">
             <label class="form-label small mb-0">Qty</label>
             <input type="number" min="1" value="1" id="addQtyInput" class="form-control form-control-sm">
           </div>
         </div>
+        <button type="button" id="builderReset" class="btn btn-sm btn-outline-secondary mt-2">ล้างตัวกรองทั้งหมด</button>
         <div class="filter-panel selected-preview mt-3 mb-0" id="selectedPreview"></div>
       </div>
       <div class="modal-footer">
@@ -127,6 +133,7 @@
 <script src="js/database.js"></script>
 <script src="js/accessory-store.js"></script>
 <script src="js/search.js"></script>
+<script src="js/facet-filter.js"></script>
 <script src="js/power.js"></script>
 <script src="js/weight.js"></script>
 <script src="js/setbuilder-helper.js"></script>
@@ -220,9 +227,20 @@ function renderPreview() {
   document.getElementById('addSetBtn').style.display = hasSetOption(rec) ? 'inline-flex' : 'none';
 }
 
+// ปุ่ม ✕ ในช่องค้น โผล่เฉพาะตอนมีข้อความ (ไม่งั้นเป็นปุ่มเปล่าให้กดพลาด)
+function syncBuilderSearchClear() {
+  const btn = document.getElementById('builderSearchClear');
+  const input = document.getElementById('builderSearch');
+  if (!btn || !input) return;
+  btn.hidden = !input.value;
+}
+
 function renderSelect() {
-  const q = (document.getElementById('builderSearch').value || '').trim().toLowerCase();
-  visibleFixtures = fixtures.filter((f) => {
+  // ช่องค้นถูกจัดการโดยแผงกรองแล้ว (มี debounce ของตัวเอง) — ตรงนี้แค่อ่านผลลัพธ์
+  const q = String((window.builderFacet ? window.builderFacet.raw().q
+    : (document.getElementById('builderSearch').value || ''))).trim().toLowerCase();
+  const filters = filtersFromFacetState(window.builderFacet ? window.builderFacet.raw() : null, { includeHidden: true });
+  visibleFixtures = filterFixtures(fixtures, filters).filter((f) => {
     if (!q) return true;
     return `${f.brand || ''} ${f.model || ''} ${f.category || ''}`.toLowerCase().includes(q);
   });
@@ -459,6 +477,71 @@ document.addEventListener('DOMContentLoaded', async () => {
   fixtures = [...itemById.values()].filter(isSetAddableItem);
 
   loadSavedSet();
+
+  // ---- แผงกรองแบบติ๊ก (ตัวเดียวกับหน้าคลัง/หน้าสต็อก/หน้าอุปกรณ์เสริม) ----
+  // รอหมวดจากฐานข้อมูลก่อน ไม่งั้นชื่อหมวดจะได้ค่าตั้งต้นแล้วไม่ยอมเปลี่ยน
+  if (window.ItemGroups) { try { await window.ItemGroups.ready(); } catch (e) { /* ไม่ reject อยู่แล้ว */ } }
+  const uniq = (arr) => [...new Set(arr.filter(Boolean))];
+  window.builderFacet = FacetFilter.create({
+    panel: document.getElementById('facetPanel'),
+    pills: document.getElementById('facetPills'),
+    searchInput: document.getElementById('builderSearch'),
+    // ใน modal ให้ทุกกลุ่มพับไว้ก่อน — ที่แนวตั้งมีจำกัด ผู้ใช้เปิดเฉพาะกลุ่มที่สนใจ
+    facets: () => {
+      const ig = window.ItemGroups;
+      return [
+        {
+          key: 'categoryKey', param: 'cat', label: 'หมวดหมู่', labelEn: 'Category', open: false,
+          values: (ig ? ig.list() : []).map((c) => ({ value: c.key, label: ig.label(c.key) })),
+          maxShown: 8,
+        },
+        {
+          key: 'category', param: 'ptype', label: 'ประเภท', labelEn: 'Type', open: false,
+          values: uniq(fixtures.flatMap((it) => splitTagParts(it.category))).sort((a, b) => a.localeCompare(b))
+            .map((v) => ({ value: v, label: v })),
+          maxShown: 8,
+        },
+        {
+          key: 'brand', param: 'brand', label: 'แบรนด์', labelEn: 'Brand', open: false,
+          values: uniq(fixtures.map((it) => it.brand)).sort((a, b) => a.localeCompare(b))
+            .map((v) => ({ value: v, label: v })),
+          maxShown: 8,
+        },
+        {
+          key: 'wireless', param: 'wireless', label: 'Wireless', labelEn: 'Wireless', open: false,
+          values: [{ value: 'yes', label: 'มี', labelEn: 'Yes' },
+            { value: 'crmx', label: 'CRMX', labelEn: 'CRMX' },
+            { value: 'no', label: 'ไม่มี', labelEn: 'No' }],
+        },
+        {
+          key: 'color', param: 'color', label: 'Color Capability', labelEn: 'Color capability', open: false,
+          values: [{ value: 'rgb', label: 'RGB / Color', labelEn: 'RGB / Color' },
+            { value: 'bicolor', label: 'Bi-Color', labelEn: 'Bi-Color' }],
+        },
+        {
+          key: 'battery', param: 'battery', label: 'ใช้แบตเตอรี่', labelEn: 'Battery powered', open: false,
+          values: [{ value: 'yes', label: 'มีแบตเตอรี่', labelEn: 'Has battery' }],
+        },
+        {
+          key: 'inStock', param: 'stock', label: 'มี stock', labelEn: 'In stock', open: false,
+          values: [{ value: 'yes', label: 'มี stock', labelEn: 'Stock recorded' }],
+        },
+        { key: 'maxWeight', param: 'w', type: 'number', label: 'น้ำหนักไม่เกิน', labelEn: 'Max weight',
+          unit: 'kg', placeholder: 'เช่น 5', placeholderEn: 'e.g. 5' },
+        { key: 'maxPower', param: 'p', type: 'number', label: 'กำลังไฟไม่เกิน', labelEn: 'Max power draw',
+          unit: 'W', placeholder: 'เช่น 500', placeholderEn: 'e.g. 500' },
+      ];
+    },
+    items: () => fixtures,
+    // ชุดที่บันทึกไว้เก็บของซ่อนของ admin ไว้ได้ จึงไม่กรองซ้ำอีกชั้นตรงนี้
+    filter: (items, state, ignoreKey) => filterFixtures(items, filtersFromFacetState(state, { includeHidden: true }), ignoreKey),
+    valuesOf: (item, key) => facetValueOf(item, key),
+    onChange: () => { renderSelect(); syncBuilderSearchClear(); },
+    onRender: () => syncBuilderSearchClear(),
+  });
+  window.builderFacet.readUrl(location.search);
+  window.addEventListener('itemgroups:changed', () => { window.builderFacet.render(); renderSelect(); });
+
   addModal = new bootstrap.Modal(document.getElementById('addFixtureModal'));
 
   document.getElementById('openAddModalBtn').addEventListener('click', () => {
@@ -467,8 +550,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     addModal.show();
   });
 
-  document.getElementById('builderSearch').addEventListener('input', renderSelect);
   document.getElementById('addSelect').addEventListener('change', renderPreview);
+
+  const builderSearchClear = document.getElementById('builderSearchClear');
+  if (builderSearchClear) {
+    builderSearchClear.addEventListener('click', () => {
+      const input = document.getElementById('builderSearch');
+      input.value = '';
+      window.builderFacet.setState({ q: '' });
+      input.focus();
+    });
+  }
+  document.getElementById('builderReset').addEventListener('click', () => {
+    window.builderFacet.reset();
+    renderSelect();
+  });
 
   document.getElementById('addBtn').addEventListener('click', () => addFixture(document.getElementById('addSelect').value, document.getElementById('addQtyInput').value, true));
 

@@ -34,34 +34,53 @@
     </div>
     <div class="d-flex gap-2 flex-wrap align-items-center">
       <a class="btn btn-sm btn-dark" href="booking.html" title="ปฏิทินจอง — ดูว่าวันไหนใครจองอะไรไว้ และจองล่วงหน้าได้ทั้งปี">ดูคิวล่วงหน้า</a>
-      <input type="text" id="inventorySearch" class="form-control form-control-sm" style="min-width:240px" placeholder="ค้นหา brand / model / category...">
-      <select id="inventoryType" class="form-select form-select-sm" style="width:180px">
-        <option value="">ทุกกลุ่ม</option>
-        <option value="fixture">Fixture</option>
-        <option value="accessory">มี Accessories</option>
-        <option value="controller">Controller</option>
-        <option value="power">Power / Battery</option>
-      </select>
     </div>
   </div>
 
-  <div id="inventoryBookingStatus" class="small mb-3"></div>
+  <!-- รอบ 13: ผู้ใช้ขอ "ให้เหมือน ๆ กันทุกหน้าที่มีตัวกรอง" — หน้านี้จึงใช้แผงติ๊กตัวเดียวกัน
+       กับหน้าคลัง (js/facet-filter.js) แทน dropdown "ทุกกลุ่ม" ที่เลือกได้ทีละค่า
+       และเพิ่มกลุ่ม "สถานะวันนี้" ซึ่งเป็นเรื่องที่หน้านี้มีคนเดียว -->
+  <div class="row g-3">
+    <div class="col-md-3">
+      <div id="inventoryFiltersPanel" class="mobile-filter-panel">
+        <div class="filter-panel">
+          <h6 class="mb-3">ค้นหา / กรอง</h6>
+          <div class="facet-search">
+            <input type="text" id="inventorySearch" class="form-control form-control-sm" placeholder="ค้นหา brand / model / ชื่ออุปกรณ์เสริม..." autocomplete="off">
+            <button type="button" id="inventorySearchClear" class="facet-search-clear" title="ล้างคำค้น" aria-label="ล้างคำค้น" hidden>✕</button>
+          </div>
 
-  <div class="table-responsive">
-    <table class="table bg-white rounded shadow-sm align-middle inventory-table">
-      <thead>
-        <tr>
-          <th style="width:52px"></th>
-          <th>แบรนด์</th>
-          <th>รุ่น</th>
-          <th>มีทั้งหมด</th>
-          <th>ติดจองวันนี้</th>
-          <th>จ่ายออกแล้ว</th>
-          <th>เหลือให้จอง</th>
-        </tr>
-      </thead>
-      <tbody id="inventoryBody"></tbody>
-    </table>
+          <div id="facetPanel" class="facet-panel"></div>
+
+          <button id="inventoryReset" class="btn btn-sm btn-outline-secondary w-100">ล้างตัวกรองทั้งหมด</button>
+          <p class="small text-muted mt-2 mb-0">ติ๊กได้หลายช่อง — ในกลุ่มเดียวกันคือ "อย่างใดอย่างหนึ่ง" ต่างกลุ่มกันคือ "ต้องตรงทุกกลุ่ม"</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-9">
+      <button id="mobileFilterToggle" class="btn btn-outline-dark btn-sm d-md-none w-100 mb-2" type="button">เปิดค้นหา / กรอง</button>
+      <div id="facetPills" class="facet-pills" hidden></div>
+      <div id="inventoryBookingStatus" class="small mb-3"></div>
+      <div id="inventoryResult" class="text-muted small mb-2"></div>
+
+      <div class="table-responsive">
+        <table class="table bg-white rounded shadow-sm align-middle inventory-table">
+          <thead>
+            <tr>
+              <th style="width:52px"></th>
+              <th>แบรนด์</th>
+              <th>รุ่น</th>
+              <th>มีทั้งหมด</th>
+              <th>ติดจองวันนี้</th>
+              <th>จ่ายออกแล้ว</th>
+              <th>เหลือให้จอง</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryBody"></tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -71,6 +90,7 @@
 <script src="js/database.js"></script>
 <script src="js/item-groups.js"></script>
 <script src="js/search.js"></script>
+<script src="js/facet-filter.js"></script>
 <script src="js/accessory-store.js"></script>
 <script src="js/booking-store.js"></script>
 <script src="js/inventory.js"></script>
