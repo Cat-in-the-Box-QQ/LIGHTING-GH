@@ -48,6 +48,7 @@ class El {
     if (k.startsWith('data-')) this.dataset[k.slice(5).replace(/-(.)/g, (m, c) => c.toUpperCase())] = String(v);
   }
   getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null; }
+  removeAttribute(k) { delete this.attributes[k]; }
   hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k); }
   addEventListener(t, f) { (this._l[t] = this._l[t] || []).push(f); }
   fire(t, ev) { (this._l[t] || []).forEach((f) => f(ev)); }
@@ -104,6 +105,8 @@ function makeSandbox(opts = {}) {
     __reloads: 0,
   };
   win.window = win;
+  // หน้าเว็บจริงมี <button id="langToggle" hidden> อยู่ใน HTML ก่อนสคริปต์จะรัน
+  if (opts.preButton) body.appendChild(new El('button', { id: 'langToggle', class: 'lang-toggle', hidden: '' }));
   const ctx = vm.createContext(win);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/i18n.js'), 'utf8'), ctx, { filename: 'i18n.js' });
   return win;
@@ -484,53 +487,223 @@ console.log('\n[17] i18n ต้องไม่ทำให้ระบบเด�
 console.log('\n[18] ข้อความที่ JS เรนเดอร์เป็น HTML ต้องมีคำแปลครบ (กันคำแปลขาดตอนเพิ่มฟีเจอร์ใหม่)');
 {
   // ข้อความพวกนี้ไม่ได้อยู่ในไฟล์ HTML จึงตรวจจาก template literal ในโค้ดโดยตรง
-  // วิธีตรวจ: มอม HTML ใน template -> แทน ${...} ด้วย {} -> ตัดเอาข้อความระหว่าง > กับ <
+  // วิธีตรวจ: มอม HTML ใน template -> แทน ${...} ด้วย {} -> ตัดเอาข้อความระหว่าง > และ <
   // ซึ่งคือสิ่งที่จะกลายเป็น text node จริงบนจอ แล้วเช็คว่าแปลได้ทุกก้อน
-  const stripInterp = (v) => {
-    let out = '';
-    for (let i = 0; i < v.length; i += 1) {
-      if (v[i] === '$' && v[i + 1] === '{') {
-        let depth = 1; i += 2;
-        while (i < v.length && depth > 0) {
-          if (v[i] === '{') depth += 1;
-          else if (v[i] === '}') depth -= 1;
+  //
+  // ⚠ ของเดิมใช้ /`([^`]*)`/ จับ template ซึ่ง "พังทันทีเมื่อมี template ซ้อน template"
+  //   เช่น `${bookedDays ? `มีจอง ${bookedDays} วัน` : 'ว่างทั้งเดือน'}` จะถูกตัดเป็นท่อน ๆ
+  //   ทำให้ข้อความจริงในปีกกาหลุดจากการตรวจไปทั้งยวง (รอบ 8 เจอขาดไป ~80 ข้อความ)
+  //   ตัวสแกนข้างล่างจึงนับ ${ } ซ้อนกันจริง ๆ และเก็บ template นอกสุดมาทั้งก้อน
+  const templateTexts = (src) => {
+    const out = [];
+    const stack = [];
+    for (let i = 0; i < src.length; i += 1) {
+      const ch = src[i];
+      if (stack.length === 0) {
+        if (ch === '`') stack.push({ text: '', interp: 0, pending: [], code: '', quote: false, sawNested: false });
+        continue;
+      }
+      const top = stack[stack.length - 1];
+      if (top.interp === 0) {
+        if (ch === '\\') {
+          const nx = src[i + 1] || '';
+          top.text += /[nrt]/.test(nx) ? ' ' : nx;      // \n \t คือช่องว่าง ไม่ใช่ตัวอักษร n/t
           i += 1;
+          continue;
         }
-        i -= 1;
-        out += '{}';
-      } else out += v[i];
+        if (ch === '`') {
+          out.push(top.text);
+          stack.pop();
+          // เก็บข้อความของ template ลูกไว้ก่อน — จะต่อเข้าก้อนพ่อก็ต่อเมื่อ "${}" ก้อนนั้น
+          // มี template ลูกอย่างเดียวล้วน ๆ (ไม่มี ternary/สตริงอื่นปน)
+          // ถ้าปน เช่น ${x ? `ของหมด ${n}` : 'ไม่มีการหมด'} การเอามาสองข้างมาต่อกันจะได้
+          // ประโยคที่เป็นไปไม่ได้จริง ("ของหมด 33 · ค้างคืน 3") แล้วเทสต์จะฟ้องผิด ๆ
+          if (stack.length) {
+            stack[stack.length - 1].pending.push(top.text);
+            stack[stack.length - 1].sawNested = true;
+          }
+          continue;
+        }
+        if (ch === '$' && src[i + 1] === '{') {
+          // ยังไม่เติม {} ทันที — รอจนปิดปีกกาแล้วค่อยตัดสินใจ (เหตุผลดูข้างล่าง)
+          top.interp = 1;
+          top.pending = [];
+          top.code = '';
+          top.quote = false;
+          top.sawNested = false;
+          i += 1;
+          continue;
+        }
+        top.text += ch;
+        continue;
+      }
+      // อยู่ใน ${ ... } — นับปีกกาซ้อน และข้าม template/สตริงข้างในไปให้หมด
+      if (ch === '{') top.interp += 1;
+      else if (ch === '}') {
+        top.interp -= 1;
+        if (top.interp === 0) {
+          // ตัดสินใจว่าจะแทนก้อน ${} ด้วยอะไร:
+          //  · ไม่มีทางเลือก (ternary/สตริงอื่นปน) และมี template ลูก -> ต่อข้อความลูกเข้าไป ได้ประโยคเต็ม
+          //    เช่น `— ${count} ใบจอง${soldOut ? ` · ของหมด ${n} รายการ` : ''}` จะเห็นเป็นประโยคยาวทั้งประโยค
+          //  · กรณีอื่น -> เติมช่อง {} (ค่าจริงตอนเรนเดอร์คือเลข/วันที่/ชื่อของ ไม่ใช่ "{}")
+          const ambiguous = top.quote || /[?:+|&]/.test(top.code);
+          if (!ambiguous && top.pending.length) top.text += top.pending.join('');
+          else top.text += '{}';
+          top.pending = [];
+        }
+      } else if (ch === '`') stack.push({ text: '', interp: 0, pending: [], code: '', quote: false, sawNested: false });
+      else if (ch === "'" || ch === '"') {
+        top.quote = true;                      // มีสตริงธรรมดาปน = เป็นทางเลือกสองทาง อย่าเอามารวมกัน
+        i += 1;
+        while (i < src.length && src[i] !== ch) { if (src[i] === '\\') i += 1; i += 1; }
+      } else top.code += ch;
     }
     return out;
   };
 
   const W = makeSandbox();
   W.I18N.set('en', { noReload: true });
-  const JS_FILES = ['js/booking-calendar.js', 'js/booking-form.js', 'js/booking-admin.js',
-    'js/search.js', 'js/inventory.js', 'js/accessories.js'];
+  const JS_FILES = ['js/app.js', 'js/booking-calendar.js', 'js/booking-form.js', 'js/booking-admin.js',
+    'js/search.js', 'js/inventory.js', 'js/accessories.js', 'js/booking-live.js'];
   const missing = [];
   let checked = 0;
 
   JS_FILES.forEach((f) => {
-    let src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-    for (const m of src.matchAll(/`([^`]*)`/gs)) {
-      const raw = m[1];
-      if (!raw.includes('<') || !THAI_RE.test(raw)) continue;
-      const v = stripInterp(raw).replace(/\s+/g, ' ');
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/^\s*\*.*$/gm, '');
+    templateTexts(src).forEach((raw) => {
+      if (!THAI_RE.test(raw)) return;
+      const v = raw.replace(/\s+/g, ' ');
       const segs = [];
-      for (const g of v.matchAll(/>([^<>]*)</g)) segs.push(g[1]);
-      for (const g of v.matchAll(/\b(?:title|placeholder|aria-label|alt)="([^"]*)"/g)) segs.push(g[1]);
+      if (v.includes('<')) {
+        for (const g of v.matchAll(/>([^<>]*)</g)) segs.push(g[1]);
+        for (const g of v.matchAll(/\b(?:title|placeholder|aria-label|alt)="([^"]*)"/g)) segs.push(g[1]);
+      } else if (/\b(?:title|placeholder|aria-label|alt)="[^"]*"/.test(v)) {
+        // ก้อนนี้เป็น "แอตทริบิวต์ล้วน" (เช่น title="หมุนไปดู${label}") — เจาะเอาแต่ค่าข้างใน
+        for (const g of v.matchAll(/\b(?:title|placeholder|aria-label|alt)="([^"]*)"/g)) segs.push(g[1]);
+      } else {
+        segs.push(v);                          // ข้อความล้วน ๆ ไม่มีแท็ก — ตรวจทั้งก้อน
+      }
       segs.forEach((seg) => {
-        const t = seg.trim();
-        if (!t || !THAI_RE.test(t)) return;
+        // ตอนเรนเดอร์จริงช่อง {} ถูกเติมด้วยเลข/วันที่/ชื่อของเสมอ
+        // จึงต้องตรวจ "ประโยคที่เติมค่าแล้ว" ด้วย ไม่ใช่ตรวจแต่แม่แบบเปล่า ๆ
+        const sampled = seg.split('{}').join('3');
+        // ถ้าท้ายก้อนมีช่อง {} ค้าง (มาจาก ternary ที่ตัวสแกนไม่เอาสาขาลูกมารวม)
+        // ประโยคจริงคือแบบ "ตัดช่องท้ายทิ้ง" เช่น "— {} ใบจอง{}" -> "— 3 ใบจอง"
+        // ตรวจ 2 รูป: (ก) เติมค่าทุกช่อง (ข) ตัดช่อง {} ที่ค้างท้ายประโยคออกแล้วเติมค่า
+        // รูป (ข) จำเป็นเพราะก้อน ${} แบบ ternary อาจเหลือช่องค้างท้าย ซึ่งประโยคจริงบนจอ
+        // คือแบบที่ไม่มีท่อนนั้น เช่น "— {} ใบจอง{}" -> ของจริงคือ "— 3 ใบจอง"
+        const x = sampled.trim();
+        if (!x || !THAI_RE.test(x)) return;
+        const noTail = seg.replace(/(?:\s*\{\})+$/, '');
+        const variants = noTail === seg ? [seg] : [seg, noTail];
         checked += 1;
-        if (W.I18N.translate(t) === t) missing.push(`${f}: ${t.slice(0, 70)}`);
+        // ต้องแปล "หมดทั้งประโยค" อย่างน้อยหนึ่งรูป — แปลได้ครึ่งเดียว (เช่น "คลังมี 8 items") ก็นับว่าพัง
+        const good = variants.some((v) => {
+          const inp = v.split('{}').join('3').trim();
+          if (!inp || !THAI_RE.test(inp)) return false;
+          const got = W.I18N.translate(inp);
+          return got !== inp && !THAI_RE.test(got);
+        });
+        if (!good) missing.push(`${f}: ${x.slice(0, 44)} → ${W.I18N.translate(x).slice(0, 44)}`);
       });
-    }
+    });
   });
 
   ok('ข้อความที่ JS เรนเดอร์ต้องมีคำแปลครบ', missing.length === 0,
-    `ขาด ${missing.length}/${checked} → ${missing.slice(0, 10).join(' /// ')}`);
+    `ขาด ${missing.length}/${checked} → ${missing.join(' /// ')}`);
   ok('ตรวจข้อความที่ JS เรนเดอร์ไปมากพอ', checked >= 150, String(checked));
+}
+
+console.log('\n[22] ข้อความไทยในสตริงธรรมดา (ไม่ใช่ HTML) ต้องแปลได้ครบ — จุดที่ชุดตรวจเดิมมองไม่เห็น');
+{
+  // ข้อความพวกนี้ถูกยัดเข้า textContent / title / innerText ตรง ๆ หรือเป็นป้ายสั้น ๆ
+  // ที่ไม่มีแท็ก HTML อยู่เลย จึงหลุดจากการตรวจ [18] ที่ดูแต่ข้อความระหว่าง > กับ <
+  // เช่น 'ว่างทั้งเดือน' · 'ของหมด' · 'ยังไม่มีข้อมูล' · 'บันทึกใบจอง'
+  const W = makeSandbox();
+  W.I18N.set('en', { noReload: true });
+  const JS_FILES = ['js/app.js', 'js/booking-calendar.js', 'js/booking-form.js', 'js/booking-admin.js',
+    'js/search.js', 'js/inventory.js', 'js/accessories.js', 'js/booking-live.js'];
+  // js/booking-demo.js จงใจไม่ตรวจ — เป็น "ข้อมูลตัวอย่าง" (ชื่อคน/ชื่องาน/สถานที่)
+  // ไม่ใช่ข้อความของหน้าเว็บ จึงไม่ควรแปล (เหมือนชื่อลูกค้าจริงที่แปลไม่ได้)
+
+  // ข้อความที่ยกเว้นได้ เพราะมันไม่เคยขึ้นจอ alone — เป็น "เศษ" ของประโยคที่ JS ต่อขึ้นทีหลัง
+  // และประโยคเต็ม ๆ ที่ต่อเสร็จแล้วมีแม่แบบรองรับอยู่แล้ว (ตรวจไว้ใน [23])
+  const FRAGMENTS = new Set([
+    'วันนี้ (',            // → 'รายการที่ถูกจองวันนี้ (21 พ.ย.)' มีแม่แบบครบ
+    'รายการที่ถูกจอง',      // → ต่อด้วย 'วันนี้' หรือ 'วันนี้ (...)'
+    ')',                   // เศษปิดวงเล็บ
+  ]);
+
+  const missing = [];
+  let checked = 0;
+  JS_FILES.forEach((f) => {
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/^\s*\*.*$/gm, '');
+    for (const m of src.matchAll(/'([^'\n]{1,160})'|"([^"\n]{1,160})"/g)) {
+      const t = String(m[1] || m[2] || '').replace(/\s+/g, ' ').trim();
+      if (!t || !THAI_RE.test(t)) continue;
+      if (/[<>=]/.test(t)) continue;          // เป็น HTML/โค้ด → [18] ดูแล
+      if (/[()]/.test(t)) continue;           // เศษประโยคที่ JS ต่อเอง → ตรวจใน [23]
+      if (FRAGMENTS.has(t)) continue;
+      if (/\\n|\\t/.test(t)) continue;
+      checked += 1;
+      const got = W.I18N.translate(t);
+      if (got === t) missing.push(`${f}: ${t.slice(0, 60)} → ยังเป็นไทย`);
+      else if (THAI_RE.test(got)) missing.push(`${f}: ${t.slice(0, 44)} → ไทยครึ่งเดียว: ${got.slice(0, 44)}`);
+    }
+  });
+
+  ok('ป้าย/ข้อความสั้นในโค้ดต้องมีคำแปลครบ', missing.length === 0,
+    `ขาด ${missing.length}/${checked} → ${missing.slice(0, 12).join(' /// ')}`);
+  ok('ตรวจสตริงธรรมดาไปมากพอ', checked >= 40, String(checked));
+
+  // ประโยคที่ JS "ต่อขึ้นจากหลายท่อน" ต้องแปลได้ทั้งประโยค ไม่ใช่แปลได้ท่อนเดียวแล้วเหลือไทยครึ่งซีก
+  // ในโหมด EN จริง thDateLong/formatDate คืนชื่อเดือนอังกฤษ จึงประกอบประโยคแบบนั้นมาตรวจ
+  // กติกา: แปลแล้วต้อง (1) ไม่เป็นข้อความเดิม และ (2) ไม่มีอักษรไทยเหลืออยู่เลย
+  const composed = [
+    'มีจอง 5 วัน',
+    'ว่างทั้งเดือน',
+    'ใบจองปี 2569',
+    '12 วันที่มีการจอง',
+    'มีของค้างคืน 3 วัน',
+    '⚠ ของหมด 2 รายการ: Fresnel, HMI',
+    'Friday 21 November 2026 — 3 ใบงาน',
+    'หมุนไปดูNovember 2026',
+    'ของหมด 4 · ค้างคืน 2',
+    'ไม่มีการหมด · ค้างคืน 1',
+    'มี 4 · ติดจอง 2 · เหลือ 2',
+    'มี 4 · เหลือ 2',
+    'ยกเลิก? กดตกลงเพื่อยืนยัน',
+    'Checked out แล้ว',
+    'Aladdin ถูกจองเต็มจำนวนแล้วในวันที่ Friday 21 November 2026',
+    'Fresnel จองได้สูงสุด 3 ชิ้นในวันที่ Friday 21 November 2026 แล้ว',
+    'จองย้อนหลังไม่ได้ — วันนี้คือ Friday 21 November 2026 (admin เท่านั้นที่บันทึกย้อนหลังได้)',
+    'จองย้อนหลังไม่ได้ — วันนี้คือ Friday 21 November 2026',
+    'มี 2 รายการที่ไม่พบในคลังตอนนี้ (fixture id 9, accessory id 3) — ถูกลบออกจากระบบแล้ว จึงนำออกจากใบจอง',
+    '30 นาที',
+    '2 ชม. 15 นาที',
+    '· ยังมี 70 รายการที่ไม่ระบุจำนวน (จองไม่ได้)',
+    'วันนั้นมีอีก 2 ใบงานของคนอื่น —',
+    'ℹ️ คลังนี้มีอีก',
+    'ในใบจอง 4',
+    'รายการที่ถูกจองวันนี้ (Friday 21 November 2026)',
+    'Fresnel เหลือ 3 ชิ้นในวันที่ Friday 21 November 2026 — ตั้งได้ไม่เกินนี้',
+    'ตรวจยอดคงเหลือของวันที่ Friday 21 November 2026 แล้ว',
+    'บันทึกใบจองแล้ว — Friday 21 November 2026 · 3 รายการ · 7 ชิ้น',
+    'ไม่พบ fixture id 9 ในคลัง — เลือกรายการจากรายชื่อด้านล่าง',
+    'รายการ Fresnel: ของหมด',
+    'บันทึกแล้วจะโผล่บนปฏิทินวันที่ Friday 21 November 2026 ทันที',
+    '⚠️ ตรวจยอดคงเหลือจากฐานข้อมูลไม่ได้ — ฟอร์มจะยึดจำนวนสต็อกทั้งคลังเป็นเพดานชั่วคราว และฐานข้อมูลจะตรวจซ้ำอีกครั้งตอนบันทึก',
+  ];
+  // ข้อยกเว้น: ชื่อเดือน/วันแบบไทยที่ยังค้างได้เพราะมากับ "วันที่ที่ผู้ใช้ป้อน" ไม่ใช่ข้อความของหน้าเว็บ
+  const THAI_MONTHS = /(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัสบดี|ศุกร์|เสาร์)/g;
+  const badComposed = [];
+  composed.forEach((th) => {
+    const got = W.I18N.translate(th);
+    if (got === th) { badComposed.push(`${th.slice(0, 44)} → ยังเป็นไทยทั้งประโยค`); return; }
+    const left = got.replace(THAI_MONTHS, '');
+    if (THAI_RE.test(left)) badComposed.push(`${th.slice(0, 40)} → เหลือไทย: ${got.slice(0, 60)}`);
+  });
+  ok('ประโยคที่ต่อจากหลายท่อนแปลได้ทั้งประโยค', badComposed.length === 0, badComposed.slice(0, 8).join(' /// '));
 }
 
 console.log('\n[19] ข้อความที่ JS ยัดเข้า textContent/title ตรง ๆ ต้องมีคำแปลครบทุกไฟล์');
@@ -590,6 +763,35 @@ console.log('\n[20] ข้อความที่มีขึ้นบรรท
   });
   ok('คงช่องว่างหัวท้ายเดิมไว้', W.I18N.translate('\n  ปิด  \n') === '\n  Close  \n', JSON.stringify(W.I18N.translate('\n  ปิด  \n')));
   ok('ข้อความที่ไม่รู้จักยังคงไทยเดิมแม้มีบรรทัดใหม่', W.I18N.translate('ยังไม่ได้แปล\n   จริง ๆ') === 'ยังไม่ได้แปล\n   จริง ๆ');
+}
+
+console.log('\n[21] ปุ่มที่อยู่ใน HTML มาก่อนต้องกดติด (บั๊กจริง: สลับภาษาไม่ได้)');
+{
+  // หน้าเว็บจริงทั้ง 8 หน้ามี <button id="langToggle" hidden> ไว้ก่อนแล้ว
+  // ถ้าโค้ดผูก click เฉพาะตอน "สร้างปุ่มใหม่" ปุ่มจาก HTML จะกดไม่ติดเลย
+  // — ผู้ใช้กดแล้วไม่เกิดอะไรขึ้น สลับเป็นอังกฤษไม่ได้
+  const W = makeSandbox({ preButton: true });
+  const existing = W.document.getElementById('langToggle');
+  ok('มีปุ่มจาก HTML ให้ใช้ก่อนสคริปต์รัน', !!existing);
+  ok('ใช้ปุ่มที่มีอยู่ใน HTML ไม่สร้างซ้ำ',
+    W.document.body.children.filter((c) => c.attributes && c.attributes.id === 'langToggle').length === 1);
+  ok('เติมธง/รหัสภาษาให้ปุ่มจาก HTML', /lang-code">(TH|ENG)</.test(existing.innerHTML), existing.innerHTML);
+  ok('ถอด hidden ออก', !existing.hasAttribute('hidden') || existing.getAttribute('hidden') === null);
+
+  const hadListener = Array.isArray(existing._l.click) && existing._l.click.length === 1;
+  ok('ผูกเหตุการณ์คลิกให้ปุ่มที่มาจาก HTML ด้วย (ไม่งั้นกดไม่ติด)', hadListener,
+    `click listeners = ${Array.isArray(existing._l.click) ? existing._l.click.length : 0}`);
+
+  const before = W.__store[W.I18N._storageKey];
+  existing.fire('click', { preventDefault: () => {} });
+  ok('กดปุ่มแล้วสลับภาษาจริง', W.__store[W.I18N._storageKey] === 'en' && before === undefined,
+    JSON.stringify(W.__store));
+  ok('กดปุ่มแล้วรีโหลดหน้าเพื่อให้ทุกโมดูลเรนเดอร์ใหม่', W.__reloads === 1, String(W.__reloads));
+
+  // รัน ensureButton ซ้ำต้องไม่ผูก click ซ้อน (ไม่งั้นกดครั้งเดียวสลับสองที = เท่ากับไม่สลับ)
+  W.I18N.ensureButton();
+  W.I18N.ensureButton();
+  ok('เรียก ensureButton ซ้ำไม่ผูก click ซ้อน', existing._l.click.length === 1, String(existing._l.click.length));
 }
 
 // ---------------------------------------------------------------------------

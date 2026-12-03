@@ -744,7 +744,7 @@ footer {
 /* ==========================================================================
    ปฏิทินจองอุปกรณ์ (booking.html)
    --------------------------------------------------------------------------
-   โครง: รางเลื่อนแนวนอน (cal-track) → แผงเดือน (cal-pane) → ช่องวัน (cal-day)
+   โครง: เวทีประตูหมุน (cal-carousel) → แผงเดือน (cal-pane) → ช่องวัน (cal-day)
 
    ช่องวัน "ขนาดปกติ" แบบปฏิทินทั่วไป: สูง 34px ไม่ถมสีทั้งช่อง
    แต่ประทับ "จุดกลมเล็ก" (cal-dot) ไว้มุมล่าง — หนึ่งจุดต่อหนึ่งคนที่จอง
@@ -962,32 +962,102 @@ footer {
 .cal-arrow-label small { display: block; font-size: .62rem; font-weight: 500; color: var(--muted); }
 
 /* ---- รางเลื่อนเดือน (มุมมองหลัก) ------------------------------------------ */
-.cal-track {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scroll-padding: 0 12px;
-  padding: 2px 2px 10px;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-  /* ต้องยอมเลื่อนแนวตั้งด้วย — ปฏิทินสูงพอที่ผู้ใช้จะปัดหน้าลงตอนนิ้วอยู่บนมัน */
-  touch-action: pan-x pan-y;
+/* ---- ประตูหมุน (revolving door): เห็นจริง 3 เดือน เดือนปัจจุบันใหญ่สุดกลางเวที ----
+   เวทีไม่เลื่อนแนวนอนแล้ว — ทุกแผง "ลอย" อยู่กลางเวทีด้วย position:absolute
+   แล้วใช้ data-slot บอกว่ายืนช่องไหน: -2 -1 0 +1 +2 (0 = เดือนปัจจุบัน)
+   ช่อง ±2 โปร่งใสเต็มที่ไว้รอเลื่อนเข้ามาตอนหมุน ผู้ใช้จึงเห็นแค่ 3 เดือน
+
+   หมายเหตุเรื่อง 3 มิติ: ตั้ง perspective ไว้ที่เวที (ไม่ใช่ transform-style: preserve-3d)
+   เพราะ overflow:hidden บังคับให้ preserve-3d กลายเป็น flat อยู่ดี
+   ลำดับซ้อนหน้า/หลังจึงคุมด้วย z-index ชัด ๆ ไม่พึ่งความลึก 3 มิติ */
+.cal-carousel {
+  position: relative;
+  min-height: 240px;          /* ตัวสำรองก่อน JS วัดความสูงแผงกลางมาตั้งให้ */
+  overflow: hidden;           /* ตัดแผงที่อยู่นอกเวทีทิ้ง → ไม่เกิดแถบเลื่อนแนวนอนทั้งหน้า */
+  perspective: 1400px;
+  perspective-origin: 50% 46%;
+  padding: 2px 0 10px;
+  /* ยกการปัด "แนวตั้ง" ให้เบราว์เซอร์ (ผู้ใช้ยังเลื่อนหน้าลงได้ตอนนิ้วอยู่บนปฏิทิน)
+     แต่ "แนวขวาง" ขอไว้เอง — ถ้าเขียน pan-x pan-y เบราว์เซอร์จะคว้าท่าลากแนวนอนไปเลื่อนหน้า
+     แล้วส่ง pointercancel มาให้ ทำให้ลากเพื่อหมุนเดือนบนมือถือไม่ติดเลย */
+  touch-action: pan-y;
   overscroll-behavior-x: contain;
 }
 
-.cal-track.is-dragging { cursor: grabbing; }
-.cal-track.is-dragging .cal-day { cursor: grabbing; }
+.cal-carousel.is-dragging { cursor: grabbing; }
+.cal-carousel.is-dragging .cal-day { cursor: grabbing; }
+.cal-carousel.is-dragging .cal-pane { transition: none; }   /* ตอนลากไม่ต้องเด้ง */
 
 .cal-pane {
-  flex: 0 0 min(100%, 460px);
-  scroll-snap-align: center;
+  /* ช่องวัน/หัวเดือนยังจัดเลย์เอาต์ตามปกติ ความกว้างนี้คือ "ขนาดจริง" ของแผงกลาง */
+  width: min(78%, 460px);
   background: var(--card-bg);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 8px;
-  box-shadow: 0 1px 5px rgba(0,0,0,.06);
+  box-shadow: 0 4px 14px rgba(0,0,0,.10);
+
+  /* ลอยกลางเวที แล้วเลื่อน/เอียง/ย่อตามช่องที่ยืน */
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform-origin: 50% 50%;
+  transform:
+    translateX(-50%)
+    translateX(var(--x, 0%))
+    translateZ(var(--z, 0px))
+    rotateY(var(--ry, 0deg))
+    scale(var(--s, 1));
+  opacity: var(--o, 1);
+  z-index: var(--zi, 3);
+  will-change: transform, opacity;
+  transition: transform .52s cubic-bezier(.22,.68,.24,1), opacity .52s ease;
+  backface-visibility: hidden;
+}
+
+/* --- ช่องยืน: เดือนปัจจุบันใหญ่สุด หันหน้าตรง ซ้อนหน้าสุด --- */
+.cal-pane[data-slot="0"]  { --x: 0%;     --ry: 0deg;   --s: 1;    --z: 0px;     --o: 1; --zi: 6; }
+
+/* --- สองข้าง: เล็กกว่า เอียงเข้าหาตรงกลางเหมือนบานประตู และ "ซ้อนหลัง" --- */
+.cal-pane[data-slot="-1"] { --x: -63%;   --ry: 34deg;  --s: .82;  --z: -70px;   --o: 1; --zi: 5; }
+.cal-pane[data-slot="1"]  { --x: 63%;    --ry: -34deg; --s: .82;  --z: -70px;   --o: 1; --zi: 5; }
+
+/* --- นอกเวที: รอเลื่อนเข้ามาตอนหมุน (มองไม่เห็น) --- */
+.cal-pane[data-slot="-2"] { --x: -108%;  --ry: 50deg;  --s: .7;   --z: -160px;  --o: 0; --zi: 4; }
+.cal-pane[data-slot="2"]  { --x: 108%;   --ry: -50deg; --s: .7;   --z: -160px;  --o: 0; --zi: 4; }
+
+/* แผงข้าง: กดทั้งแผง = หมุนเดือนนั้นเข้ามาตรงกลาง
+   แต่ช่องวันในแผงข้างกดไม่ได้ (pointer-events:none) — กันเผลอเลือกวันของเดือนที่ไม่ได้ดูอยู่ */
+.cal-pane[data-slot="-1"],
+.cal-pane[data-slot="1"]  { cursor: pointer; }
+
+/* แผงที่รอนอกเวที (มองไม่เห็น) ต้องไม่รับคลิก — ไม่งั้นจะบังปุ่มของแผงที่เห็นอยู่ */
+.cal-pane-waiting { pointer-events: none; }
+
+.cal-pane-side .cal-day { pointer-events: none; }
+
+/* ปุ่มจริงของแผงข้าง — ให้ใช้คีย์บอร์ด/ตัวอ่านจอหมุนเดือนได้ ไม่ใช่พึ่งการคลิกทั้งแผงอย่างเดียว */
+.cal-pane-rotate {
+  margin-left: 6px;
+  padding: 0 7px;
+  font-size: .68rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--muted);
+  background: #f1f3f5;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: .6;
+  transition: opacity .12s ease, color .12s ease, background .12s ease;
+}
+
+.cal-pane-rotate:hover,
+.cal-pane-rotate:focus-visible { opacity: 1; background: var(--brand-dark); color: #fff; border-color: var(--brand-dark); }
+
+/* ลดการเคลื่อนไหวตามการตั้งค่าระบบ — ยังหมุนได้ แต่ไม่เล่นภาพเคลื่อนไหว */
+@media (prefers-reduced-motion: reduce) {
+  .cal-pane { transition: none; }
 }
 
 .cal-pane-head { display: flex; align-items: baseline; gap: 7px; margin-bottom: 5px; }
@@ -1395,7 +1465,13 @@ footer {
 }
 
 @media (max-width: 767.98px) {
-  .cal-pane { flex-basis: 100%; padding: 6px; }
+  /* จอเล็ก: แผงกลางกิน 84% ของเวที เหลือที่ให้เห็นแผงข้างโผล่มาคนละนิด */
+  .cal-pane { width: min(84%, 460px); padding: 6px; }
+  .cal-carousel { min-height: 220px; perspective: 900px; }
+  .cal-pane[data-slot="-1"] { --x: -55%; --ry: 30deg; --s: .78; }
+  .cal-pane[data-slot="1"]  { --x: 55%;  --ry: -30deg; --s: .78; }
+  .cal-pane[data-slot="-2"] { --x: -92%; --s: .66; }
+  .cal-pane[data-slot="2"]  { --x: 92%;  --s: .66; }
   .cal-pane-month { font-size: .95rem; }
   .cal-day { min-height: 32px; padding: 1px 3px 2px; border-radius: 5px; }
   .cal-day-num { font-size: .68rem; }
