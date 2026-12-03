@@ -407,7 +407,9 @@ function typeNameLabelList(values) {
   return (values || []).filter(Boolean).map((v) => typeNameLabelPair(v));
 }
 
-function badgesHtmlFromCommaList(value, className = 'bg-dark', opts = {}) {
+// className ตั้งต้นเป็น 'badge-type' (ป้ายพื้นอ่อน) — ไม่ใช่ 'bg-dark'
+// เพราะป้ายดำตัวหนังสือขาวอ่านยากมากเมื่อข้อความเป็นไทย (ดู css/style.css หัวข้อ .badge-type)
+function badgesHtmlFromCommaList(value, className = 'badge-type', opts = {}) {
   return splitTagParts(value)
     .map((tag) => {
       if (!opts.short) return `<span class="badge ${className}" data-i18n-skip>${typeNameLabel(tag)}</span>`;

@@ -108,13 +108,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="spec-row"><span>รหัส (ID)</span><span>${f.id}</span></div>
           <div class="spec-row"><span>หมวดหมู่</span><span data-i18n-skip>${itemTypeLabel(f)}</span></div>
           <div class="spec-row"><span>จำนวนในคลัง</span><span>${stockLine}</span></div>
-        <div class="d-flex flex-wrap gap-1 mt-2">${badgesHtmlFromCommaList(f.category || '-', 'bg-dark')}</div>
+        <div class="d-flex flex-wrap gap-1 mt-2">${badgesHtmlFromCommaList(f.category || '-')}</div>
         </div>
       </div>
       <div class="col-md-7">
         <h2>${f.brand} ${f.model}</h2>
         <div class="d-flex gap-2 flex-wrap mb-3">
-          <span class="badge bg-dark" data-i18n-skip>${typeNameLabel(f.category) || '-'}</span>
+          <span class="badge badge-type" data-i18n-skip>${typeNameLabel(f.category) || '-'}</span>
           ${shortBadgeHtml(f.ip)}
           ${f.color ? shortBadgeHtml(f.color, colorBadgeClass) : ''}
           ${f.hidden ? `<span class="badge bg-danger">ถูกซ่อน</span>` : ''}
