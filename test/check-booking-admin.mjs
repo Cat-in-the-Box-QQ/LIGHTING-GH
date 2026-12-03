@@ -239,7 +239,8 @@ console.log('\n[1] ตัวช่วยบริสุทธิ์ — วั�
     && /-13e-booking-admin/.test(I.describeError({ message: 'relation "x" does not exist' })));
   ok('ฟังก์ชันหาย -> ชี้ไปที่ migration', /migration/.test(I.describeError({ message: 'function settle_booking does not exist' })));
   ok('ไม่มีสิทธิ์ -> บอกว่าเป็นแผงของ admin', /admin/.test(I.describeError({ message: 'permission denied for table bookings' })));
-  ok('เซสชันหมดอายุ -> บอกให้ sign in ใหม่', /sign in/.test(I.describeError({ message: 'JWT expired' })));
+  ok('เซสชันหมดอายุ -> บอกให้เข้าสู่ระบบใหม่', /เข้าสู่ระบบ/.test(I.describeError({ message: 'JWT expired' })),
+    I.describeError({ message: 'JWT expired' }));
   ok('error อื่นโชว์ตามจริง ไม่แต่งเรื่อง', I.describeError({ message: 'network down' }) === 'network down');
 }
 

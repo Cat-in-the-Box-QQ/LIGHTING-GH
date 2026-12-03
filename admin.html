@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<title>Sign in - Lighting GH</title>
+<title>เข้าสู่ระบบ - Lighting GH</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link href="css/style.css" rel="stylesheet">
@@ -15,13 +15,13 @@
   <div class="container">
     <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
     <div class="d-flex gap-3 flex-wrap">
-      <a class="nav-link text-light" href="index.html">Dashboard</a>
-      <a class="nav-link text-light" href="equipment.html">Equipment</a>
-      <a class="nav-link text-light" href="accessories.html">Accessories</a>
-      <a class="nav-link text-light" href="setbuilder.html">Set Builder</a>
-      <a class="nav-link text-light" href="inventory.html">Inventory</a>
-      <a class="nav-link text-light" href="booking.html">Booking</a>
-      <a class="nav-link text-light active" href="admin.html">Sign in</a>
+      <a class="nav-link text-light" href="index.html">แดชบอร์ด</a>
+      <a class="nav-link text-light" href="equipment.html">อุปกรณ์</a>
+      <a class="nav-link text-light" href="accessories.html">อุปกรณ์เสริม</a>
+      <a class="nav-link text-light" href="setbuilder.html">จัดชุดอุปกรณ์</a>
+      <a class="nav-link text-light" href="inventory.html">สถานะสต็อก</a>
+      <a class="nav-link text-light" href="booking.html">จองอุปกรณ์</a>
+      <a class="nav-link text-light active" href="admin.html">เข้าสู่ระบบ</a>
     </div>
   </div>
 </nav>
@@ -34,12 +34,12 @@
   <div id="adminLockScreen" class="filter-panel" style="max-width:480px; margin:0 auto;">
     <h4 class="mb-3">เข้าสู่ระบบ</h4>
     <p class="text-muted small">
-      เข้าสู่ระบบด้วยบัญชี Supabase ของทีมงาน — <strong>admin</strong> จะเห็นเครื่องมือจัดการข้อมูลและสิทธิ์
-      ส่วน <strong>crew</strong> จะเห็นข้อมูลบัญชีของตัวเองและปุ่มจองอุปกรณ์
+      เข้าสู่ระบบด้วยบัญชี Supabase ของทีมงาน — สิทธิ์ <strong>ผู้ดูแลระบบ (admin)</strong> จะเห็นเครื่องมือจัดการข้อมูลและสิทธิ์
+      ส่วน <strong>ทีมงาน (crew)</strong> จะเห็นข้อมูลบัญชีของตัวเองและปุ่มจองอุปกรณ์
     </p>
 
     <form id="adminLoginForm">
-      <label class="form-label small mb-0">Email</label>
+      <label class="form-label small mb-0">อีเมล</label>
       <input
         type="email"
         id="adminEmailInput"
@@ -48,7 +48,7 @@
         autocomplete="username"
       >
 
-      <label class="form-label small mb-0">Password</label>
+      <label class="form-label small mb-0">รหัสผ่าน</label>
       <input
         type="password"
         id="adminPasswordInput"
@@ -88,19 +88,19 @@
         <div class="col-6 col-md-3">
           <button class="stat-card text-center w-100 verify-filter-btn" data-status="verified" type="button">
             <div class="stat-value" id="verifyVerified">-</div>
-            <div class="text-muted">Verified</div>
+            <div class="text-muted">ตรวจสอบแล้ว</div>
           </button>
         </div>
         <div class="col-6 col-md-3">
           <button class="stat-card text-center w-100 verify-filter-btn" data-status="partially_verified" type="button">
             <div class="stat-value" id="verifyPartial">-</div>
-            <div class="text-muted">Partial</div>
+            <div class="text-muted">ตรวจสอบบางส่วน</div>
           </button>
         </div>
         <div class="col-6 col-md-3">
           <button class="stat-card text-center w-100 verify-filter-btn" data-status="pending" type="button">
             <div class="stat-value" id="verifyPending">-</div>
-            <div class="text-muted">Pending</div>
+            <div class="text-muted">ยังไม่ได้ตรวจสอบ</div>
           </button>
         </div>
       </div>
@@ -120,12 +120,12 @@
     <div class="filter-panel mb-3" id="tipsPanel">
       <h5 class="mb-3">คำแนะนำการใช้งาน</h5>
       <ol class="small text-muted mb-0" style="padding-left:1.1rem;">
-        <li>เปิดหน้า <strong>Equipment</strong> หรือ <strong>Accessories</strong> แล้วกดดูรายละเอียดของรายการที่ต้องการ</li>
-        <li>สิทธิ์ <strong>admin</strong> จะเห็นปุ่ม <strong>แก้ไข / ซ่อน / ลบ</strong> ใน popup รายละเอียด ส่วน <strong>crew</strong> จะไม่เห็นปุ่มเหล่านี้</li>
-        <li>ปุ่ม <strong>+ เพิ่ม Fixture</strong> และ <strong>+ เพิ่ม Accessory</strong> อยู่ในส่วนจัดการข้อมูลของหน้านี้</li>
+        <li>เปิดหน้า <strong>อุปกรณ์</strong> หรือ <strong>อุปกรณ์เสริม</strong> แล้วกดดูรายละเอียดของรายการที่ต้องการ</li>
+        <li>สิทธิ์ <strong>ผู้ดูแลระบบ (admin)</strong> จะเห็นปุ่ม <strong>แก้ไข / ซ่อน / ลบ</strong> ใน popup รายละเอียด ส่วน <strong>ทีมงาน (crew)</strong> จะไม่เห็นปุ่มเหล่านี้</li>
+        <li>ปุ่ม <strong>+ เพิ่มอุปกรณ์</strong> และ <strong>+ เพิ่มอุปกรณ์เสริม</strong> อยู่ในส่วนจัดการข้อมูลของหน้านี้</li>
         <li>ดูกล่อง <strong>การเชื่อมต่อ Supabase</strong> ด้านบนสุดของหน้านี้ก่อนเสมอ — ถ้าขึ้นป้ายสีเขียว “เชื่อมต่อ Supabase แล้ว” ข้อมูลที่บันทึกจะเขียนลงฐานข้อมูลกลางที่ใช้ร่วมกันทุกเครื่อง</li>
         <li>ถ้าขึ้นป้ายสีเหลือง “โหมด local (fallback)” แปลว่า Supabase ใช้ไม่ได้ชั่วคราว ข้อมูลจะถูกลงไว้ในเครื่องนี้ก่อน กด <strong>ตรวจซ้ำ</strong> เพื่อลองเชื่อมต่อใหม่</li>
-        <li>กดที่กล่อง Verified / Partial / Pending เพื่อดูรายการในสถานะนั้นแบบ Popup</li>
+        <li>กดที่กล่อง ตรวจสอบแล้ว / ตรวจสอบบางส่วน / ยังไม่ได้ตรวจสอบ เพื่อดูรายการในสถานะนั้นแบบ Popup</li>
       </ol>
     </div>
 
@@ -140,7 +140,7 @@
         </div>
         <div class="d-flex gap-2 flex-wrap">
           <a class="btn btn-outline-dark btn-sm" href="booking.html" title="ปฏิทินจอง — ดูว่าวันไหนใครจองอะไรไว้">เปิดปฏิทินจอง</a>
-          <a class="btn btn-outline-dark btn-sm" href="booking.html?as=member" title="ดูหน้าจองอย่างที่สิทธิ์ crew เห็น — รวมการจองย้อนหลังที่ถูกปิดไว้ ใช้ตรวจว่าสมาชิกเจออะไรบ้าง">ดูหน้าจองแบบสมาชิก</a>
+          <a class="btn btn-outline-dark btn-sm" href="booking.html?as=member" title="ดูหน้าจองอย่างที่สิทธิ์ทีมงานเห็น — รวมการจองย้อนหลังที่ถูกปิดไว้ ใช้ตรวจว่าสมาชิกเจออะไรบ้าง">ดูหน้าจองแบบสมาชิก</a>
           <button id="refreshBookingsBtn" class="btn btn-outline-dark btn-sm" type="button" data-bkad="refresh">ตรวจซ้ำ</button>
         </div>
       </div>
@@ -153,8 +153,8 @@
         แต่ถ้าของ<strong>ไม่กลับมาจริง</strong> ระบบไม่มีทางรู้เองได้ — admin ต้องปักเป็น
         <strong>ค้างคืน</strong> เพื่อกันคนอื่นจองซ้ำ ใบที่ค้างคืนจะกินสต็อกทุกวัน
         จนกว่าจะกด <strong>คืนครบแล้ว</strong> (ซึ่งเติมจำนวนที่คืนทุกรายการและปลดสถานะค้างคืนในคราวเดียว)
-        <br>การซ่อนแผงนี้จาก crew ไม่ใช่กำแพงความปลอดภัย — กำแพงจริงคือ RLS และ trigger
-        ฝั่งฐานข้อมูล (crew อ่านใบจองของคนอื่นไม่เห็น แก้จำนวนที่คืนไม่ได้ และบันทึกการคืนไม่ผ่าน)
+        <br>การซ่อนแผงนี้จากทีมงานไม่ใช่กำแพงความปลอดภัย — กำแพงจริงคือ RLS และ trigger
+        ฝั่งฐานข้อมูล (ทีมงานอ่านใบจองของคนอื่นไม่เห็น แก้จำนวนที่คืนไม่ได้ และบันทึกการคืนไม่ผ่าน)
       </div>
     </div>
 
@@ -162,15 +162,15 @@
       <h5 class="mb-3">จัดการข้อมูล</h5>
 
       <div class="d-flex gap-2 flex-wrap mb-2">
-        <button id="addFixtureBtn" class="btn btn-dark btn-sm" type="button">+ เพิ่ม Fixture</button>
-        <button id="addAccessoryBtn" class="btn btn-outline-dark btn-sm" type="button">+ เพิ่ม Accessory</button>
+        <button id="addFixtureBtn" class="btn btn-dark btn-sm" type="button">+ เพิ่มอุปกรณ์</button>
+        <button id="addAccessoryBtn" class="btn btn-outline-dark btn-sm" type="button">+ เพิ่มอุปกรณ์เสริม</button>
       </div>
 
       <div id="adminDataSummary" class="small text-muted mb-3"></div>
 
       <div class="d-flex gap-2 flex-wrap mb-3">
-        <button id="exportFixturesBtn" class="btn btn-dark btn-sm" type="button">Export Fixtures JSON</button>
-        <button id="exportAccessoriesBtn" class="btn btn-outline-dark btn-sm" type="button">Export Accessories JSON</button>
+        <button id="exportFixturesBtn" class="btn btn-dark btn-sm" type="button">ส่งออก JSON อุปกรณ์</button>
+        <button id="exportAccessoriesBtn" class="btn btn-outline-dark btn-sm" type="button">ส่งออก JSON อุปกรณ์เสริม</button>
         <button id="resetAllDataBtn" class="btn btn-outline-danger btn-sm" type="button">รีเซ็ตข้อมูล local (ใช้ได้เฉพาะโหมด local)</button>
       </div>
 
@@ -185,7 +185,7 @@
         <div>
           <h5 class="mb-1">ทีมงานและสิทธิ์</h5>
           <div class="small text-muted" id="memberSectionSubtitle">
-            ใคร login ได้ และใครแก้ไขข้อมูลได้
+            ใครเข้าสู่ระบบได้ และใครแก้ไขข้อมูลได้
           </div>
         </div>
         <button id="refreshMembersBtn" class="btn btn-outline-dark btn-sm" type="button">ตรวจซ้ำ</button>
@@ -199,15 +199,15 @@
 
       <div class="small text-muted mt-3" id="memberAdminHint">
         <strong>เพิ่มทีมงาน:</strong> สร้างบัญชีที่ Supabase → Authentication → Users → Add user
-        (ติ๊ก <em>Auto Confirm User</em>) แล้วแถวจะโผล่ที่นี่อัตโนมัติเป็นสิทธิ์ <strong>crew</strong>
-        และใช้งานได้ทันทีโดยไม่ต้องกดอนุมัติ — กดแก้ไขเพื่อตั้งรหัสประจำตัว หรือเลื่อนสิทธิ์เป็น admin
-        <br>เว็บสร้างบัญชี login เองไม่ได้ เพราะ publishable key ไม่มีสิทธิ์จัดการ Authentication
-        และปิดการสมัครเองไว้แล้ว จึงมีเฉพาะ admin ที่สร้างบัญชีใน Dashboard ได้
+        (ติ๊ก <em>Auto Confirm User</em>) แล้วแถวจะโผล่ที่นี่อัตโนมัติเป็นสิทธิ์ <strong>ทีมงาน (crew)</strong>
+        และใช้งานได้ทันทีโดยไม่ต้องกดอนุมัติ — กดแก้ไขเพื่อตั้งรหัสประจำตัว หรือเลื่อนสิทธิ์เป็นผู้ดูแลระบบ (admin)
+        <br>เว็บสร้างบัญชีเข้าสู่ระบบเองไม่ได้ เพราะ publishable key ไม่มีสิทธิ์จัดการ Authentication
+        และปิดการสมัครเองไว้แล้ว จึงมีเฉพาะผู้ดูแลระบบ (admin) ที่สร้างบัญชีใน Dashboard ได้
         <br>การนำคนออกใช้<strong>ปิดใช้งาน</strong>แทนการลบ จึงกดคืนได้ทันที
       </div>
 
       <div class="small text-muted mt-3" id="memberCrewHint" style="display:none;">
-        นี่คือบัญชีของคุณ — สิทธิ์ <strong>crew</strong> ใช้จองอุปกรณ์ได้อย่างเดียว
+        นี่คือบัญชีของคุณ — สิทธิ์ <strong>ทีมงาน (crew)</strong> ใช้จองอุปกรณ์ได้อย่างเดียว
         จึงไม่เห็นปุ่มแก้ไขข้อมูลและไม่เห็นรายชื่อทีมงานคนอื่น
         <br>ปุ่ม <strong>จอง</strong> ท้ายชื่อจะกดได้เมื่อระบบจองพร้อมใช้งาน
         <br>ถ้าต้องการสิทธิ์แก้ไขข้อมูล ให้ติดต่อ admin

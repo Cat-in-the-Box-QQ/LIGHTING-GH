@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<title>Accessories - Lighting GH</title>
+<title>อุปกรณ์เสริม - Lighting GH</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link href="css/style.css" rel="stylesheet">
@@ -15,13 +15,13 @@
   <div class="container">
     <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
     <div class="d-flex gap-3 flex-wrap">
-      <a class="nav-link text-light" href="index.html">Dashboard</a>
-      <a class="nav-link text-light" href="equipment.html">Equipment</a>
-      <a class="nav-link text-light active" href="accessories.html">Accessories</a>
-      <a class="nav-link text-light" href="setbuilder.html">Set Builder</a>
-      <a class="nav-link text-light" href="inventory.html">Inventory</a>
-      <a class="nav-link text-light" href="booking.html">Booking</a>
-      <a class="nav-link text-light" href="admin.html">Sign in</a>
+      <a class="nav-link text-light" href="index.html">แดชบอร์ด</a>
+      <a class="nav-link text-light" href="equipment.html">อุปกรณ์</a>
+      <a class="nav-link text-light active" href="accessories.html">อุปกรณ์เสริม</a>
+      <a class="nav-link text-light" href="setbuilder.html">จัดชุดอุปกรณ์</a>
+      <a class="nav-link text-light" href="inventory.html">สถานะสต็อก</a>
+      <a class="nav-link text-light" href="booking.html">จองอุปกรณ์</a>
+      <a class="nav-link text-light" href="admin.html">เข้าสู่ระบบ</a>
     </div>
   </div>
 </nav>
@@ -29,7 +29,7 @@
 <div class="container pb-5">
   <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
     <div>
-      <h4 class="mb-1">Accessories</h4>
+      <h4 class="mb-1">อุปกรณ์เสริม</h4>
       <p class="text-muted small mb-0">รายการอุปกรณ์เสริม แยกดูเป็นหมวดได้ พร้อมแสดงว่าใช้กับ fixture ตัวไหน และค้นหาด้วยชื่อ accessory ได้</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
@@ -38,8 +38,8 @@
         <option value="name_desc">ชื่อ Z → A</option>
         <option value="brand_asc">แบรนด์ A → Z</option>
         <option value="brand_desc">แบรนด์ Z → A</option>
-        <option value="stock_desc">stock มาก → น้อย</option>
-        <option value="stock_asc">stock น้อย → มาก</option>
+        <option value="stock_desc">จำนวนในคลังมาก → น้อย</option>
+        <option value="stock_asc">จำนวนในคลังน้อย → มาก</option>
       </select>
       <select id="accessoryPageSize" class="form-select form-select-sm" style="width:140px">
         <option value="6">แสดง 6</option>
@@ -112,7 +112,7 @@
   <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" id="accessoryEditorTitle">แก้ไข Accessory</h5>
+        <h5 class="modal-title" id="accessoryEditorTitle">แก้ไขอุปกรณ์เสริม</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body" id="accessoryEditorBody"></div>

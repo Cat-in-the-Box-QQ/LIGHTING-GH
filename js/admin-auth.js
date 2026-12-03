@@ -66,7 +66,7 @@ const AdminAuth = (() => {
     const msg = String((raw && (raw.message || raw.msg)) || raw || '');
     const code = String((raw && raw.code) || '');
     if (code === '42P01' || /does not exist/i.test(msg)) {
-      return `ยังไม่มีตาราง ${membersTable()} ใน Supabase — รัน supabase/migration-2026-10-22-members.sql ก่อน แล้ว login ใหม่`;
+      return `ยังไม่มีตาราง ${membersTable()} ใน Supabase — รัน supabase/migration-2026-10-22-members.sql ก่อน แล้วเข้าสู่ระบบใหม่`;
     }
     if (code === '42501' || /row-level security|permission denied/i.test(msg)) {
       return `RLS ไม่ให้อ่านตาราง ${membersTable()} — ตรวจว่ารัน migration ครบทุกขั้นแล้ว`;
@@ -88,16 +88,16 @@ const AdminAuth = (() => {
       return 'เชื่อมต่อ Supabase ไม่ได้ — ตรวจเน็ต / SUPABASE_URL / ว่า project ยัง active อยู่ไหม';
     }
     if (/Email not confirmed/i.test(msg)) {
-      return 'บัญชีนี้ยังไม่ได้ยืนยัน email — กดยืนยันในกล่องจดหมายก่อน หรือปิด Email confirm ใน Supabase';
+      return 'บัญชีนี้ยังไม่ได้ยืนยันอีเมล — กดยืนยันในกล่องจดหมายก่อน หรือปิด Email confirm ใน Supabase';
     }
     if (/rate limit|too many requests|429/i.test(msg)) {
-      return 'ลอง login บ่อยเกินไป — รอสักครู่แล้วลองใหม่';
+      return 'ลองเข้าสู่ระบบบ่อยเกินไป — รอสักครู่แล้วลองใหม่';
     }
     if (/Invalid API key|JWT|401|403/i.test(msg)) {
       return 'API key ไม่ถูกต้องหรือหมดอายุ — ตรวจ SUPABASE_ANON_KEY ใน js/supabase-config.js';
     }
     if (/User not found/i.test(msg)) {
-      return 'ไม่พบบัญชีผู้ใช้นี้ใน Supabase — ต้องเพิ่ม user ใน Authentication → Users ก่อน';
+      return 'ไม่พบบัญชีผู้ใช้นี้ใน Supabase — ต้องเพิ่มผู้ใช้ใน Authentication → Users ก่อน';
     }
     return msg;
   }
@@ -134,7 +134,7 @@ const AdminAuth = (() => {
       role = row.role === 'admin' ? 'admin' : (row.role || 'crew');
     } else if (row && row.active === false) {
       role = null;
-      restoreError = 'บัญชีนี้ถูกปิดใช้งานไว้ (active = false ในตาราง members) — ให้ admin เปิดก่อน';
+      restoreError = 'บัญชีนี้ถูกปิดใช้งานไว้ (active = false ในตาราง members) — ให้ผู้ดูแลระบบ (admin) เปิดก่อน';
     } else {
       role = null;
     }
@@ -146,7 +146,7 @@ const AdminAuth = (() => {
     if (undetermined && !roleError) {
       roleError = 'อ่านสิทธิ์จากตาราง ' + membersTable() + ' ไม่ได้'
         + (userId ? '' : ' (session ไม่มี user id)')
-        + ' — รัน supabase/migration-2026-10-22-members.sql แล้ว login ใหม่';
+        + ' — รัน supabase/migration-2026-10-22-members.sql แล้วเข้าสู่ระบบใหม่';
     }
 
     // ทางออกฉุกเฉินช่วงเปลี่ยนผ่าน: ถ้า "อ่านตาราง members ไม่ได้เลย" (ยังไม่รัน migration)
@@ -166,15 +166,15 @@ const AdminAuth = (() => {
       if (error) {
         restoreError = roleError;
       } else if (!row) {
-        restoreError = `login สำเร็จ แต่ไม่พบบัญชี ${email} ในตาราง ${membersTable()}`
-          + ' — ให้ admin เพิ่มรายชื่อก่อน (ดู supabase/migration-2026-10-22-members.sql)';
+        restoreError = `เข้าสู่ระบบสำเร็จ แต่ไม่พบบัญชี ${email} ในตาราง ${membersTable()}`
+          + ' — ให้ผู้ดูแลระบบ (admin) เพิ่มรายชื่อก่อน (ดู supabase/migration-2026-10-22-members.sql)';
       } else {
         // ไม่ใช่ error เสมอไป — crew เข้าหน้า sign-in ได้ (เห็นเฉพาะบัญชีตัวเอง + ปุ่มจอง)
         // แค่ไม่มีเครื่องมือจัดการข้อมูลของ admin
-        restoreError = `บัญชี ${email} login สำเร็จแล้ว สิทธิ์เป็น "${role || 'ไม่มี'}"`
+        restoreError = `บัญชี ${email} เข้าสู่ระบบสำเร็จแล้ว สิทธิ์เป็น "${role || 'ไม่มี'}"`
           + (role === 'crew'
-            ? ' — เห็นเฉพาะบัญชีของตัวเองและใช้จองอุปกรณ์ได้ ไม่มีเครื่องมือแก้ไขข้อมูลของ admin'
-            : ' — ไม่ใช่ admin จึงไม่มีสิทธิ์แก้ไขข้อมูล');
+            ? ' — เห็นเฉพาะบัญชีของตัวเองและใช้จองอุปกรณ์ได้ ไม่มีเครื่องมือแก้ไขข้อมูลของผู้ดูแลระบบ (admin)'
+            : ' — ไม่ใช่ผู้ดูแลระบบ (admin) จึงไม่มีสิทธิ์แก้ไขข้อมูล');
       }
     }
 
@@ -185,7 +185,7 @@ const AdminAuth = (() => {
   const ready = (async () => {
     if (!window.sb) {
       restoreError = (window.SB_DIAG && window.SB_DIAG.error)
-        || 'Supabase client ไม่พร้อมใช้งาน — login ด้วย Supabase ไม่ได้';
+        || 'Supabase client ไม่พร้อมใช้งาน — เข้าสู่ระบบด้วย Supabase ไม่ได้';
       return false;
     }
     try {
@@ -232,7 +232,7 @@ const AdminAuth = (() => {
     const cleanEmail = String(email || '').trim();
     const cleanPassword = String(password || '');
     if (!cleanEmail || !cleanPassword) {
-      return { ok: false, error: 'กรุณากรอก Email และรหัสผ่านให้ครบ' };
+      return { ok: false, error: 'กรุณากรอกอีเมลและรหัสผ่านให้ครบ' };
     }
 
     try {

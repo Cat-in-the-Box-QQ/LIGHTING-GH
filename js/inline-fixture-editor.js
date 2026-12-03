@@ -40,12 +40,8 @@ function editorEscape(value) {
 // ค่าที่บันทึกลงคอลัมน์ fixtures.type เป็นตัวพิมพ์เล็กเสมอ (fixture/stand/grip/…)
 // เพราะ js/search.js เทียบ type ด้วยคำตัวพิมพ์เล็ก
 const FIXTURE_TYPE_FALLBACK = [
-  { key: 'fixture', label: 'Fixture' },
-  { key: 'stand', label: 'Stand' },
-  { key: 'grip', label: 'Grip' },
-  { key: 'controller', label: 'Controller' },
-  { key: 'power', label: 'Power' },
-  { key: 'accessory', label: 'Accessory' },
+  { key: 'fixture' }, { key: 'stand' }, { key: 'grip' },
+  { key: 'controller' }, { key: 'power' }, { key: 'accessory' },
 ];
 
 // ช่องหมวดหมู่ + แผงจัดการหมวดมาจาก js/category-picker.js (ใช้ร่วมกับฟอร์มแก้ accessory)
@@ -63,9 +59,13 @@ function catManagerHtml(formId) {
 
 function fixtureTypeOptionsHtml(currentType) {
   const ig = (typeof window !== 'undefined' && window.ItemGroups) || null;
-  const list = ig ? ig.GROUPS.map((g) => ({ key: g.key, label: g.badge })) : FIXTURE_TYPE_FALLBACK;
+  // ป้ายเลือกตามภาษาจอ: ItemGroups.label() (ไทย/อังกฤษ) หรือ typeNameLabel() ตอนไม่มีโมดูลนั้น
+  // ค่าที่บันทึกจริงยังเป็น key ตัวพิมพ์เล็กเหมือนเดิม (fixtures.type)
+  const list = ig
+    ? ig.list().map((c) => ({ key: c.key, label: ig.label(c.key) }))
+    : FIXTURE_TYPE_FALLBACK.map((o) => ({ key: o.key, label: typeof typeNameLabel === 'function' ? typeNameLabel(o.key) : o.key }));
   const current = String(currentType || '').trim().toLowerCase();
-  const opts = list.map((o) => `<option value="${editorEscape(o.key)}"${o.key === current ? ' selected' : ''}>${editorEscape(o.label)}</option>`);
+  const opts = list.map((o) => `<option value="${editorEscape(o.key)}" data-i18n-skip${o.key === current ? ' selected' : ''}>${editorEscape(o.label)} (${editorEscape(o.key)})</option>`);
   // ของเก่าที่ type เป็นคำอื่น (เช่นพิมพ์เองไว้ก่อนมีช่องนี้) ต้องไม่หายตอนเปิดฟอร์ม
   if (current && !list.some((o) => o.key === current)) {
     opts.unshift(`<option value="${editorEscape(current)}" selected>${editorEscape(current)}</option>`);
@@ -109,20 +109,20 @@ function fixtureVerificationHtml(fixtureId) {
 
   return `
     <div class="filter-panel mt-3 print-hidden">
-      <h6 class="mb-2">Verification Status</h6>
+      <h6 class="mb-2">สถานะการตรวจสอบข้อมูล</h6>
       <div class="small ${statusColor} mb-2"><strong>${log.verificationStatus}</strong></div>
       <div class="small text-muted mb-2">${log.notes || '-'}</div>
-      <div class="small mb-2"><strong>Checked:</strong> ${log.verificationDate || '-'} · ${log.verifiedBy || '-'}</div>
-      <div class="small mb-1"><strong>Sources</strong></div>
-      ${sources ? `<ul class="small mb-2">${sources}</ul>` : `<div class="small text-muted mb-2">ไม่มี source</div>`}
-      <div class="small mb-1"><strong>Changes</strong></div>
+      <div class="small mb-2"><strong>ตรวจสอบเมื่อ:</strong> ${log.verificationDate || '-'} · ${log.verifiedBy || '-'}</div>
+      <div class="small mb-1"><strong>แหล่งอ้างอิง</strong></div>
+      ${sources ? `<ul class="small mb-2">${sources}</ul>` : `<div class="small text-muted mb-2">ไม่มีแหล่งอ้างอิง</div>`}
+      <div class="small mb-1"><strong>รายการเปลี่ยนแปลง</strong></div>
       ${changes ? `<ul class="small mb-0">${changes}</ul>` : `<div class="small text-muted">ไม่มีรายการเปลี่ยนแปลง</div>`}
     </div>`;
 }
 
 function fixtureEditorHtml(fixture = {}, formId = 'fixtureEditorForm', options = {}) {
   const isCreate = !!options.isCreate;
-  const title = options.title || (isCreate ? 'เพิ่ม Fixture ใหม่' : 'แก้ไขข้อมูล Fixture');
+  const title = options.title || (isCreate ? 'เพิ่มอุปกรณ์ใหม่' : 'แก้ไขข้อมูลอุปกรณ์');
   const submitLabel = options.submitLabel || (isCreate ? 'เพิ่มรายการ' : 'บันทึก');
 
   return `
@@ -130,48 +130,48 @@ function fixtureEditorHtml(fixture = {}, formId = 'fixtureEditorForm', options =
       <h5 class="mb-3">${editorEscape(title)}</h5>
       <form id="${formId}">
         <div class="row g-3">
-          <div class="col-md-6"><label class="form-label small mb-0">Brand</label><input class="form-control" name="brand" value="${editorEscape(fixture.brand)}"></div>
-          <div class="col-md-6"><label class="form-label small mb-0">Model</label><input class="form-control" name="model" value="${editorEscape(fixture.model || (isCreate ? 'New Item' : ''))}"></div>
-          <div class="col-md-4"><label class="form-label small mb-0">Category</label><input class="form-control" name="category" value="${editorEscape(fixture.category)}"></div>
+          <div class="col-md-6"><label class="form-label small mb-0">แบรนด์ (brand)</label><input class="form-control" name="brand" value="${editorEscape(fixture.brand)}"></div>
+          <div class="col-md-6"><label class="form-label small mb-0">ชื่อรุ่น (model)</label><input class="form-control" name="model" value="${editorEscape(fixture.model || (isCreate ? 'รายการใหม่' : ''))}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">ประเภท (category)</label><input class="form-control" name="category" value="${editorEscape(fixture.category)}"></div>
           <div class="col-md-4">
-            <label class="form-label small mb-0">Type</label>
+            <label class="form-label small mb-0">ชนิด (type)</label>
             <select class="form-select" name="type">${fixtureTypeOptionsHtml(fixture.type)}</select>
             <div class="small text-muted mt-1">ชนิดของชิ้นนี้ — ใช้เดาหมวดให้อัตโนมัติตอนยังไม่ได้เลือกหมวดเอง</div>
           </div>
           ${catFieldHtml(fixture.categoryKey)}
-          <div class="col-md-4"><label class="form-label small mb-0">Power (W)</label><input type="number" step="0.01" class="form-control" name="power" value="${editorEscape(fixture.power ?? '')}"></div>
-          <div class="col-md-4"><label class="form-label small mb-0">Weight (kg)</label><input type="number" step="0.001" class="form-control" name="weight" value="${editorEscape(fixture.weight ?? '')}"></div>
-          <div class="col-md-6"><label class="form-label small mb-0">Lux</label><input class="form-control" name="lux" value="${editorEscape(fixture.lux)}"></div>
-          <div class="col-md-6"><label class="form-label small mb-0">Lumens</label><input class="form-control" name="lumens" value="${editorEscape(fixture.lumens ?? '')}"></div>
-          <div class="col-md-6"><label class="form-label small mb-0">Beam</label><input class="form-control" name="beam" value="${editorEscape(fixture.beam)}"></div>
-          <div class="col-md-6"><label class="form-label small mb-0">Wireless</label><input class="form-control" name="wireless" value="${editorEscape(fixture.wireless)}"></div>
-          <div class="col-md-6"><label class="form-label small mb-0">Battery</label><input class="form-control" name="battery" value="${editorEscape(fixture.battery)}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">กำลังไฟ หน่วย W (power)</label><input type="number" step="0.01" class="form-control" name="power" value="${editorEscape(fixture.power ?? '')}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">น้ำหนัก หน่วย kg (weight)</label><input type="number" step="0.001" class="form-control" name="weight" value="${editorEscape(fixture.weight ?? '')}"></div>
+          <div class="col-md-6"><label class="form-label small mb-0">ค่า Lux (lux)</label><input class="form-control" name="lux" value="${editorEscape(fixture.lux)}"></div>
+          <div class="col-md-6"><label class="form-label small mb-0">ค่า Lumens (lumens)</label><input class="form-control" name="lumens" value="${editorEscape(fixture.lumens ?? '')}"></div>
+          <div class="col-md-6"><label class="form-label small mb-0">มุมลำแสง (beam)</label><input class="form-control" name="beam" value="${editorEscape(fixture.beam)}"></div>
+          <div class="col-md-6"><label class="form-label small mb-0">ไร้สาย (wireless)</label><input class="form-control" name="wireless" value="${editorEscape(fixture.wireless)}"></div>
+          <div class="col-md-6"><label class="form-label small mb-0">แบตเตอรี่ (battery)</label><input class="form-control" name="battery" value="${editorEscape(fixture.battery)}"></div>
           <div class="col-md-3">
-            <label class="form-label small mb-0">Battery Capacity (Wh)</label>
+            <label class="form-label small mb-0">ความจุแบตเตอรี่ หน่วย Wh (batteryWh)</label>
             <input type="number" step="0.1" min="0" class="form-control" name="batteryWh" value="${editorEscape(fixture.batteryWh ?? '')}">
             <div class="small text-muted mt-1">ความจุแบตเตอรี่ ไม่ใช่วัตต์ที่กิน${options.isCreate ? '' : ` · ระบบเดาให้: ${editorEscape(typeof getBatteryWh === 'function' ? (getBatteryWh(fixture) || '-') : '-')}`}</div>
           </div>
-          <div class="col-md-6"><label class="form-label small mb-0">White Light</label><input class="form-control" name="whiteLight" value="${editorEscape(fixture.whiteLight)}"></div>
-          <div class="col-md-6"><label class="form-label small mb-0">Color</label><input class="form-control" name="color" value="${editorEscape(fixture.color)}"></div>
+          <div class="col-md-6"><label class="form-label small mb-0">แสงขาว (whiteLight)</label><input class="form-control" name="whiteLight" value="${editorEscape(fixture.whiteLight)}"></div>
+          <div class="col-md-6"><label class="form-label small mb-0">แสงสี (color)</label><input class="form-control" name="color" value="${editorEscape(fixture.color)}"></div>
           <div class="col-md-3">
-            <label class="form-label small mb-0">Color Tag</label>
+            <label class="form-label small mb-0">สีของป้ายกำกับ (colorTagStyle)</label>
             <select class="form-select" name="colorTagStyle">
               <option value="" ${!fixture.colorTagStyle ? 'selected' : ''}>อัตโนมัติ</option>
               <option value="black" ${fixture.colorTagStyle === 'black' ? 'selected' : ''}>สีดำ</option>
               <option value="rainbow" ${fixture.colorTagStyle === 'rainbow' ? 'selected' : ''}>สีรุ้ง</option>
             </select>
           </div>
-          <div class="col-md-3"><label class="form-label small mb-0">IP</label><input class="form-control" name="ip" value="${editorEscape(fixture.ip)}"></div>
-          <div class="col-md-3"><label class="form-label small mb-0">PDF Page</label><input type="number" class="form-control" name="pdfPage" value="${editorEscape(fixture.pdfPage ?? '')}"></div>
-          <div class="col-md-4"><label class="form-label small mb-0">Stock Count</label><input type="number" class="form-control" name="stockCount" value="${editorEscape(fixture.stockCount ?? '')}"></div>
-          <div class="col-md-4"><label class="form-label small mb-0">Units / Set</label><input type="number" class="form-control" name="unitsPerSet" value="${editorEscape(fixture.unitsPerSet ?? '')}"></div>
-          <div class="col-md-4"><label class="form-label small mb-0">Set Count</label><input type="number" class="form-control" name="setCountInStock" value="${editorEscape(fixture.setCountInStock ?? '')}"></div>
-          <div class="col-md-4"><label class="form-label small mb-0">Reserved</label><input type="number" class="form-control" name="reserved" value="${editorEscape(fixture.reserved ?? 0)}"></div>
-          <div class="col-md-4"><label class="form-label small mb-0">In Use</label><input type="number" class="form-control" name="inUse" value="${editorEscape(fixture.inUse ?? 0)}"></div>
-          <div class="col-md-4"><label class="form-label small mb-0">Stock Note</label><input class="form-control" name="stockNote" value="${editorEscape(fixture.stockNote)}"></div>
-          <div class="col-md-12"><label class="form-label small mb-0">Dimensions</label><input class="form-control" name="dimensions" value="${editorEscape(fixture.dimensions)}"></div>
-          <div class="col-md-12"><label class="form-label small mb-0">Accessories</label><textarea class="form-control" name="accessories" rows="3">${editorEscape(Array.isArray(fixture.accessories) ? fixture.accessories.join(', ') : '')}</textarea></div>
-          <div class="col-md-12"><label class="form-label small mb-0">Image</label><input class="form-control" name="image" value="${editorEscape(fixture.image || (isCreate ? 'images/page-014.jpg' : ''))}"></div>
+          <div class="col-md-3"><label class="form-label small mb-0">ค่า IP (ip)</label><input class="form-control" name="ip" value="${editorEscape(fixture.ip)}"></div>
+          <div class="col-md-3"><label class="form-label small mb-0">หน้าในไฟล์ PDF (pdfPage)</label><input type="number" class="form-control" name="pdfPage" value="${editorEscape(fixture.pdfPage ?? '')}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">จำนวนในคลัง (stockCount)</label><input type="number" class="form-control" name="stockCount" value="${editorEscape(fixture.stockCount ?? '')}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">จำนวนชิ้นต่อชุด (unitsPerSet)</label><input type="number" class="form-control" name="unitsPerSet" value="${editorEscape(fixture.unitsPerSet ?? '')}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">จำนวนชุดในคลัง (setCountInStock)</label><input type="number" class="form-control" name="setCountInStock" value="${editorEscape(fixture.setCountInStock ?? '')}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">ติดจอง (reserved)</label><input type="number" class="form-control" name="reserved" value="${editorEscape(fixture.reserved ?? 0)}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">ใช้อยู่ (inUse)</label><input type="number" class="form-control" name="inUse" value="${editorEscape(fixture.inUse ?? 0)}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">หมายเหตุเรื่องจำนวน (stockNote)</label><input class="form-control" name="stockNote" value="${editorEscape(fixture.stockNote)}"></div>
+          <div class="col-md-12"><label class="form-label small mb-0">ขนาด (dimensions)</label><input class="form-control" name="dimensions" value="${editorEscape(fixture.dimensions)}"></div>
+          <div class="col-md-12"><label class="form-label small mb-0">อุปกรณ์เสริม (accessories)</label><textarea class="form-control" name="accessories" rows="3">${editorEscape(Array.isArray(fixture.accessories) ? fixture.accessories.join(', ') : '')}</textarea></div>
+          <div class="col-md-12"><label class="form-label small mb-0">รูป (image)</label><input class="form-control" name="image" value="${editorEscape(fixture.image || (isCreate ? 'images/page-014.jpg' : ''))}"></div>
         </div>
         ${catManagerHtml(formId)}
         <div class="d-flex gap-2 flex-wrap mt-3 align-items-center">
@@ -309,7 +309,7 @@ function bindFixtureEditor(formId, fixtureId, onSaved, options = {}) {
       if (status) { status.className = 'small text-success'; status.textContent = 'บันทึกแล้ว'; }
       if (typeof onSaved === 'function') await onSaved({ action: 'saved', item: savedItem });
     } catch (err) {
-      console.error('บันทึก fixture ไม่สำเร็จ:', err);
+      console.error('บันทึกข้อมูลอุปกรณ์ไม่สำเร็จ:', err);
       if (status) {
         status.className = 'small text-danger';
         status.textContent = describeSaveError(err);

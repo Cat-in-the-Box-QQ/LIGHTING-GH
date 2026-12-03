@@ -314,7 +314,7 @@ const BookingForm = (() => {
   // ---- บันทึก ---------------------------------------------------------------
   function validate() {
     const person = currentPerson();
-    if (!person || !person.loggedIn) return 'ต้อง sign in ก่อนจองอุปกรณ์';
+    if (!person || !person.loggedIn) return 'ต้องเข้าสู่ระบบก่อนจองอุปกรณ์';
     if (!person.id) return 'ไม่พบบัญชีของคุณในตาราง members — ให้ admin เพิ่มรายชื่อก่อน';
     if (!st.date) return 'ต้องเลือกวันที่จอง';
     if (!person.isAdmin && st.today && st.date < st.today) {
@@ -394,7 +394,7 @@ const BookingForm = (() => {
       st.message = {
         kind: 'error',
         text: /permission denied|42501/i.test(raw)
-          ? 'บัญชีนี้ไม่มีสิทธิ์สร้างใบจอง — ต้อง sign in ด้วยบัญชี crew/admin ที่มีอยู่ในตาราง members'
+          ? 'บัญชีนี้ไม่มีสิทธิ์สร้างใบจอง — ต้องเข้าสู่ระบบด้วยบัญชีทีมงาน (crew) หรือผู้ดูแลระบบ (admin) ที่มีอยู่ในตาราง members'
           : raw,
       };
       // ยอดอาจเปลี่ยนเพราะมีคนจองตัดหน้า → ดึงยอดคงเหลือใหม่ก่อนให้แก้
@@ -472,20 +472,20 @@ const BookingForm = (() => {
     const p = currentPerson();
     if (!p || !p.loggedIn) {
       return `<div class="bk-who bk-who-anon">
-        <div>ต้อง <strong>sign in</strong> ก่อนจองอุปกรณ์ — ใบจองจะผูกกับชื่อของคุณอัตโนมัติ</div>
-        <a class="btn btn-sm btn-dark" href="admin.html">ไปที่หน้า Sign in</a>
+        <div>ต้อง <strong>เข้าสู่ระบบ</strong> ก่อนจองอุปกรณ์ — ใบจองจะผูกกับชื่อของคุณอัตโนมัติ</div>
+        <a class="btn btn-sm btn-dark" href="admin.html">ไปที่หน้าเข้าสู่ระบบ</a>
       </div>`;
     }
     if (!p.role) {
       return `<div class="bk-who bk-who-anon">
-        <div>ยังไม่ทราบสิทธิ์ของบัญชีนี้ — <strong>สร้างใบจองไม่ได้</strong> จนกว่า admin จะตั้งสิทธิ์ให้</div>
-        <a class="btn btn-sm btn-dark" href="admin.html">ไปที่หน้า Sign in</a>
+        <div>ยังไม่ทราบสิทธิ์ของบัญชีนี้ — <strong>สร้างใบจองไม่ได้</strong> จนกว่าผู้ดูแลระบบ (admin) จะตั้งสิทธิ์ให้</div>
+        <a class="btn btn-sm btn-dark" href="admin.html">ไปที่หน้าเข้าสู่ระบบ</a>
       </div>`;
     }
     if (!p.id) {
       return `<div class="bk-who bk-who-anon">
-        <div><strong>ไม่พบบัญชีของคุณในตาราง members</strong> — ให้ admin เพิ่มรายชื่อก่อน จึงจะสร้างใบจองได้</div>
-        <a class="btn btn-sm btn-dark" href="admin.html">กลับไปหน้า Sign in</a>
+        <div><strong>ไม่พบบัญชีของคุณในตาราง members</strong> — ให้ผู้ดูแลระบบ (admin) เพิ่มรายชื่อก่อน จึงจะสร้างใบจองได้</div>
+        <a class="btn btn-sm btn-dark" href="admin.html">กลับไปหน้าเข้าสู่ระบบ</a>
       </div>`;
     }
     const dot = p.hue !== null && p.hue !== undefined
@@ -495,8 +495,8 @@ const BookingForm = (() => {
       <span class="bk-who-code">${esc(p.code)}</span>
       <span class="bk-who-role">${esc(p.role)}</span>
       <span class="bk-who-note">${memberView()
-        ? 'โหมดดูแบบสมาชิก — กำลังเห็นสิ่งที่สิทธิ์ crew เห็น (จองย้อนหลังไม่ได้)'
-        : 'ผู้จองคือคุณ — เปลี่ยนแทนคนอื่นไม่ได้'}${p.isAdmin ? ' (สิทธิ์ admin จองย้อนหลังได้)' : ''}</span>
+        ? 'โหมดดูแบบสมาชิก — กำลังเห็นสิ่งที่สิทธิ์ทีมงาน (crew) เห็น (จองย้อนหลังไม่ได้)'
+        : 'ผู้จองคือคุณ — เปลี่ยนแทนคนอื่นไม่ได้'}${p.isAdmin ? ' (สิทธิ์ผู้ดูแลระบบ (admin) จองย้อนหลังได้)' : ''}</span>
     </div>`;
   }
 
@@ -569,7 +569,7 @@ const BookingForm = (() => {
       </div>
       <div class="bk-pick-list" data-bk="list">
         ${st.catalogue.length === 0
-          ? `<div class="bk-pick-empty">ยังโหลดรายการจากคลังไม่ได้ — ต้อง sign in ก่อน</div>`
+          ? `<div class="bk-pick-empty">ยังโหลดรายการจากคลังไม่ได้ — ต้องเข้าสู่ระบบก่อน</div>`
           : (list.length === 0 ? `<div class="bk-pick-empty">ไม่พบรายการที่ตรงกับ "${esc(st.query)}"</div>` : rows)}
       </div>
     </div>`;
@@ -639,7 +639,7 @@ const BookingForm = (() => {
     return `<div class="bk-foot">
       <span class="bk-foot-note">${canEdit
         ? `บันทึกแล้วจะโผล่บนปฏิทินวันที่ ${st.date ? esc(thDateLong(st.date)) : '—'} ทันที`
-        : 'sign in ก่อนจึงจะบันทึกได้'}</span>
+        : 'เข้าสู่ระบบก่อนจึงจะบันทึกได้'}</span>
       <button type="button" class="btn btn-sm btn-outline-dark" data-bk="close">ยกเลิก</button>
       <button type="button" class="btn btn-sm btn-dark" data-bk="submit"
               ${canEdit && !st.saving && !st.loading ? '' : 'disabled'}>

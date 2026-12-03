@@ -975,6 +975,18 @@ await test('shortTagText ต้องไม่เปลี่ยนค่าเ�
   assert.strictEqual(sandbox.shortTagText(undefined), '');
 });
 
+await test('shortBadgeHtml แปลชื่อชนิดเป็นไทย และเก็บค่าอังกฤษเดิมไว้ใน title', async () => {
+  const { sandbox } = makeContext({ supabaseLibPresent: false });
+  const html = sandbox.shortBadgeHtml('Panel');
+  const label = html.match(/>([^<]*)<\/span>$/)?.[1];
+  const title = html.match(/title="([^"]*)"/)?.[1];
+  assert.strictEqual(label, 'ไฟแผง (Panel)', 'ป้ายบนการ์ดต้องเป็นไทยในโหมดไทย');
+  assert.strictEqual(title, 'Panel', 'title ต้องเก็บค่าดิบจากฐานข้อมูลไว้ให้ hover อ่าน');
+  assert.ok(/data-i18n-skip/.test(html));
+  // ค่าที่ไม่รู้จักต้องคงเดิม และไม่ใส่ title เกินมา
+  assert.strictEqual(sandbox.shortBadgeHtml('Spacelight'), '<span class="badge bg-secondary" data-i18n-skip>Spacelight</span>');
+});
+
 await test('shortTagText ต้องไม่คืนค่าว่างจน badge หาย', async () => {
   const { sandbox } = makeContext({ supabaseLibPresent: false });
   // ขึ้นต้นด้วยวงเล็บเลย — ถ้าตัดแล้วได้ '' badge จะว่างเปล่า จึงต้องคืนค่าเดิม
@@ -994,9 +1006,10 @@ await test('shortBadgeHtml ใส่ title ให้ hover ดูค่าเต
 
   assert.strictEqual(label, 'IP65', 'ข้อความบน badge ต้องเหลือแค่หัว tag');
   assert.strictEqual(title, full, 'title ต้องเก็บค่าเต็มไว้ให้ hover ดู');
+  assert.ok(/data-i18n-skip/.test(html), 'badge ต้องกันพจนานุกรม i18n แปลทับชื่อชนิด');
 
-  // ไม่มีวงเล็บ -> ไม่มี title เกินมา
-  assert.strictEqual(sandbox.shortBadgeHtml('IP65'), '<span class="badge bg-secondary">IP65</span>');
+  // ไม่มีวงเล็บ -> ไม่มี title เกินมา (แต่ data-i18n-skip ต้องยังอยู่)
+  assert.strictEqual(sandbox.shortBadgeHtml('IP65'), '<span class="badge bg-secondary" data-i18n-skip>IP65</span>');
   assert.strictEqual(sandbox.shortBadgeHtml(''), '');
 });
 
@@ -1144,8 +1157,10 @@ await test('การ์ด fixture เลิกแสดง "· Stock" กล�
   const equip = fs.readFileSync(path.join(ROOT, 'equipment.html'), 'utf8');
   assert.ok(!equip.includes('· Stock ${stockCount}'), 'ต้องเอาตัวเลขกลางการ์ดออกแล้ว');
   assert.ok(equip.includes('<div><strong>${typeLabel}</strong></div>'), 'บรรทัดกลางต้องเหลือแค่ประเภท');
-  // หน้ารายละเอียดยังต้องโชว์ Stock ครบ (ตั้งใจให้เต็มที่ไม่ได้ย่อ)
-  assert.ok(equip.includes('<span>Stock</span>'), 'spec-row ในหน้ารายละเอียดต้องยังอยู่');
+  // หน้ารายละเอียดยังต้องโชว์จำนวนในคลังครบ (ตั้งใจให้เต็มที่ไม่ได้ย่อ)
+  // รอบ 14: ป้ายนี้เขียนเป็นไทยแล้ว (เดิม "Stock" อังกฤษตายตัวจึงไม่เคยถูกแปล)
+  assert.ok(equip.includes('<span>จำนวนในคลัง</span>'), 'spec-row ในหน้ารายละเอียดต้องยังอยู่');
+  assert.ok(!/<span>Stock<\/span>/.test(equip), 'ต้องไม่มีป้ายอังกฤษตายตัวเหลืออยู่');
 });
 
 await test('CSS มี .stock-pill และดันไปชิดขวาด้วย margin-left:auto', async () => {

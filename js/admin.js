@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function setLoginBusy(busy) {
     if (loginBtn) {
       loginBtn.disabled = busy;
-      loginBtn.textContent = busy ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ Admin';
+      loginBtn.textContent = busy ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบผู้ดูแลระบบ';
     }
     if (emailInput) emailInput.disabled = busy;
     if (passwordInput) passwordInput.disabled = busy;
@@ -127,7 +127,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       if (!window.confirm('จะเขียนข้อมูลจาก data/*.json ขึ้นตาราง Supabase (ทับรายการ id เดิม) ต่อหรือไม่?')) return;
       const btn = document.getElementById('importToSupabaseBtn');
-      if (btn) { btn.disabled = true; btn.textContent = 'กำลัง import...'; }
+      if (btn) { btn.disabled = true; btn.textContent = 'กำลังนำเข้าข้อมูล...'; }
       try {
         const fxCount = await DB.importLocalToSupabase();
         const accCount = await AccessoryStore.importLocalToSupabase();
@@ -135,10 +135,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderConnectionPanel();
         await renderDataSummary();
         await renderHiddenList();
-        showStatus(`Import แล้ว: fixtures ${fxCount} รายการ, accessories ${accCount} รายการ`);
+        showStatus(`นำเข้าข้อมูลแล้ว: อุปกรณ์ ${fxCount} รายการ, อุปกรณ์เสริม ${accCount} รายการ`);
       } catch (err) {
         console.error(err);
-        showStatus('Import ไม่สำเร็จ: ' + ((err && err.message) || err), false);
+        showStatus('นำเข้าข้อมูลไม่สำเร็จ: ' + ((err && err.message) || err), false);
         renderConnectionPanel();
       }
     });
@@ -156,9 +156,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const labels = {
       all: 'แสดงทั้งหมด',
-      verified: 'รายการที่ Verified แล้ว',
-      partially_verified: 'รายการที่ Partial',
-      pending: 'รายการที่ Pending',
+      verified: 'รายการที่ตรวจสอบข้อมูลแล้ว',
+      partially_verified: 'รายการที่ตรวจสอบแล้วบางส่วน',
+      pending: 'รายการที่ยังไม่ได้ตรวจสอบ',
     };
     const label = labels[filterStatus] || 'แสดงทั้งหมด';
     if (labelEl) labelEl.textContent = label;
@@ -193,7 +193,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const hidden = dbFixtures.filter((i) => i.hidden).length + acc.filter((i) => i.hidden).length;
     const el = document.getElementById('adminDataSummary');
     if (el) {
-      el.textContent = `Fixtures ${dbFixtures.length} รายการ · Accessories ${acc.length} รายการ · Hidden ${hidden} รายการ`;
+      el.textContent = `อุปกรณ์ ${dbFixtures.length} รายการ · อุปกรณ์เสริม ${acc.length} รายการ · ถูกซ่อน ${hidden} รายการ`;
     }
   }
 
@@ -264,11 +264,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!viewerIsAdmin) {
         // crew เห็นแถวเดียวของตัวเอง — นับสรุปทั้งตารางไม่ได้ (RLS ไม่ส่งมา)
         summaryEl.textContent = visible.length
-          ? 'นี่คือบัญชีของคุณ — สิทธิ์ crew ใช้จองอุปกรณ์ได้อย่างเดียว'
-          : 'ไม่พบบัญชีของคุณในตาราง members — ให้ admin ตรวจสอบ';
+          ? 'นี่คือบัญชีของคุณ — สิทธิ์ทีมงาน (crew) ใช้จองอุปกรณ์ได้อย่างเดียว'
+          : 'ไม่พบบัญชีของคุณในตาราง members — ให้ผู้ดูแลระบบ (admin) ตรวจสอบ';
       } else {
         summaryEl.textContent = st.isSupabase
-          ? `admin ใช้งาน ${st.admin} คน · crew ใช้งาน ${st.crew} คน · ปิดใช้งาน ${st.inactive} คน · ทั้งหมด ${st.total} แถว`
+          ? `ผู้ดูแลระบบ (admin) ใช้งาน ${st.admin} คน · ทีมงาน (crew) ใช้งาน ${st.crew} คน · ปิดใช้งาน ${st.inactive} คน · ทั้งหมด ${st.total} แถว`
           : `ยังไม่เชื่อมต่อกับ Supabase — แสดงข้อมูลจากเครื่องนี้เท่านั้น`;
       }
     }
@@ -280,7 +280,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (pendingBox) {
       if (viewerIsAdmin && inactiveList.length) {
         pendingBox.textContent = `มี ${inactiveList.length} บัญชีถูกปิดใช้งานไว้`
-          + ' — บัญชีเหล่านี้ login ไม่ได้จนกว่าจะกด "เปิดใช้งาน" คืน';
+          + ' — บัญชีเหล่านี้เข้าสู่ระบบไม่ได้จนกว่าจะกด "เปิดใช้งาน" คืน';
         pendingBox.style.display = 'block';
       } else {
         pendingBox.style.display = 'none';
@@ -346,7 +346,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       const tdRole = document.createElement('td');
       const roleBadge = document.createElement('span');
       roleBadge.className = m.role === 'admin' ? 'badge bg-dark' : 'badge bg-light text-dark border';
-      roleBadge.textContent = m.role;
+      // ค่า role ในตาราง members เป็นภาษาอังกฤษ (admin/crew) — แสดงเป็นไทยให้คนอ่านรู้เรื่อง
+      // แต่เก็บค่าจริงไว้ใน title เพราะเวลาคุยกับฐานข้อมูลหรือดู migration ต้องใช้คำนั้น
+      roleBadge.textContent = m.role === 'admin' ? 'ผู้ดูแลระบบ' : (m.role === 'crew' ? 'ทีมงาน' : m.role);
+      roleBadge.title = `ค่าในฐานข้อมูล: ${m.role}`;
       tdRole.appendChild(roleBadge);
       tr.appendChild(tdRole);
 
@@ -418,8 +421,8 @@ document.addEventListener('DOMContentLoaded', async () => {
               : `ปิดใช้งาน ${m.fullName || m.code || 'สมาชิกรายนี้'}?`;
             const ok = window.confirm(
               head
-              + '\n\nจะ login เข้าใช้สิทธิ์ใด ๆ ไม่ได้อีกจนกว่าจะกดเปิดใช้งานคืน'
-              + '\n(ถ้าเป็น admin คนสุดท้าย ฐานข้อมูลจะปฏิเสธเพื่อไม่ให้ทุกคนถูกล็อกออก)'
+              + '\n\nจะเข้าสู่ระบบเพื่อใช้สิทธิ์ใด ๆ ไม่ได้อีกจนกว่าจะกดเปิดใช้งานคืน'
+              + '\n(ถ้าเป็นผู้ดูแลระบบ (admin) คนสุดท้าย ฐานข้อมูลจะปฏิเสธเพื่อไม่ให้ทุกคนถูกล็อกออก)'
             );
             if (!ok) return;
           }
@@ -449,7 +452,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // crew ไม่ควรมาถึงที่นี่ (ปุ่มแก้ไขไม่ถูกเรนเดอร์ให้) — กันไว้เผื่อเรียกจาก console
     // เพราะถึงเปิดฟอร์มได้ RLS ก็ปฏิเสธตอนบันทึกอยู่ดี ดีกว่าให้กรอกเสร็จแล้ว error
     if (AdminAuth.getRole() !== 'admin') {
-      showStatus('สิทธิ์ crew แก้ไขข้อมูลทีมงานไม่ได้ — ติดต่อ admin', false);
+      showStatus('สิทธิ์ทีมงาน (crew) แก้ไขข้อมูลทีมงานไม่ได้ — ติดต่อผู้ดูแลระบบ (admin)', false);
       return;
     }
     const m = MemberStore.getById(memberId);
@@ -489,11 +492,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const accessoryHidden = AccessoryStore.getAll().filter((item) => item.hidden);
     const allHidden = [
       ...fixtureHidden.map((item) => ({
-        kind: 'fixture', id: item.id, type: 'Fixture',
+        kind: 'fixture', id: item.id, type: typeNameLabel('fixture'),
         label: `${item.brand} ${item.model}`, link: `fixture.html?id=${item.id}`,
       })),
       ...accessoryHidden.map((item) => ({
-        kind: 'accessory', id: item.id, type: 'Accessory',
+        kind: 'accessory', id: item.id, type: typeNameLabel('accessory'),
         label: `${item.name}${item.brand ? ` (${item.brand})` : ''}`, link: 'accessories.html',
       })),
     ];
@@ -510,10 +513,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="spec-row" style="align-items:flex-start; gap:1rem">
         <div>
           <strong>${item.label}</strong>
-          <div class="small text-muted">${item.type}</div>
+          <div class="small text-muted" data-i18n-skip>${item.type}</div>
         </div>
         <div style="text-align:right; display:flex; flex-direction:column; gap:.35rem; align-items:flex-end;">
-          <span class="small text-danger"><strong>hidden</strong></span>
+          <span class="small text-danger"><strong>ถูกซ่อน</strong></span>
           <button class="btn btn-sm btn-outline-dark unhide-btn" data-kind="${item.kind}" data-id="${item.id}">ยกเลิกซ่อน</button>
           <a class="small" href="${item.link}">เปิดหน้า</a>
         </div>
@@ -542,11 +545,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ---------------- เพิ่ม fixture / accessory ----------------
   function openAddFixtureModal() {
-    document.getElementById('adminItemModalTitle').textContent = 'เพิ่ม Fixture ใหม่';
+    document.getElementById('adminItemModalTitle').textContent = 'เพิ่มอุปกรณ์ใหม่';
     document.getElementById('adminItemModalBody').innerHTML = fixtureEditorHtml({}, 'adminFixtureCreateForm', {
       isCreate: true,
-      title: 'เพิ่ม Fixture ใหม่',
-      submitLabel: 'เพิ่ม Fixture',
+      title: 'เพิ่มอุปกรณ์ใหม่',
+      submitLabel: 'เพิ่มอุปกรณ์',
     });
 
     bindFixtureEditor('adminFixtureCreateForm', null, async ({ item }) => {
@@ -555,7 +558,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderConnectionPanel();
       await renderDataSummary();
       await renderHiddenList();
-      showStatus(`เพิ่ม Fixture ${item?.brand || ''} ${item?.model || ''}`.trim() + ' แล้ว');
+      showStatus(`เพิ่มอุปกรณ์ ${item?.brand || ''} ${item?.model || ''}`.trim() + ' แล้ว');
     }, {
       isCreate: true,
       onCancel: () => itemModal.hide(),
@@ -565,11 +568,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function openAddAccessoryModal() {
-    document.getElementById('adminItemModalTitle').textContent = 'เพิ่ม Accessory ใหม่';
+    document.getElementById('adminItemModalTitle').textContent = 'เพิ่มอุปกรณ์เสริมใหม่';
     document.getElementById('adminItemModalBody').innerHTML = accessoryEditorHtml({}, 'adminAccessoryCreateForm', {
       isCreate: true,
-      title: 'เพิ่ม Accessory ใหม่',
-      submitLabel: 'เพิ่ม Accessory',
+      title: 'เพิ่มอุปกรณ์เสริมใหม่',
+      submitLabel: 'เพิ่มอุปกรณ์เสริม',
     });
 
     bindAccessoryEditor('adminAccessoryCreateForm', null, async ({ item }) => {
@@ -578,7 +581,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderConnectionPanel();
       await renderDataSummary();
       await renderHiddenList();
-      showStatus(`เพิ่ม Accessory ${item?.name || ''} แล้ว`);
+      showStatus(`เพิ่มอุปกรณ์เสริม ${item?.name || ''} แล้ว`);
     }, {
       isCreate: true,
       onCancel: () => itemModal.hide(),
@@ -630,8 +633,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const hintEl = document.getElementById('adminAppHint');
     if (hintEl) {
       hintEl.textContent = isAdminViewer
-        ? ' · ตอนนี้ปุ่ม "แก้ไข / ซ่อน / ลบ" จะปรากฏในหน้า Detail ของอุปกรณ์และ Accessories'
-        : ' · สิทธิ์ crew เห็นเฉพาะบัญชีของตัวเอง (ปุ่ม จอง จะพาไปหน้าปฏิทินจอง)';
+        ? ' · ตอนนี้ปุ่ม "แก้ไข / ซ่อน / ลบ" จะปรากฏในกล่องรายละเอียดของอุปกรณ์และอุปกรณ์เสริม'
+        : ' · สิทธิ์ทีมงาน (crew) เห็นเฉพาะบัญชีของตัวเอง (ปุ่ม จอง จะพาไปหน้าปฏิทินจอง)';
     }
 
     // โชว์สิทธิ์ + รหัสประจำตัวจากตาราง members
@@ -815,12 +818,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       await refreshData();
     } catch (err) {
-      console.warn('โหลดข้อมูลตอนเปิดหน้า admin ไม่สำเร็จ:', err);
+      console.warn('โหลดข้อมูลตอนเปิดหน้าผู้ดูแลระบบไม่สำเร็จ:', err);
     }
     const lastErr = AdminAuth.getLastError();
     if (lastErr) showLoginError(lastErr);
     if (!window.sb) {
-      showLoginError('โหลด supabase-js ไม่สำเร็จ จึง login ด้วย Supabase ไม่ได้ — ตรวจเน็ตแล้วรีเฟรชหน้าใหม่');
+      showLoginError('โหลด supabase-js ไม่สำเร็จ จึงเข้าสู่ระบบด้วย Supabase ไม่ได้ — ตรวจเน็ตแล้วรีเฟรชหน้าใหม่');
     }
   }
 });

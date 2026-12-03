@@ -15,13 +15,13 @@
   <div class="container-fluid px-3 px-lg-4">
     <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
     <div class="d-flex gap-3 flex-wrap">
-      <a class="nav-link text-light" href="index.html">Dashboard</a>
-      <a class="nav-link text-light" href="equipment.html">Equipment</a>
-      <a class="nav-link text-light" href="accessories.html">Accessories</a>
-      <a class="nav-link text-light" href="setbuilder.html">Set Builder</a>
-      <a class="nav-link text-light" href="inventory.html">Inventory</a>
-      <a class="nav-link text-light active" href="booking.html">Booking</a>
-      <a class="nav-link text-light" href="admin.html">Sign in</a>
+      <a class="nav-link text-light" href="index.html">แดชบอร์ด</a>
+      <a class="nav-link text-light" href="equipment.html">อุปกรณ์</a>
+      <a class="nav-link text-light" href="accessories.html">อุปกรณ์เสริม</a>
+      <a class="nav-link text-light" href="setbuilder.html">จัดชุดอุปกรณ์</a>
+      <a class="nav-link text-light" href="inventory.html">สถานะสต็อก</a>
+      <a class="nav-link text-light active" href="booking.html">จองอุปกรณ์</a>
+      <a class="nav-link text-light" href="admin.html">เข้าสู่ระบบ</a>
     </div>
   </div>
 </nav>
@@ -105,12 +105,12 @@
   <div class="cal-next-steps mt-4">
     <div class="cal-next-title">หน้านี้ทำงานกับฐานข้อมูลจริงแล้ว</div>
     <ul class="cal-next-list">
-      <li><strong>sign in แล้ว</strong> ปฏิทินจะเปิดโหมด "ข้อมูลจริง" ให้อัตโนมัติ — จุดสีคือ <code>members.color_hue</code> ของผู้จองแต่ละคน (ถาวร ไม่สลับเมื่อรีเฟรช)</li>
+      <li><strong>เข้าสู่ระบบแล้ว</strong> ปฏิทินจะเปิดโหมด "ข้อมูลจริง" ให้อัตโนมัติ — จุดสีคือ <code>members.color_hue</code> ของผู้จองแต่ละคน (ถาวร ไม่สลับเมื่อรีเฟรช)</li>
       <li>กดวันที่ → ดูใบงานของวันนั้น → กด <strong>จองของวันนี้</strong> เพื่อเปิดฟอร์มสร้างใบจอง (เลือกอุปกรณ์ ระบุจำนวน ชื่องาน สถานที่ แล้วบันทึก)</li>
       <li>ฟอร์มบังคับเพดานจากฐานข้อมูล: <strong>จองเกินจำนวนที่มีไม่ได้</strong> และของที่ <em>ยังไม่ระบุจำนวน</em> จะขึ้น "ยังไม่ระบุจำนวน — จองไม่ได้" (ต่างจาก "หมด")</li>
-      <li>ใบที่ค้างคืน (<code>overdue</code>) ถูกนับทับ <strong>ทุกวัน</strong> ตั้งแต่วันจอง จนกว่า admin จะเคลียร์ — ปฏิทินจึงไม่บอกว่าวันถัดไปว่างทั้งที่ของยังไม่กลับคลัง</li>
+      <li>ใบที่ค้างคืน (<code>overdue</code>) ถูกนับทับ <strong>ทุกวัน</strong> ตั้งแต่วันจอง จนกว่าผู้ดูแลระบบ (admin) จะเคลียร์ — ปฏิทินจึงไม่บอกว่าวันถัดไปว่างทั้งที่ของยังไม่กลับคลัง</li>
       <li>"วันนี้" ของระบบคือเวลาไทย (<code>biz_today()</code>) ไม่ใช่ UTC — ช่วงตี 0 ถึง 7 โมงเช้าจึงไม่ไฮไลต์ผิดวัน</li>
-      <li>ยังไม่ได้ sign in = โหมด <strong>ข้อมูลตัวอย่าง</strong> (ตัวเลขถูกสร้างขึ้นในเบราว์เซอร์ ไม่บันทึกลงฐานข้อมูล) ใช้ดูหน้าตาก่อนได้</li>
+      <li>ยังไม่ได้เข้าสู่ระบบ = โหมด <strong>ข้อมูลตัวอย่าง</strong> (ตัวเลขถูกสร้างขึ้นในเบราว์เซอร์ ไม่บันทึกลงฐานข้อมูล) ใช้ดูหน้าตาก่อนได้</li>
     </ul>
   </div>
 

@@ -851,7 +851,7 @@ const BookingCalendar = (() => {
   function bookingCapability() {
     const A = typeof window !== 'undefined' ? window.AdminAuth : null;
     if (!A || typeof A.isLoggedIn !== 'function') {
-      return { ready: false, isAdmin: false, reason: 'ยังโหลดระบบ sign in ไม่ได้', href: 'admin.html' };
+      return { ready: false, isAdmin: false, reason: 'ยังโหลดระบบเข้าสู่ระบบไม่ได้', href: 'admin.html' };
     }
     let loggedIn = false;
     let role = '';
@@ -860,7 +860,7 @@ const BookingCalendar = (() => {
     try { role = String(A.getRole() || ''); } catch (e) { role = ''; }
     try { member = A.getMember ? A.getMember() : null; } catch (e) { member = null; }
 
-    if (!loggedIn) return { ready: false, isAdmin: false, reason: 'ต้อง sign in ก่อนจองอุปกรณ์', href: 'admin.html' };
+    if (!loggedIn) return { ready: false, isAdmin: false, reason: 'ต้องเข้าสู่ระบบก่อนจองอุปกรณ์', href: 'admin.html' };
     if (!role) return { ready: false, isAdmin: false, reason: 'ยังไม่ทราบสิทธิ์ของบัญชีนี้', href: 'admin.html' };
     if (!member || !member.id) {
       return { ready: false, isAdmin: role === 'admin', reason: 'ไม่พบบัญชีของคุณในตาราง members — ให้ admin เพิ่มรายชื่อก่อน', href: 'admin.html' };
@@ -873,7 +873,7 @@ const BookingCalendar = (() => {
     const demoMode = !state.provider || state.provider.id !== 'live';
     if (!cap.ready) {
       return `<a class="btn btn-outline-dark btn-sm" href="${escapeHtml(cap.href)}"
-        title="${escapeHtml(cap.reason)}">จองของวันนี้ — ต้อง sign in</a>`;
+        title="${escapeHtml(cap.reason)}">จองของวันนี้ — ต้องเข้าสู่ระบบ</a>`;
     }
     const title = demoMode
       ? 'ปฏิทินด้านบนกำลังแสดงข้อมูลตัวอย่าง แต่ใบจองนี้จะบันทึกลงฐานข้อมูลจริง'

@@ -414,8 +414,8 @@ ok('มีตารางรวมทั้งวัน', detail.includes('cal-t
 ok('บอกชัดว่าหักยอดทุกใบแล้ว', detail.includes('รวมทุกใบจองของวันนั้น'));
 ok('ตารางรวมมีคอลัมน์ "ใครจอง"', detail.includes('cal-who-dot'));
 ok('มีปุ่มปิดแผง', detail.includes('data-cal-action="close-detail"'));
-ok('ยังไม่ได้ sign in → ปุ่มจองกลายเป็นลิงก์ไปหน้า sign in (ไม่ใช่ปุ่มที่กดแล้วเงียบ)',
-  detail.includes('href="admin.html"') && detail.includes('ต้อง sign in'), detail.slice(0, 200));
+ok('ยังไม่ได้เข้าสู่ระบบ → ปุ่มจองกลายเป็นลิงก์ไปหน้าเข้าสู่ระบบ (ไม่ใช่ปุ่มที่กดแล้วเงียบ)',
+  detail.includes('href="admin.html"') && detail.includes('ต้องเข้าสู่ระบบ'), detail.slice(0, 200));
 ok('ไม่เหลือปุ่ม "เร็ว ๆ นี้" ที่กดไม่ได้', !detail.includes('เร็ว ๆ นี้'));
 ok('ไม่มี undefined/NaN ในแผงใบงาน', !detail.includes('undefined') && !detail.includes('NaN'));
 if (busyISO) {
@@ -517,8 +517,8 @@ ok('ไม่เดาข้อมูลมาแสดง', missing.days === un
 sandbox.window.sb = fakeSb({ error: { message: 'permission denied for view v_booking_day_detail' } });
 Live.resetCache();
 const denied = await Live.loadRange(`${YEAR}-01-01`, `${YEAR}-03-31`, TODAY);
-ok('ยังไม่ sign in → บอกว่าต้อง sign in (วิวมีชื่อคนจองจึงไม่เปิดให้ anon)',
-  /sign in/i.test(denied.error.short || ''), JSON.stringify(denied.error || {}));
+ok('ยังไม่เข้าสู่ระบบ → บอกว่าต้องเข้าสู่ระบบ (วิวมีชื่อคนจองจึงไม่เปิดให้ anon)',
+  /เข้าสู่ระบบ/.test(denied.error.short || ''), JSON.stringify(denied.error || {}));
 
 // ---- กรณีสำเร็จ: 2 คนจองวันเดียวกัน + 1 ใบค้างคืนจากก่อนช่วงที่ดู ----
 const STOCK_ROWS = [
@@ -694,9 +694,9 @@ ok('ลูกศรมีขนาดสำหรับมือถือ', /@me
 console.log('\n[22] ปุ่ม "จองของวันนี้" — ต้องเปิดฟอร์มจริง และรู้ว่าการเปิดฟอร์มต้องใช้สิทธิ์อะไร');
 await Cal.setProvider(Demo);
 ok('ไม่มี AdminAuth → บอกว่ายังไม่พร้อม ไม่ใช่ให้กดแล้วพัง', H.bookingCapability().ready === false);
-ok('บอกว่าต้องทำอะไรต่อ', /sign in/i.test(H.bookingCapability().reason), H.bookingCapability().reason);
+ok('บอกว่าต้องทำอะไรต่อ', /เข้าสู่ระบบ/.test(H.bookingCapability().reason), H.bookingCapability().reason);
 const anonBtn = H.bookDayButtonHtml('2026-05-05');
-ok('ยังไม่ได้ sign in → เป็นลิงก์ไปหน้า sign in', /<a[^>]*href="admin.html"/.test(anonBtn), anonBtn.slice(0, 120));
+ok('ยังไม่ได้เข้าสู่ระบบ → เป็นลิงก์ไปหน้าเข้าสู่ระบบ', /<a[^>]*href="admin.html"/.test(anonBtn), anonBtn.slice(0, 120));
 ok('ลิงก์นั้นไม่ใช่ปุ่ม data-cal-action (กดแล้วต้องพาไป sign in จริง)', !anonBtn.includes('data-cal-action="book-day"'));
 
 sandbox.window.AdminAuth = {

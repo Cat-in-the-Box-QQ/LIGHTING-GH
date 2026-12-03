@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<title>Set Builder - Lighting GH</title>
+<title>จัดชุดอุปกรณ์ - Lighting GH</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link href="css/style.css" rel="stylesheet">
@@ -15,13 +15,13 @@
   <div class="container">
     <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
     <div class="d-flex gap-3 flex-wrap">
-      <a class="nav-link text-light" href="index.html">Dashboard</a>
-      <a class="nav-link text-light" href="equipment.html">Equipment</a>
-      <a class="nav-link text-light" href="accessories.html">Accessories</a>
-      <a class="nav-link text-light active" href="setbuilder.html">Set Builder</a>
-      <a class="nav-link text-light" href="inventory.html">Inventory</a>
-      <a class="nav-link text-light" href="booking.html">Booking</a>
-      <a class="nav-link text-light" href="admin.html">Sign in</a>
+      <a class="nav-link text-light" href="index.html">แดชบอร์ด</a>
+      <a class="nav-link text-light" href="equipment.html">อุปกรณ์</a>
+      <a class="nav-link text-light" href="accessories.html">อุปกรณ์เสริม</a>
+      <a class="nav-link text-light active" href="setbuilder.html">จัดชุดอุปกรณ์</a>
+      <a class="nav-link text-light" href="inventory.html">สถานะสต็อก</a>
+      <a class="nav-link text-light" href="booking.html">จองอุปกรณ์</a>
+      <a class="nav-link text-light" href="admin.html">เข้าสู่ระบบ</a>
     </div>
   </div>
 </nav>
@@ -109,7 +109,7 @@
             <select id="addSelect" class="form-select"></select>
           </div>
           <div class="col-md-3">
-            <label class="form-label small mb-0">Qty</label>
+            <label class="form-label small mb-0">จำนวน</label>
             <input type="number" min="1" value="1" id="addQtyInput" class="form-control form-control-sm">
           </div>
         </div>
@@ -210,18 +210,18 @@ function renderPreview() {
         <div class="d-flex justify-content-between align-items-start gap-2 mb-2 flex-wrap">
           <div>
             <h6 class="mb-1">${rec.brand || ''} ${rec.model || ''}</h6>
-            <div class="small text-muted">${rec.category || '-'} · ${itemTypeLabel(rec)}</div>
+            <div class="small text-muted"><span data-i18n-skip>${typeNameLabel(rec.category) || '-'}</span> · ${itemCategoryLabel(rec)}</div>
           </div>
         </div>
         ${isPowerSource(rec)
           ? `<div class="spec-row"><span>ความจุแบตเตอรี่</span><span>${getBatteryWh(rec) ? formatWh(getBatteryWh(rec)) : 'ไม่ระบุ'}</span></div>`
-          : `<div class="spec-row"><span>Power</span><span>${rec.power != null ? `${rec.power} W` : '-'}</span></div>`}
+          : `<div class="spec-row"><span>กำลังไฟที่กิน</span><span>${rec.power != null ? `${rec.power} W` : '-'}</span></div>`}
         ${!isPowerSource(rec) && getBatteryWh(rec)
           ? `<div class="spec-row"><span>แบตในตัว</span><span>${formatWh(getBatteryWh(rec))}</span></div>` : ''}
-        <div class="spec-row"><span>Weight</span><span>${rec.weight != null ? `${rec.weight} kg` : '-'}</span></div>
-        <div class="spec-row"><span>Stock</span><span>${stockCount}${rec.stockNote ? ` · ${rec.stockNote}` : ''}</span></div>
-        <div class="spec-row"><span>Color</span><span>${rec.color || '-'}</span></div>
-        <div class="spec-row"><span>Wireless</span><span>${rec.wireless || '-'}</span></div>
+        <div class="spec-row"><span>น้ำหนัก</span><span>${rec.weight != null ? `${rec.weight} kg` : '-'}</span></div>
+        <div class="spec-row"><span>จำนวนในคลัง</span><span>${stockCount}${rec.stockNote ? ` · ${rec.stockNote}` : ''}</span></div>
+        <div class="spec-row"><span>สี</span><span>${rec.color || '-'}</span></div>
+        <div class="spec-row"><span>ไร้สาย</span><span>${rec.wireless || '-'}</span></div>
       </div>
     </div>`;
   document.getElementById('addSetBtn').style.display = hasSetOption(rec) ? 'inline-flex' : 'none';
@@ -251,7 +251,9 @@ function renderSelect() {
   visibleFixtures.forEach((f) => {
     const o = document.createElement('option');
     o.value = f._key;
-    o.textContent = `${f.brand || ''} - ${f.model || ''} (${f.category || '-'})`;
+    // ชื่อชนิดใน dropdown แปลเป็นไทยให้ — ไม่งั้นผู้ใช้ต้องอ่านอังกฤษทั้งรายการ
+    o.textContent = `${f.brand || ''} - ${f.model || ''} (${typeNameLabel(f.category) || '-'})`;
+    o.setAttribute('data-i18n-skip', '');   // ชื่อชนิดเลือกภาษาเองในโมดูล (มี labelEn อยู่แล้ว)
     sel.appendChild(o);
   });
 
@@ -293,7 +295,7 @@ function renderSet() {
         <div class="d-flex justify-content-between gap-2 flex-wrap mb-2">
           <div>
             <h6 class="mb-1">${rec.brand || ''} ${rec.model || ''}</h6>
-            <div class="small text-muted">${rec.category || '-'} · stock ${stockCount}${rec.stockNote ? ` (${rec.stockNote})` : ''}</div>
+            <div class="small text-muted"><span data-i18n-skip>${typeNameLabel(rec.category) || '-'}</span> · จำนวนในคลัง ${stockCount}${rec.stockNote ? ` (${rec.stockNote})` : ''}</div>
           </div>
           <div class="d-flex gap-2 flex-wrap print-hidden">
             ${rec._kind === 'fixture' ? `<a href="fixture.html?id=${rec.id}" class="btn btn-outline-dark btn-sm">ดูรายละเอียด</a>` : ''}
@@ -304,22 +306,22 @@ function renderSet() {
           ${isSource ? `
           <div class="cart-metric"><span>ความจุ / 1 ชิ้น</span><strong>${unitWh ? formatWh(unitWh) : 'ไม่ระบุ'}</strong></div>
           <div class="cart-metric"><span>ความจุรวม</span><strong>${totalWh ? formatWh(totalWh) : 'ไม่ระบุ'}</strong></div>
-          <div class="cart-metric"><span>Weight / 1 ชิ้น</span><strong>${rec.weight ?? '-'} kg</strong></div>
-          <div class="cart-metric"><span>Total Weight</span><strong>${w.toFixed(2)} kg</strong></div>
+          <div class="cart-metric"><span>น้ำหนัก / 1 ชิ้น</span><strong>${rec.weight ?? '-'} kg</strong></div>
+          <div class="cart-metric"><span>น้ำหนักรวม</span><strong>${w.toFixed(2)} kg</strong></div>
           <div class="cart-metric" style="grid-column:1/-1"><span class="text-muted small">แหล่งจ่ายไฟ — ไม่นับเป็นโหลดในกำลังไฟรวม${unitWh ? '' : ' · ยังไม่ระบุความจุ (Wh) แก้ได้ที่หน้า Admin'}</span></div>
           ` : `
-          <div class="cart-metric"><span>Power / 1 ชิ้น</span><strong>${draw || '-'} W</strong></div>
-          <div class="cart-metric"><span>Weight / 1 ชิ้น</span><strong>${rec.weight ?? '-'} kg</strong></div>
-          <div class="cart-metric"><span>Total Power</span><strong>${p.toFixed(0)} W</strong></div>
-          <div class="cart-metric"><span>Total Weight</span><strong>${w.toFixed(2)} kg</strong></div>
+          <div class="cart-metric"><span>กำลังไฟ / 1 ชิ้น</span><strong>${draw || '-'} W</strong></div>
+          <div class="cart-metric"><span>น้ำหนัก / 1 ชิ้น</span><strong>${rec.weight ?? '-'} kg</strong></div>
+          <div class="cart-metric"><span>กำลังไฟรวม</span><strong>${p.toFixed(0)} W</strong></div>
+          <div class="cart-metric"><span>น้ำหนักรวม</span><strong>${w.toFixed(2)} kg</strong></div>
           ${unitWh ? `<div class="cart-metric"><span>แบตในตัว</span><strong>${formatWh(unitWh)}</strong></div>` : ''}
           `}
         </div>
       </div>
       <div class="cart-item-side">
-        <label class="form-label small mb-1 print-hidden">Qty</label>
+        <label class="form-label small mb-1 print-hidden">จำนวน</label>
         <input type="number" min="1" value="${it.qty}" class="form-control form-control-sm qtyInput print-hidden" data-idx="${idx}">
-        <div class="cart-metric cart-side-metric print-hidden mt-2"><span>Total Amp @ ${voltage}V</span><strong>${currentTotal.toFixed(2)} A</strong></div>
+        <div class="cart-metric cart-side-metric print-hidden mt-2"><span>กระแสรวมที่ ${voltage}V</span><strong>${currentTotal.toFixed(2)} A</strong></div>
       </div>
     `;
     cart.appendChild(item);
@@ -429,7 +431,7 @@ function renderSet() {
                     <td>${idx + 1}</td>
                     <td>
                       <strong>${rec.brand || ''} ${rec.model || ''}</strong><br>
-                      <span class="small text-muted">${rec.category || '-'} · stock ${getStockCount(rec)}${srcItem ? ' · แหล่งจ่ายไฟ' : ''}</span>
+                      <span class="small text-muted"><span data-i18n-skip>${typeNameLabel(rec.category) || '-'}</span> · จำนวนในคลัง ${getStockCount(rec)}${srcItem ? ' · แหล่งจ่ายไฟ' : ''}</span>
                     </td>
                     <td>${it.qty}</td>
                     <td>${srcItem
@@ -497,8 +499,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         },
         {
           key: 'category', param: 'ptype', label: 'ประเภท', labelEn: 'Type', open: false,
-          values: uniq(fixtures.flatMap((it) => splitTagParts(it.category))).sort((a, b) => a.localeCompare(b))
-            .map((v) => ({ value: v, label: v })),
+          values: typeNameLabelList(uniq(fixtures.flatMap((it) => splitTagParts(it.category))).sort((a, b) => a.localeCompare(b))),
           maxShown: 8,
         },
         {
@@ -508,23 +509,23 @@ document.addEventListener('DOMContentLoaded', async () => {
           maxShown: 8,
         },
         {
-          key: 'wireless', param: 'wireless', label: 'Wireless', labelEn: 'Wireless', open: false,
+          key: 'wireless', param: 'wireless', label: 'ไร้สาย', labelEn: 'Wireless', open: false,
           values: [{ value: 'yes', label: 'มี', labelEn: 'Yes' },
             { value: 'crmx', label: 'CRMX', labelEn: 'CRMX' },
             { value: 'no', label: 'ไม่มี', labelEn: 'No' }],
         },
         {
-          key: 'color', param: 'color', label: 'Color Capability', labelEn: 'Color capability', open: false,
-          values: [{ value: 'rgb', label: 'RGB / Color', labelEn: 'RGB / Color' },
-            { value: 'bicolor', label: 'Bi-Color', labelEn: 'Bi-Color' }],
+          key: 'color', param: 'color', label: 'ความสามารถเรื่องสี', labelEn: 'Color capability', open: false,
+          values: [{ value: 'rgb', label: 'RGB / เปลี่ยนสีได้', labelEn: 'RGB / Color' },
+            { value: 'bicolor', label: 'สองอุณหภูมิสี (Bi-Color)', labelEn: 'Bi-Color' }],
         },
         {
           key: 'battery', param: 'battery', label: 'ใช้แบตเตอรี่', labelEn: 'Battery powered', open: false,
           values: [{ value: 'yes', label: 'มีแบตเตอรี่', labelEn: 'Has battery' }],
         },
         {
-          key: 'inStock', param: 'stock', label: 'มี stock', labelEn: 'In stock', open: false,
-          values: [{ value: 'yes', label: 'มี stock', labelEn: 'Stock recorded' }],
+          key: 'inStock', param: 'stock', label: 'มีจำนวนในคลัง', labelEn: 'In stock', open: false,
+          values: [{ value: 'yes', label: 'มีจำนวนในคลัง', labelEn: 'Stock recorded' }],
         },
         { key: 'maxWeight', param: 'w', type: 'number', label: 'น้ำหนักไม่เกิน', labelEn: 'Max weight',
           unit: 'kg', placeholder: 'เช่น 5', placeholderEn: 'e.g. 5' },

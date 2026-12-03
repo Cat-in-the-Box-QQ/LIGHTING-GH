@@ -24,7 +24,7 @@ function acCatManagerHtml(formId) {
 
 function accessoryEditorHtml(accessory = {}, formId = 'accessoryEditorForm', options = {}) {
   const isCreate = !!options.isCreate;
-  const title = options.title || (isCreate ? 'เพิ่ม Accessory ใหม่' : 'แก้ไข Accessory');
+  const title = options.title || (isCreate ? 'เพิ่มอุปกรณ์เสริมใหม่' : 'แก้ไขอุปกรณ์เสริม');
   const submitLabel = options.submitLabel || (isCreate ? 'เพิ่มรายการ' : 'บันทึก');
   const compatible = Array.isArray(accessory.compatibleWith) ? accessory.compatibleWith.join(', ') : '';
 
@@ -33,14 +33,14 @@ function accessoryEditorHtml(accessory = {}, formId = 'accessoryEditorForm', opt
       <h5 class="mb-3">${editorEscape(title)}</h5>
       <form id="${formId}">
         <div class="row g-3">
-          <div class="col-md-6"><label class="form-label small mb-0">Name</label><input class="form-control" name="name" value="${editorEscape(accessory.name || (isCreate ? 'New Accessory' : ''))}"></div>
-          <div class="col-md-6"><label class="form-label small mb-0">Brand</label><input class="form-control" name="brand" value="${editorEscape(accessory.brand)}"></div>
-          <div class="col-md-4"><label class="form-label small mb-0">Category</label><input class="form-control" name="category" value="${editorEscape(accessory.category || 'Accessory')}"></div>
+          <div class="col-md-6"><label class="form-label small mb-0">ชื่อ (name)</label><input class="form-control" name="name" value="${editorEscape(accessory.name || (isCreate ? 'อุปกรณ์เสริมรายการใหม่' : ''))}"></div>
+          <div class="col-md-6"><label class="form-label small mb-0">แบรนด์ (brand)</label><input class="form-control" name="brand" value="${editorEscape(accessory.brand)}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">ประเภท (category)</label><input class="form-control" name="category" value="${editorEscape(accessory.category || 'Accessory')}"></div>
           ${acCatFieldHtml(accessory.categoryKey)}
-          <div class="col-md-4"><label class="form-label small mb-0">Stock</label><input class="form-control" name="stock" value="${editorEscape(accessory.stock)}"></div>
-          <div class="col-md-4"><label class="form-label small mb-0">PDF Page</label><input type="number" class="form-control" name="pdfPage" value="${editorEscape(accessory.pdfPage ?? '')}"></div>
-          <div class="col-md-12"><label class="form-label small mb-0">Compatible Fixture IDs</label><input class="form-control" name="compatibleWith" value="${editorEscape(compatible)}"><div class="small text-muted mt-1">ใส่ id ของ fixture คั่นด้วย comma เช่น 28,29,30</div></div>
-          <div class="col-md-12"><label class="form-label small mb-0">Image</label><input class="form-control" name="image" value="${editorEscape(accessory.image)}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">จำนวนในคลัง (stock)</label><input class="form-control" name="stock" value="${editorEscape(accessory.stock)}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">หน้าในไฟล์ PDF (pdfPage)</label><input type="number" class="form-control" name="pdfPage" value="${editorEscape(accessory.pdfPage ?? '')}"></div>
+          <div class="col-md-12"><label class="form-label small mb-0">รหัสอุปกรณ์ที่ใช้ร่วมกัน (compatibleWith)</label><input class="form-control" name="compatibleWith" value="${editorEscape(compatible)}"><div class="small text-muted mt-1">ใส่รหัสของอุปกรณ์ คั่นด้วยจุลภาค เช่น 28,29,30</div></div>
+          <div class="col-md-12"><label class="form-label small mb-0">รูป (image)</label><input class="form-control" name="image" value="${editorEscape(accessory.image)}"></div>
         </div>
         ${acCatManagerHtml(formId)}
         <div class="d-flex gap-2 flex-wrap mt-3 align-items-center">

@@ -119,8 +119,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       },
       {
         key: 'category', param: 'ptype', label: 'ประเภท', labelEn: 'Type',
-        values: uniq(rows.flatMap((it) => splitTagParts(it.category))).sort((a, b) => a.localeCompare(b))
-          .map((v) => ({ value: v, label: v })),
+        values: typeNameLabelList(uniq(rows.flatMap((it) => splitTagParts(it.category))).sort((a, b) => a.localeCompare(b))),
         maxShown: 8,
       },
       {
@@ -130,8 +129,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         maxShown: 8,
       },
       {
-        key: 'hasAcc', param: 'acc', label: 'Accessories ผูกอยู่', labelEn: 'Linked accessories',
-        values: [{ value: 'yes', label: 'มี Accessories ผูกอยู่', labelEn: 'Has linked accessories' }],
+        key: 'hasAcc', param: 'acc', label: 'อุปกรณ์เสริมที่ผูกอยู่', labelEn: 'Linked accessories',
+        values: [{ value: 'yes', label: 'มีอุปกรณ์เสริมผูกอยู่', labelEn: 'Has linked accessories' }],
       },
       {
         key: 'noStockRecord', param: 'nostock', label: 'ข้อมูลไม่ครบ', labelEn: 'Missing data',
@@ -215,10 +214,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         <td>
           ${hasAccessories ? `<button class="btn btn-sm btn-outline-dark inventory-toggle" data-id="${f.id}">${isOpen ? '▾' : '▸'}</button>` : ''}
         </td>
-        <td>${f.brand}</td>
+        <td>${f.brand || '-'}</td>
         <td>
           <div><strong>${f.model}</strong></div>
-          <div class="small text-muted">${f.category || '-'} · ${itemCategoryLabel(f)}${f.stockNote ? ` · ${f.stockNote}` : ''}</div>
+          <div class="small text-muted"><span data-i18n-skip>${typeNameLabel(f.category) || '-'}</span> · ${itemCategoryLabel(f)}${f.stockNote ? ` · ${f.stockNote}` : ''}</div>
         </td>
         <td>${n.available}</td>
         <td>${n.reserved}</td>
@@ -243,7 +242,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   return `
                   <li>
                     <strong>${acc.name}</strong>
-                    <span class="text-muted">${acc.brand ? ` · ${acc.brand}` : ''}${acc.category ? ` · ${acc.category}` : ''}${acc.stock ? ` · stock ${acc.stock}` : ''}</span>
+                    <span class="text-muted">${acc.brand ? ` · ${acc.brand}` : ''}${acc.category ? ` · <span data-i18n-skip>${typeNameLabel(acc.category)}</span>` : ''}${acc.stock ? ` · จำนวน ${acc.stock}` : ''}</span>
                     ${accBooking ? `<span class="ms-2">${accBooking}</span>` : ''}
                   </li>
                 `;

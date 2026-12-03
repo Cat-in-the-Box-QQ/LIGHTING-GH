@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<title>Fixture Detail - Lighting GH</title>
+<title>รายละเอียดอุปกรณ์ - Lighting GH</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link href="css/style.css" rel="stylesheet">
@@ -15,13 +15,13 @@
   <div class="container">
     <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
     <div class="d-flex gap-3 flex-wrap">
-      <a class="nav-link text-light" href="index.html">Dashboard</a>
-      <a class="nav-link text-light" href="equipment.html">Equipment</a>
-      <a class="nav-link text-light" href="accessories.html">Accessories</a>
-      <a class="nav-link text-light" href="setbuilder.html">Set Builder</a>
-      <a class="nav-link text-light" href="inventory.html">Inventory</a>
-      <a class="nav-link text-light" href="booking.html">Booking</a>
-      <a class="nav-link text-light" href="admin.html">Sign in</a>
+      <a class="nav-link text-light" href="index.html">แดชบอร์ด</a>
+      <a class="nav-link text-light" href="equipment.html">อุปกรณ์</a>
+      <a class="nav-link text-light" href="accessories.html">อุปกรณ์เสริม</a>
+      <a class="nav-link text-light" href="setbuilder.html">จัดชุดอุปกรณ์</a>
+      <a class="nav-link text-light" href="inventory.html">สถานะสต็อก</a>
+      <a class="nav-link text-light" href="booking.html">จองอุปกรณ์</a>
+      <a class="nav-link text-light" href="admin.html">เข้าสู่ระบบ</a>
     </div>
   </div>
 </nav>
@@ -34,7 +34,7 @@
   <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" id="fixtureEditorModalTitle">แก้ไข Fixture</h5>
+        <h5 class="modal-title" id="fixtureEditorModalTitle">แก้ไขอุปกรณ์</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body" id="fixtureEditorModalBody"></div>
@@ -105,38 +105,38 @@ document.addEventListener("DOMContentLoaded", async () => {
             ${canBuild && hasSetOption(f) ? `<button id="addSetBtn" class="btn btn-outline-dark btn-sm">+ ชุด</button>` : ''}
             <span id="adminActionArea"></span>
           </div>
-          <div class="spec-row"><span>ID</span><span>${f.id}</span></div>
-          <div class="spec-row"><span>Group</span><span>${itemTypeLabel(f)}</span></div>
-          <div class="spec-row"><span>Stock</span><span>${stockLine}</span></div>
+          <div class="spec-row"><span>รหัส (ID)</span><span>${f.id}</span></div>
+          <div class="spec-row"><span>หมวดหมู่</span><span data-i18n-skip>${itemTypeLabel(f)}</span></div>
+          <div class="spec-row"><span>จำนวนในคลัง</span><span>${stockLine}</span></div>
         <div class="d-flex flex-wrap gap-1 mt-2">${badgesHtmlFromCommaList(f.category || '-', 'bg-dark')}</div>
         </div>
       </div>
       <div class="col-md-7">
         <h2>${f.brand} ${f.model}</h2>
         <div class="d-flex gap-2 flex-wrap mb-3">
-          <span class="badge bg-dark">${f.category || '-'}</span>
+          <span class="badge bg-dark" data-i18n-skip>${typeNameLabel(f.category) || '-'}</span>
           ${shortBadgeHtml(f.ip)}
           ${f.color ? shortBadgeHtml(f.color, colorBadgeClass) : ''}
-          ${f.hidden ? `<span class="badge bg-danger">Hidden</span>` : ''}
+          ${f.hidden ? `<span class="badge bg-danger">ถูกซ่อน</span>` : ''}
         </div>
 
-        ${specRowHtml(isSource ? 'Battery Capacity' : 'Power', powerSpecText(f), isAdminUnlocked() ? f.id : null, 'powerRaw')}
-        ${specRowHtml('Weight', f.weightRaw || (f.weight != null ? `${f.weight} kg` : '-'), isAdminUnlocked() ? f.id : null, 'weightRaw')}
+        ${specRowHtml(isSource ? 'ความจุแบตเตอรี่' : 'กำลังไฟ', powerSpecText(f), isAdminUnlocked() ? f.id : null, 'powerRaw')}
+        ${specRowHtml('น้ำหนัก', f.weightRaw || (f.weight != null ? `${f.weight} kg` : '-'), isAdminUnlocked() ? f.id : null, 'weightRaw')}
         ${isSource
-          ? '<div class="spec-row"><span>Current @ 220V</span><span class="small text-muted">-</span></div>'
-          : `<div class="spec-row"><span>Current @ 220V</span><span>${current220} A</span></div>`}
+          ? '<div class="spec-row"><span>กระแสที่ 220V</span><span class="small text-muted">-</span></div>'
+          : `<div class="spec-row"><span>กระแสที่ 220V</span><span>${current220} A</span></div>`}
         <div class="spec-row"><span>Lux</span><span>${f.lux || '-'}</span></div>
         <div class="spec-row"><span>Lumens</span><span>${f.lumens ?? '-'}</span></div>
-        <div class="spec-row"><span>Beam Angle</span><span>${f.beam || '-'}</span></div>
-        ${specRowHtml('Dimensions', f.dimensions || '-', isAdminUnlocked() ? f.id : null, 'dimensions')}
-        ${specRowHtml('Wireless Control', f.wireless || '-', isAdminUnlocked() ? f.id : null, 'wireless')}
-        <div class="spec-row"><span>White Light</span><span>${f.whiteLight || '-'}</span></div>
-        <div class="spec-row"><span>Color Light</span><span>${tagDetailHtml(f.color)}</span></div>
-        ${specRowHtml('Battery', f.battery || '-', isAdminUnlocked() ? f.id : null, 'battery')}
-        <div class="spec-row"><span>IP Rating</span><span>${tagDetailHtml(f.ip)}</span></div>
+        <div class="spec-row"><span>มุมลำแสง (Beam Angle)</span><span>${f.beam || '-'}</span></div>
+        ${specRowHtml('ขนาด', f.dimensions || '-', isAdminUnlocked() ? f.id : null, 'dimensions')}
+        ${specRowHtml('ควบคุมไร้สาย', f.wireless || '-', isAdminUnlocked() ? f.id : null, 'wireless')}
+        <div class="spec-row"><span>แสงขาว</span><span>${f.whiteLight || '-'}</span></div>
+        <div class="spec-row"><span>แสงสี</span><span>${tagDetailHtml(f.color)}</span></div>
+        ${specRowHtml('แบตเตอรี่', f.battery || '-', isAdminUnlocked() ? f.id : null, 'battery')}
+        <div class="spec-row"><span>ค่า IP (กันน้ำ/ฝุ่น)</span><span>${tagDetailHtml(f.ip)}</span></div>
 
         <div class="filter-panel mt-3">
-          <h5 class="mb-2">Accessories / อุปกรณ์เสริม</h5>
+          <h5 class="mb-2">อุปกรณ์เสริม</h5>
           ${Array.isArray(f.accessories) && f.accessories.length
             ? `<ul class="mb-0 small">${f.accessories.map((item) => `<li>${item}</li>`).join('')}</ul>`
             : `<div class="text-muted small">ไม่มีข้อมูลอุปกรณ์เสริม</div>`}
@@ -193,7 +193,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const editorModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('fixtureEditorModal'));
 
     function openEditor() {
-      document.getElementById('fixtureEditorModalTitle').textContent = `แก้ไข Fixture · ${current.brand} ${current.model}`;
+      document.getElementById('fixtureEditorModalTitle').textContent = `แก้ไขอุปกรณ์ · ${current.brand} ${current.model}`;
       document.getElementById('fixtureEditorModalBody').innerHTML = fixtureEditorHtml(DB.getById(id), 'detailFixtureEditor');
       bindFixtureEditor('detailFixtureEditor', Number(id), async () => {
         await Promise.all([DB.load(), AccessoryStore.load(), VerificationStore.load()]);

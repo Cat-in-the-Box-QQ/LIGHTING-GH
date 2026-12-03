@@ -376,7 +376,7 @@ console.log('\n[12] ยังไม่ sign in -> ไม่ให้กรอก
   await sbx.win.BookingForm.open({ date: '2026-11-20' });
   const body = bodyHtmlOf(sbx);
   const foot = footHtmlOf(sbx);
-  ok('บอกว่าต้อง sign in', body.includes('ต้อง <strong>sign in</strong> ก่อนจองอุปกรณ์'));
+  ok('บอกว่าต้องเข้าสู่ระบบ', body.includes('ต้อง <strong>เข้าสู่ระบบ</strong> ก่อนจองอุปกรณ์'));
   ok('มีลิงก์ไปหน้า sign in', body.includes('href="admin.html"'));
   ok('ปุ่มบันทึกถูก disable', /data-bk="submit"[^>]*disabled/.test(foot));
   ok('ช่องกรอกถูก disable ทั้งหมด', (body.match(/disabled>/g) || []).length >= 4, String((body.match(/disabled>/g) || []).length));
@@ -466,7 +466,8 @@ console.log('\n[18] admin จองย้อนหลังได้ (ตาม�
   await sbx.win.BookingForm.open({ date: '2026-11-01', items: [{ itemType: 'accessory', itemId: 3, quantity: 1 }] });
   const body = bodyHtmlOf(sbx);
   ok('ช่องวันที่ไม่ใส่ min ให้ admin', !body.includes(`min="${TODAY}"`), body.match(/data-bk="date"[^>]*/)?.[0]);
-  ok('บอกว่าสิทธิ์ admin จองย้อนหลังได้', body.includes('สิทธิ์ admin จองย้อนหลังได้'));
+  ok('บอกว่าสิทธิ์ admin จองย้อนหลังได้', body.includes('สิทธิ์ผู้ดูแลระบบ (admin) จองย้อนหลังได้'),
+    (body.match(/bk-who-note[^<]*</) || [body.slice(0, 120)])[0]);
   sbx.doc.body.children[0].fire('input', { target: { getAttribute: (k) => ({ 'data-bk': 'job' }[k] ?? null), value: 'บันทึกย้อนหลัง', tagName: 'INPUT' } });
   click(sbx, 'submit');
   await new Promise((r) => global.setTimeout(r, 5));
