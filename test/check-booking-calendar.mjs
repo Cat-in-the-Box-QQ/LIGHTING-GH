@@ -397,6 +397,7 @@ const yearGrid = document.getElementById('calYearGrid');
 const yearHtml = yearGrid.innerHTML;
 ok('มี 12 เดือนย่อ', (yearHtml.match(/cal-mini-head/g) || []).length === 12, String((yearHtml.match(/cal-mini-head/g) || []).length));
 ok('เวทีประตูหมุนถูกซ่อนในมุมมองปี', document.getElementById('calTrack').hidden === true);
+ok('สลับเป็นมุมมองปีแล้ว cal-stage-main ก็ยังไม่หลุดจาก #calGrid', document.getElementById('calGrid').className.includes('cal-stage-main'), document.getElementById('calGrid').className);
 ok('แผงปีไม่ถูกซ่อน', yearGrid.hidden === false);
 ok('ปุ่มเปิดเดือนจากภาพรวมมีครบ 12 เดือน', (yearHtml.match(/data-cal-action="open-month"/g) || []).length === 12);
 ok('ช่องวันในภาพรวมเป็นแบบย่อ', yearHtml.includes('cal-day-mini'));
@@ -672,8 +673,16 @@ ok('มุมมองปีไม่ถูกซ่อน', document.getElement
 Cal.setView('month');
 
 console.log('\n[21] CSS ของแถบเลื่อน — จุดที่ทำให้รางเลื่อนพังได้');
-ok('.cal-stage-main มี min-width:0 (ไม่งั้น flex ดันรางล้นจอ)', /\.cal-stage-main\s*\{[\s\S]*?min-width:\s*0/.test(cssSrc));
+ok('กรอบปฏิทินมี min-width:0 (ไม่งั้น flex ดันเวทีล้นจอ)', /\.cal-stage-main,[\s\S]{0,40}?\.cal-grid-wrap\s*\{[\s\S]*?min-width:\s*0/.test(cssSrc));
+// บั๊กจริง: JS เขียน className ของ #calGrid ใหม่ทุกครั้งที่เรนเดอร์ แล้วทำ cal-stage-main หลุด
+// สมัยเป็นรางเลื่อนยังพอมี "ความกว้างจากเนื้อหา" อยู่ จึงไม่เห็นพัง
+// พอเป็นประตูหมุน (แผงทุกใบลอย absolute) ความกว้างยุบเหลือ 0 -> overflow:hidden ตัดหายทั้งแผง
+ok('กติกาความกว้างผูกกับ .cal-grid-wrap ด้วย (กัน JS เขียน className ทับแล้วคลาสนั้นหลุด)', /\.cal-grid-wrap\s*\{[\s\S]*?flex:\s*1 1 auto/.test(cssSrc) && /\.cal-grid-wrap\s*\{[\s\S]*?min-width:\s*0/.test(cssSrc));
+ok('เรนเดอร์มุมมองเดือนแล้ว cal-stage-main ยังอยู่บน #calGrid', document.getElementById('calGrid').className.includes('cal-stage-main'), document.getElementById('calGrid').className);
 ok('เวทีไม่มีแถบเลื่อนแนวนอน (overflow hidden → หน้าเว็บไม่เลื่อนตาม)', /\.cal-carousel\s*\{[\s\S]*?overflow:\s*hidden/.test(cssSrc));
+ok('ความสูงสำรองใน CSS พอสำหรับเดือน 6 แถว (JS วัดไม่ได้ก็ยังเห็นครบ)', /\.cal-carousel\s*\{[\s\S]*?min-height:\s*3[2-9]\dpx/.test(cssSrc));
+ok('วัดความสูงเวทีใหม่เมื่อย่อ/ขยายจอหรือหมุนเครื่อง', /window\.addEventListener\('resize'[\s\S]{0,120}?'orientationchange'/.test(calSrc));
+ok('วัดความสูงเวทีใหม่เมื่อฟอนต์โหลดเสร็จ (ไม่งั้นแถวขยายแล้วโดนตัด)', /document\.fonts\.ready[\s\S]{0,80}?sizeStage/.test(calSrc));
 ok('เลิกใช้รางเลื่อนแบบ scroll-snap แล้ว (ประตูหมุนไม่ได้เลื่อน scrollLeft)', !/scroll-snap/.test(calCss));
 ok('เวทีไม่กว้างเกินกรอบ (position: relative + ไม่มี width เกิน 100%)', /\.cal-carousel\s*\{[\s\S]*?position:\s*relative/.test(cssSrc));
 ok('ลูกศรไม่หดเมื่อจอแคบ (flex: 0 0 auto)', /\.cal-nav-arrow\s*\{[\s\S]*?flex:\s*0 0 auto/.test(cssSrc));

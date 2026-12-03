@@ -704,7 +704,13 @@ const BookingCalendar = (() => {
 
     track.hidden = state.view !== 'month' || !hasData;
     yearGrid.hidden = state.view !== 'year' || !hasData;
-    wrap.className = `cal-grid-wrap cal-view-${state.view}`;
+    // ⚠ ต้องคง cal-stage-main ไว้เสมอ
+    // เดิมบรรทัดนี้เขียน className ทับทั้งดุ้น ทำให้ cal-stage-main (ที่มีอยู่ใน booking.html)
+    // หลุดออกตั้งแต่เรนเดอร์แรก → #calGrid กลายเป็น flex item ที่ไม่มี flex:1 1 auto
+    // สมัยยังเป็นรางเลื่อน 12 แผง มันยังมี "ความกว้างจากเนื้อหา" อยู่ จึงไม่เห็นความผิดปกติ
+    // แต่พอเปลี่ยนเป็นประตูหมุน แผงทุกใบลอย absolute → เนื้อหาไม่กินที่ → ความกว้างยุบเหลือ 0
+    // แล้ว overflow:hidden ของเวทีก็ตัดทุกอย่างทิ้ง = ปฏิทินหายไปทั้งแผง
+    wrap.className = `cal-grid-wrap cal-view-${state.view} cal-stage-main`;
 
     if (!hasData) { track.innerHTML = ''; yearGrid.innerHTML = ''; return; }
     if (state.view === 'month') {
@@ -1139,6 +1145,21 @@ const BookingCalendar = (() => {
     on('calNextMonth', 'click', () => step(1));
     on('calToday', 'click', () => goToday());
     on('calJump', 'change', (e) => goTo(e.target.value));
+
+    // ---- วัดความสูงเวทีใหม่เมื่อขนาดจอหรือฟอนต์เปลี่ยน ----
+    // แผงเดือนทุกใบลอย absolute เวทีจึงไม่มีความสูงจากเนื้อหา ต้องวัดจากแผงกลางเอง
+    // แต่หมุนจอโทรศัพท์ / ย่อขยายหน้าต่าง / ฟอนต์ไทยโหลดเสร็จ ล้วนทำให้แผงสูงขึ้นหรือเตี้ยลง
+    // ถ้าวัดครั้งเดียวตอนเรนเดอร์ เดือนที่มี 6 แถวจะถูกล้นแล้วโดน overflow:hidden ตัดแถวล่างหาย
+    let sizeTimer = null;
+    const scheduleSize = () => { clearTimeout(sizeTimer); sizeTimer = setTimeout(sizeStage, 120); };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', scheduleSize);
+      window.addEventListener('orientationchange', scheduleSize);
+    }
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready
+      && typeof document.fonts.ready.then === 'function') {
+      document.fonts.ready.then(() => sizeStage()).catch(() => { /* ไม่เป็นไร */ });
+    }
 
     document.querySelectorAll('[data-cal-source]').forEach((btn) => {
       btn.addEventListener('click', () => {

@@ -216,6 +216,13 @@ console.log('\n[3] ประตูหมุนในเบราว์เซอ�
 
   const track = w.document.getElementById('calTrack');
   const panes = track.querySelectorAll('.cal-pane');
+  // บั๊กจริงที่เคยทำให้ "ปฏิทินไม่แสดง": JS เขียน className ของ #calGrid ทับทั้งดุ้นทุกครั้งที่เรนเดอร์
+  // ทำให้ cal-stage-main หลุด -> flex item ไม่มี flex:1 1 auto -> พอแผงเดือนลอย absolute หมด
+  // ความกว้างของกรอบจึงยุบเหลือ 0 แล้ว overflow:hidden ของเวทีก็ตัดหายทั้งแผง (jsdom ไม่มีการจัด
+  // เลย์เอาต์จึงตรวจความกว้างไม่ได้ แต่ตรวจได้ว่าคลาสยังอยู่ ซึ่งคือต้นเหตุ)
+  ok('#calGrid ยังเก็บ cal-stage-main ไว้หลังเรนเดอร์ (ไม่งั้นความกว้างยุบเหลือ 0 → ปฏิทินหายไปทั้งแผง)',
+    w.document.getElementById('calGrid').className.includes('cal-stage-main'),
+    w.document.getElementById('calGrid').className);
   const byPos = (p) => track.querySelector(`.cal-pane[data-pos="${p}"]`);
   ok('เวทีมี 5 แผง = เห็นจริง 3 เดือน + 2 เดือนรอนอกเวที', panes.length === 5, String(panes.length));
   ok('ทุกแผงเข้าช่องจริงหลังจบจังหวะหมุน', [...panes].every((p) => p.getAttribute('data-pos') === p.getAttribute('data-slot')),
@@ -268,6 +275,17 @@ console.log('\n[3] ประตูหมุนในเบราว์เซอ�
   w.document.getElementById('calToday').click();
   await settle(200);
   ok('กด "วันนี้" แล้วกลับเดือนปัจจุบัน', Cal._state.anchorISO === w.BookingCalendar._helpers.todayISO(), Cal._state.anchorISO);
+
+  // สลับมุมมองไปมาแล้วคลาสจัดเลย์เอาต์ต้องไม่หลุด (เรนเดอร์ทุกครั้งเขียน className ใหม่)
+  Cal.setView('year');
+  await settle(120);
+  ok('มุมมองปี: cal-stage-main ยังอยู่', w.document.getElementById('calGrid').className.includes('cal-stage-main'), w.document.getElementById('calGrid').className);
+  Cal.setView('month');
+  await settle(120);
+  ok('กลับมามุมมองเดือน: cal-stage-main ยังอยู่ + เวทีกลับมาแสดง', w.document.getElementById('calGrid').className.includes('cal-stage-main')
+    && w.document.getElementById('calTrack').hidden === false
+    && w.document.getElementById('calTrack').querySelectorAll('.cal-pane').length === 5,
+    w.document.getElementById('calGrid').className);
 
   // เลือกวันในแผงกลาง → แผงใบงานต้องโผล่
   const dayBtn = byPos('0').querySelector('.cal-day[data-cal-action="select"]:not(.is-blank)');

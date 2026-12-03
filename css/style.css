@@ -922,9 +922,13 @@ footer {
 /* ---- ลูกศรเลื่อนข้างปฏิทิน ------------------------------------------------ */
 .cal-stage { display: flex; align-items: stretch; gap: 6px; }
 
-.cal-stage-main {
-  flex: 1 1 auto;
-  min-width: 0;          /* สำคัญ: ไม่งั้น flex จะดันรางเลื่อนให้ล้นจอแทนที่จะเลื่อน */
+.cal-stage-main,
+.cal-grid-wrap {
+  flex: 1 1 auto;        /* กินความกว้างที่เหลือจากลูกศรสองข้าง */
+  min-width: 0;          /* สำคัญ: ไม่งั้น flex จะดันเวทีให้ล้นจอ */
+  /* ผูกไว้กับ .cal-grid-wrap ด้วย เพราะ JS เขียน className ของ #calGrid ใหม่ทุกครั้งที่เรนเดอร์
+     ถ้าผูกกับ .cal-stage-main อย่างเดียว แล้วคลาสนั้นหลุด = ความกว้างยุบเหลือ 0
+     และประตูหมุน (ที่แผงทุกใบลอย absolute) จะหายวูบไปทั้งแผง */
 }
 
 .cal-nav-arrow {
@@ -972,7 +976,9 @@ footer {
    ลำดับซ้อนหน้า/หลังจึงคุมด้วย z-index ชัด ๆ ไม่พึ่งความลึก 3 มิติ */
 .cal-carousel {
   position: relative;
-  min-height: 240px;          /* ตัวสำรองก่อน JS วัดความสูงแผงกลางมาตั้งให้ */
+  /* ตัวสำรองก่อน JS วัดความสูงแผงกลางมาตั้งให้ — ต้องพอสำหรับเดือนที่มี 6 แถว
+     ไม่งั้นถ้า JS วัดไม่ได้ (หรือฟอนต์ยังมาไม่ครบ) แถวล่างสุดจะโดน overflow:hidden ตัดหาย */
+  min-height: 340px;
   overflow: hidden;           /* ตัดแผงที่อยู่นอกเวทีทิ้ง → ไม่เกิดแถบเลื่อนแนวนอนทั้งหน้า */
   perspective: 1400px;
   perspective-origin: 50% 46%;
@@ -1467,7 +1473,7 @@ footer {
 @media (max-width: 767.98px) {
   /* จอเล็ก: แผงกลางกิน 84% ของเวที เหลือที่ให้เห็นแผงข้างโผล่มาคนละนิด */
   .cal-pane { width: min(84%, 460px); padding: 6px; }
-  .cal-carousel { min-height: 220px; perspective: 900px; }
+  .cal-carousel { min-height: 320px; perspective: 900px; }
   .cal-pane[data-slot="-1"] { --x: -55%; --ry: 30deg; --s: .78; }
   .cal-pane[data-slot="1"]  { --x: 55%;  --ry: -30deg; --s: .78; }
   .cal-pane[data-slot="-2"] { --x: -92%; --s: .66; }
