@@ -13,6 +13,7 @@ const suites = [
   ['Booking calendar (ปฏิทินจอง — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-calendar.mjs'],
   ['Booking form (ฟอร์มสร้างใบจองจริง — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-form.mjs'],
   ['Booking admin (แผงจัดการใบจองของ admin — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-admin.mjs'],
+  ['สลับภาษา TH/EN (js/i18n.js — พจนานุกรม + ตัวเดิน DOM)', 'check-i18n.mjs'],
 ];
 
 let failed = 0;

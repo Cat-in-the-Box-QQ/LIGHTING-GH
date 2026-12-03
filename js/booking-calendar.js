@@ -32,6 +32,16 @@ const BookingCalendar = (() => {
   const TH_DOW_SHORT = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
   const TH_DOW_LONG = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 
+  // โหมดอังกฤษ (js/i18n.js): ชื่อเดือน/วันเป็นอังกฤษ และปีต้องเป็น ค.ศ. ไม่ใช่ พ.ศ.
+  // ถ้า I18N ยังไม่โหลด (เช่นตอนรันชุดตรวจ) ให้ใช้ค่าไทยเดิมเสมอ — หน้าจอต้องไม่พัง
+  const i18n = () => ((typeof window !== 'undefined' && window.I18N) || null);
+  const EN_DOW_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  function yy(ceYear) { const i = i18n(); return i ? i.yearOf(ceYear) : Number(ceYear) + 543; }
+  function monLong(m) { const i = i18n(); return i ? i.monthLong(m) : (TH_MONTHS_LONG[m] || ''); }
+  function monShort(m) { const i = i18n(); return i ? i.monthShort(m) : (TH_MONTHS_SHORT[m] || ''); }
+  function dowLongOf(d) { const i = i18n(); return i ? i.dowLong(d) : (TH_DOW_LONG[d] || ''); }
+  function dowShortList() { const i = i18n(); return (i && i.isEn()) ? EN_DOW_SHORT : TH_DOW_SHORT; }
+
   const STATUS_LABEL = {
     reserved: 'จองไว้',
     checked_out: 'จ่ายออกแล้ว',
@@ -92,19 +102,19 @@ const BookingCalendar = (() => {
   }
 
   // พ.ศ. = ค.ศ. + 543 (ไม่ใช้ Intl เพราะผลลัพธ์ขึ้นกับ locale ของเครื่องผู้ใช้)
-  function thYear(iso) { return splitISO(iso).y + 543; }
+  function thYear(iso) { return yy(splitISO(iso).y); }
 
   function thDateLong(iso) {
     const p = splitISO(iso);
-    return `${TH_DOW_LONG[dateOf(iso).getDay()]} ${p.d} ${TH_MONTHS_LONG[p.m]} ${p.y + 543}`;
+    return `${dowLongOf(dateOf(iso).getDay())} ${p.d} ${monLong(p.m)} ${yy(p.y)}`;
   }
 
   function thDateShort(iso) {
     const p = splitISO(iso);
-    return `${p.d} ${TH_MONTHS_SHORT[p.m]}`;
+    return `${p.d} ${monShort(p.m)}`;
   }
 
-  function monthLabel(year, month0) { return `${TH_MONTHS_LONG[month0]} ${year + 543}`; }
+  function monthLabel(year, month0) { return `${monLong(month0)} ${yy(year)}`; }
 
   // ---- สีของคนจอง (ถาวรต่อคน) ----------------------------------------------
   function hashString(text) {
@@ -355,7 +365,7 @@ const BookingCalendar = (() => {
   // ---- เรนเดอร์: แถบเครื่องมือ --------------------------------------------
   function rangeTitle() {
     const p = splitISO(state.anchorISO);
-    if (state.view === 'year') return `ภาพรวมปี ${p.y + 543}`;
+    if (state.view === 'year') return `ภาพรวมปี ${yy(p.y)}`;
     return monthLabel(p.y, p.m);
   }
 
@@ -410,10 +420,10 @@ const BookingCalendar = (() => {
 
     const prevP = splitISO(addMonths(state.anchorISO, -1));
     const nextP = splitISO(addMonths(state.anchorISO, 1));
-    prev.innerHTML = `<span class="cal-arrow">‹</span><span class="cal-arrow-label">${escapeHtml(TH_MONTHS_SHORT[prevP.m])}<small>${prevP.y + 543}</small></span>`;
-    next.innerHTML = `<span class="cal-arrow-label">${escapeHtml(TH_MONTHS_SHORT[nextP.m])}<small>${nextP.y + 543}</small></span><span class="cal-arrow">›</span>`;
-    prev.setAttribute('aria-label', `เดือน${TH_MONTHS_LONG[prevP.m]} ${prevP.y + 543}`);
-    next.setAttribute('aria-label', `เดือน${TH_MONTHS_LONG[nextP.m]} ${nextP.y + 543}`);
+    prev.innerHTML = `<span class="cal-arrow">‹</span><span class="cal-arrow-label">${escapeHtml(monShort(prevP.m))}<small>${yy(prevP.y)}</small></span>`;
+    next.innerHTML = `<span class="cal-arrow-label">${escapeHtml(monShort(nextP.m))}<small>${yy(nextP.y)}</small></span><span class="cal-arrow">›</span>`;
+    prev.setAttribute('aria-label', `เดือน${monLong(prevP.m)} ${yy(prevP.y)}`);
+    next.setAttribute('aria-label', `เดือน${monLong(nextP.m)} ${yy(nextP.y)}`);
     prev.title = `${monthLabel(prevP.y, prevP.m)} (←)`;
     next.title = `${monthLabel(nextP.y, nextP.m)} (→)`;
   }
@@ -578,12 +588,12 @@ const BookingCalendar = (() => {
     return `
       <section class="cal-pane" data-month="${month0}" data-year="${year}" aria-label="${escapeHtml(monthLabel(year, month0))}">
         <header class="cal-pane-head">
-          <span class="cal-pane-month">${escapeHtml(TH_MONTHS_LONG[month0])}</span>
-          <span class="cal-pane-year">${year + 543}</span>
+          <span class="cal-pane-month">${escapeHtml(monLong(month0))}</span>
+          <span class="cal-pane-year">${yy(year)}</span>
           <span class="cal-pane-count">${bookedDays ? `มีจอง ${bookedDays} วัน` : 'ว่างทั้งเดือน'}</span>
         </header>
         <div class="cal-dow-row">
-          ${TH_DOW_SHORT.map((d) => `<span>${escapeHtml(d)}</span>`).join('')}
+          ${dowShortList().map((d) => `<span>${escapeHtml(d)}</span>`).join('')}
         </div>
         <div class="cal-pane-grid">${cells.join('')}</div>
       </section>`;
@@ -616,13 +626,13 @@ const BookingCalendar = (() => {
       blocks.push(`
         <div class="cal-mini">
           <div class="cal-mini-head">
-            <span class="cal-mini-month">${escapeHtml(TH_MONTHS_SHORT[m])}</span>
-            <span class="cal-mini-year">${year + 543}</span>
+            <span class="cal-mini-month">${escapeHtml(monShort(m))}</span>
+            <span class="cal-mini-year">${yy(year)}</span>
             <button type="button" class="cal-mini-open" data-cal-action="open-month" data-month="${m}" data-year="${year}"
               title="เปิดดู ${escapeHtml(monthLabel(year, m))} แบบเต็ม">${bookedDays ? `${bookedDays} วัน` : 'ว่าง'}</button>
           </div>
           <div class="cal-mini-dow">
-            ${TH_DOW_SHORT.map((d) => `<span>${escapeHtml(d)}</span>`).join('')}
+            ${dowShortList().map((d) => `<span>${escapeHtml(d)}</span>`).join('')}
           </div>
           <div class="cal-mini-grid">${cells.join('')}</div>
         </div>`);
@@ -630,7 +640,7 @@ const BookingCalendar = (() => {
 
     return `
       <div class="cal-year-hint">
-        ภาพรวมทั้งปี ${year + 543} — แต่ละช่องคือหนึ่งวัน สีคือคนจอง
+        ภาพรวมทั้งปี ${yy(year)} — แต่ละช่องคือหนึ่งวัน สีคือคนจอง
         กดปุ่มเดือนมุมขวาบนของช่องเพื่อดูเดือนนั้นแบบเต็ม หรือกดวันที่เพื่อดูใบงาน
       </div>
       ${blocks.join('')}`;

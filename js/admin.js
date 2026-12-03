@@ -372,6 +372,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         bookBtn.textContent = 'จอง';
         bookBtn.title = 'ไปที่ปฏิทินจอง — กดวันที่ แล้วกด "จองของวันนี้" เพื่อสร้างใบจองในชื่อของคุณ';
         tdBook.appendChild(bookBtn);
+
+        // admin มีลิงก์ที่สองไว้ดูหน้าจอง "อย่างที่สมาชิกเห็น"
+        // (ธง as=member ทำให้ js/booking-form.js ตัดสิทธิ์จองย้อนหลังของ admin ออก
+        //  จึงเห็นทั้งหน้าจอและกติกาตรงกับที่ crew เจอจริง — ใช้ตรวจงานได้โดยไม่หลุดสิทธิ์)
+        // crew ไม่ต้องมีลิงก์นี้ เพราะหน้าจองที่เขาเห็นเป็นแบบสมาชิกอยู่แล้ว
+        if (viewerIsAdmin) {
+          const asMemberBtn = document.createElement('a');
+          asMemberBtn.className = 'btn btn-outline-secondary btn-sm';
+          asMemberBtn.href = 'booking.html?source=live&as=member';
+          asMemberBtn.textContent = 'ดูแบบสมาชิก';
+          asMemberBtn.title = 'เปิดหน้าจองอย่างที่สิทธิ์ crew เห็น — รวมการจองย้อนหลังที่ถูกปิดไว้';
+          tdBook.appendChild(asMemberBtn);
+        }
       } else {
         // แถวของคนอื่นไม่ใช่ของที่จะกดจองแทน
         tdBook.textContent = '—';

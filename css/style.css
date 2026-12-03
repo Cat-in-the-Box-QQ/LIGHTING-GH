@@ -2138,3 +2138,94 @@ body.bk-open { overflow: hidden; }
   .bkad-table { font-size: .8rem; }
   .bkad-table th, .bkad-table td { padding: 6px; }
 }
+
+
+/* ==========================================================================
+   ปุ่มสลับภาษา ไทย <-> อังกฤษ (js/i18n.js) — อยู่ขวาสุดของจอทุกหน้า
+   --------------------------------------------------------------------------
+   ติดขอบขวาแบบ "หูจับ" จึงไม่ทับ navbar และไม่บังเนื้อหา
+   ธงวาดเป็น SVG ในตัว ไม่พึ่งไฟล์รูป และไม่พึ่ง emoji (บางแพลตฟอร์มไม่แสดงธง)
+   ========================================================================== */
+
+.lang-toggle {
+  position: fixed;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  z-index: 1080;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 9px 8px 10px;
+  border: 1px solid var(--line);
+  border-right: 0;
+  border-radius: 10px 0 0 10px;
+  background: #fff;
+  box-shadow: -2px 2px 10px rgba(15, 23, 42, .16);
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1;
+}
+
+.lang-toggle:hover { border-color: var(--brand-accent); background: #fffdf6; }
+
+.lang-toggle:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+
+.lang-toggle .lang-flag {
+  width: 24px;
+  height: 12px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .22);
+  display: block;
+  flex: 0 0 auto;
+}
+
+.lang-toggle .lang-code {
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  color: #212529;
+}
+
+.lang-toggle[data-lang="en"] .lang-code { letter-spacing: .02em; }
+
+@media (max-width: 575.98px) {
+  /* จอเล็ก: ย้ายไปมุมบนขวาแทน เพื่อไม่บังรายการในตาราง */
+  .lang-toggle {
+    top: 62px;
+    transform: none;
+    padding: 6px 8px;
+  }
+  .lang-toggle .lang-flag { width: 20px; height: 10px; }
+  .lang-toggle .lang-code { font-size: .72rem; }
+}
+
+@media print {
+  .lang-toggle { display: none !important; }
+}
+
+
+/* ==========================================================================
+   ป้าย "โหมดดูแบบสมาชิก" บนหน้า booking.html (?as=member)
+   ========================================================================== */
+
+.bk-member-view {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border: 1px solid var(--brand-accent);
+  border-left: 4px solid var(--brand-accent);
+  border-radius: 10px;
+  background: #fffdf6;
+  padding: 10px 13px;
+  margin-bottom: 12px;
+}
+
+.bk-member-view[hidden] { display: none; }
+
+.bk-member-view-text { font-size: .86rem; color: #343a40; flex: 1 1 320px; min-width: 0; }

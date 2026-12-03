@@ -82,6 +82,9 @@ const BookingAdmin = (() => {
   function thDateShort(iso) {
     const p = String(iso || '').split('-').map(Number);
     if (p.length !== 3 || p.some((n) => !Number.isFinite(n))) return iso || '';
+    // โหมดอังกฤษต้องได้ "13 Nov 26" (ค.ศ.) ไม่ใช่ "13 พ.ย. 69" (พ.ศ.)
+    const I = (typeof window !== 'undefined' && window.I18N) || null;
+    if (I) return I.formatDate(iso, 'shortYear');
     return `${p[2]} ${THAI_MONTHS[p[1] - 1]} ${String(p[0] + 543).slice(-2)}`;
   }
 

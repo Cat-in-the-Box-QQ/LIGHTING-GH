@@ -572,6 +572,37 @@ console.log('\n[22] หน้า Inventory ต้องบอกว่าตั�
   ok('ลิงก์นั้นมี title อธิบายว่าไปทำอะไร', /title="[^"]*ปฏิทินจอง[^"]*"[^>]*>ดูคิวล่วงหน้า</.test(inv));
 }
 
+console.log('\n[23] โหมดดูหน้าจองแบบสมาชิก (booking.html?as=member) — admin ต้องเจอกติกาเดียวกับ crew');
+{
+  // ปกติ: admin จองย้อนหลังได้ (§18 ตรวจไว้แล้ว)
+  // โหมดนี้ต้องตัดสิทธิ์นั้นออก เพราะจุดประสงค์คือ "ให้เห็นสิ่งที่สมาชิกเจอจริง"
+  const sbx = makeSandbox({ role: 'admin' });
+  sbx.win.BookingMemberView = true;
+  await sbx.win.BookingForm.open({ date: '2026-11-01', items: [{ itemType: 'accessory', itemId: 3, quantity: 1 }] });
+  const body = bodyHtmlOf(sbx);
+  ok('โหมดสมาชิก: ช่องวันที่ใส่ min = วันนี้ เหมือนของ crew', body.includes(`min="${TODAY}"`), body.match(/data-bk="date"[^>]*/)?.[0]);
+  ok('โหมดสมาชิก: ไม่บอกว่า admin จองย้อนหลังได้', !body.includes('สิทธิ์ admin จองย้อนหลังได้'));
+  ok('โหมดสมาชิก: บอกผู้ใช้ว่ากำลังดูแบบสมาชิกอยู่', body.includes('โหมดดูแบบสมาชิก'), body.slice(0, 0));
+
+  sbx.doc.body.children[0].fire('input', { target: { getAttribute: (k) => ({ 'data-bk': 'job' }[k] ?? null), value: 'งานย้อนหลัง', tagName: 'INPUT' } });
+  click(sbx, 'submit');
+  await new Promise((r) => global.setTimeout(r, 5));
+  ok('โหมดสมาชิก: admin บันทึกย้อนหลังไม่ได้ (ไม่ยิง rpc เลย)', sbx.rpcCalls.length === 0, JSON.stringify(sbx.rpcCalls.map((c) => c.args)));
+  ok('โหมดสมาชิก: บอกเหตุผลตรง ๆ ว่าวันนี้คือวันไหน', /จองย้อนหลังไม่ได้/.test(bodyHtmlOf(sbx)), bodyHtmlOf(sbx).slice(0, 0));
+
+  // ถอดธงออก -> กลับเป็นสิทธิ์ admin เต็มเหมือนเดิม (ธงต้องไม่ค้าง)
+  const sbx2 = makeSandbox({ role: 'admin' });
+  await sbx2.win.BookingForm.open({ date: '2026-11-01', items: [{ itemType: 'accessory', itemId: 3, quantity: 1 }] });
+  ok('ไม่มีธง: admin ยังจองย้อนหลังได้ตามเดิม', !bodyHtmlOf(sbx2).includes(`min="${TODAY}"`));
+
+  // crew ต้องไม่ได้รับผลกระทบจากธงนี้ (เขาเป็นสมาชิกอยู่แล้ว)
+  const sbx3 = makeSandbox({ role: 'crew' });
+  sbx3.win.BookingMemberView = true;
+  await sbx3.win.BookingForm.open({ items: [{ itemType: 'accessory', itemId: 3, quantity: 1 }] });
+  ok('crew ในโหมดสมาชิก: ยังบังคับ min = วันนี้เหมือนเดิม', bodyHtmlOf(sbx3).includes(`min="${TODAY}"`));
+  ok('crew ในโหมดสมาชิก: ไม่โผล่ข้อความเรื่องสิทธิ์ admin', !bodyHtmlOf(sbx3).includes('สิทธิ์ admin'));
+}
+
 // ---------------------------------------------------------------------------
 console.log(`\nผ่าน ${pass} ข้อ`);
 if (fails.length) {

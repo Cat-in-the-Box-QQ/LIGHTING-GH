@@ -8,6 +8,9 @@
 <link href="css/style.css" rel="stylesheet">
 </head>
 <body>
+<!-- ปุ่มสลับภาษา ไทย <-> อังกฤษ (ขวาสุดของจอ) — js/i18n.js เติมธงและรหัสภาษาให้
+     hidden ไว้ก่อน เพื่อไม่ให้โผล่เป็นกล่องว่างตอนสคริปต์ยังไม่รัน -->
+<button id="langToggle" class="lang-toggle" type="button" data-i18n-skip hidden></button>
 <nav class="navbar navbar-dark bg-dark mb-4">
   <div class="container-fluid px-3 px-lg-4">
     <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
@@ -24,6 +27,16 @@
 </nav>
 
 <div class="container-fluid px-3 px-lg-4 pb-5">
+
+  <!-- โหมดที่ admin ขอดูหน้าจอง "อย่างที่สมาชิกเห็น" (booking.html?as=member)
+       ซ่อนไว้เสมอจนกว่าสคริปต์ท้ายหน้าจะอ่านเจอพารามิเตอร์ -->
+  <div id="memberViewBanner" class="bk-member-view" hidden>
+    <div class="bk-member-view-text">
+      <strong>โหมดดูแบบสมาชิก</strong> — กำลังเห็นว่าสิทธิ์ <strong>crew</strong> เห็นอะไร
+      รวมถึงการจองย้อนหลังที่ถูกปิด (บัญชีนี้เป็น admin จึงจองย้อนหลังได้ตามปกติในโหมดเดิม)
+    </div>
+    <a class="btn btn-sm btn-outline-dark" href="booking.html" title="ออกจากโหมดดูแบบสมาชิก กลับมาใช้สิทธิ์ admin เต็ม">กลับโหมด admin</a>
+  </div>
 
   <div class="cal-top mb-3">
     <div>
@@ -123,7 +136,17 @@
     var viewParam = String(params.get('view') || '');
     var sourceParam = String(params.get('source') || '');
     var bookParam = String(params.get('book') || '');
+    var asParam = String(params.get('as') || '');
     var hasDate = /^\d{4}-\d{2}-\d{2}$/.test(dateParam);
+
+    // ?as=member -> ให้ admin ดู/จองอย่างที่สมาชิกเห็น
+    // js/booking-form.js อ่านธงนี้แล้วตัดสิทธิ์จองย้อนหลังของ admin ออก
+    // (ธงต้องตั้ง "ก่อน" เปิดฟอร์ม ไม่งั้นฟอร์มจะยังคิดว่าตัวเองเป็น admin)
+    if (asParam === 'member') {
+      window.BookingMemberView = true;
+      var mvBanner = document.getElementById('memberViewBanner');
+      if (mvBanner) mvBanner.hidden = false;
+    }
 
     var opts = { view: 'month' };
     if (['month', 'year'].indexOf(viewParam) >= 0) opts.view = viewParam;
@@ -161,5 +184,6 @@
     }
   })();
 </script>
+<script src="js/i18n.js"></script>
 </body>
 </html>

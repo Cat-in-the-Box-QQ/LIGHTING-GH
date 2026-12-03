@@ -47,12 +47,20 @@ const BookingForm = (() => {
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
   }
 
+  // true เมื่อ admin เปิด booking.html?as=member เพื่อดูหน้าจองแบบที่สมาชิกเห็น
+  function memberView() {
+    try { return !!(typeof window !== 'undefined' && window.BookingMemberView); } catch (e) { return false; }
+  }
+
   const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
     'กรกฎาคม', 'สิงหาคม', ' กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 
   function thDateLong(iso) {
     const p = String(iso || '').split('-').map(Number);
     if (p.length !== 3 || p.some((n) => !Number.isFinite(n))) return iso || '';
+    // โหมดอังกฤษต้องได้ "Thu 13 November 2026" (ค.ศ.) ไม่ใช่ พ.ศ.
+    const I = (typeof window !== 'undefined' && window.I18N) || null;
+    if (I) return I.formatDate(iso, 'long');
     return `${p[2]} ${THAI_MONTHS[p[1] - 1]} ${p[0] + 543}`;
   }
 
@@ -71,7 +79,9 @@ const BookingForm = (() => {
     return {
       loggedIn: (() => { try { return !!A.isLoggedIn(); } catch (e) { return false; } })(),
       role,
-      isAdmin: role === 'admin',
+      // โหมด "ดูแบบสมาชิก" (booking.html?as=member): admin ขอดูหน้าจองอย่างที่ crew เห็น
+      // จึงต้องตัดสิทธิ์จองย้อนหลังออกด้วย ไม่งั้นจะไม่ใช่สิ่งที่สมาชิกเจอจริง
+      isAdmin: role === 'admin' && !memberView(),
       id: member && member.id ? String(member.id) : '',
       name: (member && (member.full_name || member.fullName)) || (A.getMemberName ? A.getMemberName() : '') || '',
       code: (member && member.code) || (A.getMemberCode ? A.getMemberCode() : '') || '',
@@ -412,7 +422,9 @@ const BookingForm = (() => {
       ${dot}<span class="bk-who-name">${esc(p.name || '(ไม่ระบุชื่อ)')}</span>
       <span class="bk-who-code">${esc(p.code)}</span>
       <span class="bk-who-role">${esc(p.role)}</span>
-      <span class="bk-who-note">ผู้จองคือคุณ — เปลี่ยนแทนคนอื่นไม่ได้${p.isAdmin ? ' (สิทธิ์ admin จองย้อนหลังได้)' : ''}</span>
+      <span class="bk-who-note">${memberView()
+        ? 'โหมดดูแบบสมาชิก — กำลังเห็นสิ่งที่สิทธิ์ crew เห็น (จองย้อนหลังไม่ได้)'
+        : 'ผู้จองคือคุณ — เปลี่ยนแทนคนอื่นไม่ได้'}${p.isAdmin ? ' (สิทธิ์ admin จองย้อนหลังได้)' : ''}</span>
     </div>`;
   }
 
