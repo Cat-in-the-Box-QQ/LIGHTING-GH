@@ -112,6 +112,53 @@ function bindBookLinks(root) {
   });
 }
 
+// ---- หมวดหมู่ใหญ่ (ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง · อื่น ๆ) ----------------
+// หมวดมาจากตาราง public.item_categories ซึ่ง admin เพิ่ม/แก้ชื่อ/ลบได้เองจากการ์ด
+// จึงต้องอ่านผ่าน js/item-groups.js และเลือกภาษาเองตรง ๆ (ไม่ผ่านพจนานุกรม i18n
+// เพราะ admin ตั้งชื่อหมวดใหม่ได้ตลอดเวลา พจนานุกรมในโค้ดตามไม่ทันอยู่แล้ว)
+// ถ้าหน้านั้นไม่ได้โหลด item-groups.js ก็ถอยกลับไปใช้ป้ายชนิดของเดิม ไม่พัง
+function itemCategoryKey(item) {
+  const ig = (typeof window !== 'undefined' && window.ItemGroups) || null;
+  if (!ig) return null;
+  // subType ใช้ inferItemType เพราะเป็นตัวเดาชนิดตัวเดียวกับที่ตัวกรอง "ชนิดข้อมูล"
+  // และป้ายบนการ์ดใช้อยู่แล้ว (รู้จัก c-stand / tripod / crank / flag / sandbag ...)
+  // ถ้าให้หมวดเดาจากคำดิบเองอีกทาง สองตัวกรองจะตอบไม่ตรงกันในแถวที่ไม่มี type
+  return ig.categoryOfItem({
+    itemType: item && item.source === 'accessory' ? 'accessory' : 'fixture',
+    subType: (typeof inferItemType === 'function' ? inferItemType(item) : (item && item.type) || '') || '',
+    categoryKey: (item && (item.categoryKey || item.category_key)) || '',
+  });
+}
+
+function itemCategoryLabel(item) {
+  const ig = (typeof window !== 'undefined' && window.ItemGroups) || null;
+  const key = itemCategoryKey(item);
+  if (!ig || !key) return itemTypeLabel(item);
+  return ig.label(key);
+}
+
+// ขาตั้งไฟกับอุปกรณ์กริปเป็น "ของที่ไม่ใช่ไฟ" จึงต้องแยกออกจากกลุ่มไฟให้ขาด
+// ตาราง fixtures มีคอลัมน์ type ให้ใส่ 'stand' / 'grip' ตรง ๆ (บรรทัด explicit ด้านล่าง)
+// แต่ตาราง accessories ไม่มีคอลัมน์ type — ต้องอ่านจาก category แทน
+// คำพ้องทั้งหมด (c-stand · tripod · crank · grip · flag · sandbag · magic arm …)
+// อยู่ที่เดียวใน js/item-groups.js เพิ่มคำใหม่ตรงนั้นที่เดียว ทั้งเว็บตามกันทัน
+function inferStandOrGrip(category) {
+  const ig = (typeof window !== 'undefined' && window.ItemGroups) || null;
+  if (ig) {
+    const g = ig.groupFromText(category);
+    if (g === 'stand' || g === 'grip') return g;
+    return null;
+  }
+  // เผื่อหน้านั้นไม่ได้โหลด item-groups.js — เทียบคำอังกฤษตรง ๆ ให้ยังแยกได้
+  // คำไทย ("ขาตั้งไฟ" / "กริป") อยู่ในตารางคำพ้องของ item-groups.js ที่เดียว
+  // ไม่คัดลอกมาไว้ที่นี่ เพราะจะทำให้มีสองที่ที่ต้องแก้เวลาเพิ่มคำ
+  const c = normalizeText(category);
+  if (!c) return null;
+  if (/(^|[^a-z])(stand|stands|tripod|c-stand|c stand)([^a-z]|$)/.test(c)) return 'stand';
+  if (/(^|[^a-z])(grip|grips)([^a-z]|$)/.test(c)) return 'grip';
+  return null;
+}
+
 function inferItemType(item) {
   const explicit = normalizeText(item?.type);
   if (explicit) return explicit;
@@ -119,6 +166,11 @@ function inferItemType(item) {
   const brand = normalizeText(item?.brand);
   const category = normalizeText(item?.category);
   const model = normalizeText(item?.model);
+
+  // ตรวจขาตั้ง/กริปก่อนกลุ่มอื่น เพราะคำของมันไม่มีทางชนกับ controller/power/accessory
+  // และข้อมูลเดิมทั้ง 138 แถวไม่มีคำเหล่านี้อยู่เลย → ผลลัพธ์เดิมไม่เปลี่ยนสักแถว
+  const standOrGrip = inferStandOrGrip(category);
+  if (standOrGrip) return standOrGrip;
 
   if (brand === "dmx control" || category.includes("controller") || category.includes("transmitter")) {
     return "controller";
@@ -134,6 +186,8 @@ function inferItemType(item) {
 
 function itemTypeLabel(item) {
   const type = inferItemType(item);
+  if (type === "stand") return "Stand";
+  if (type === "grip") return "Grip";
   if (type === "controller") return "Controller";
   if (type === "power") return "Power";
   if (type === "accessory") return "Accessory";
@@ -272,9 +326,12 @@ function isBuildableItem(item) {
 }
 
 // ทุกรายการสามารถเพิ่มเข้าชุดได้ ไม่ใช่แค่ Fixture
+// ขาตั้งไฟกับอุปกรณ์กริปขึ้นชุดเดียวกับไฟได้ (กองถ่ายจริงก็ยกไปเป็นชุดเดียวกัน)
+// และไม่มีผลกับยอดไฟ/น้ำหนัก เพราะของพวกนี้ไม่มีค่า power ส่วน weight ก็บวกตามที่มี
 function isSetAddableItem(item) {
   const type = inferItemType(item);
-  return type === "fixture" || type === "controller" || type === "power" || type === "accessory";
+  return type === "fixture" || type === "stand" || type === "grip"
+    || type === "controller" || type === "power" || type === "accessory";
 }
 
 function hasWireless(item) {
@@ -468,6 +525,8 @@ function filterFixtures(fixtures, filters) {
     if (filters.brand && f.brand !== filters.brand) return false;
     if (filters.category && f.category !== filters.category) return false;
     if (filters.type && inferItemType(f) !== filters.type) return false;
+    // ตัวกรอง "หมวดหมู่ใหญ่" — เทียบด้วยหมวดที่ admin ตั้งไว้ (หรือที่ระบบเดาให้)
+    if (filters.categoryKey && itemCategoryKey(f) !== filters.categoryKey) return false;
     // เทียบด้วย "หัว tag" นอกวงเล็บ เพื่อให้ 'IP65' กับ 'IP65 (ทั้งหัวไฟ...)' จัดเป็นกลุ่มเดียวกัน
     // ข้อมูลเดิมที่ไม่มีวงเล็บ shortTagText() คืนค่าเท่าเดิมทุกประการ จึงไม่กระทบของเก่า
     if (filters.ip && shortTagText(f.ip) !== shortTagText(filters.ip)) return false;

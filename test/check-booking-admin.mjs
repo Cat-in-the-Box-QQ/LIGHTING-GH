@@ -189,7 +189,12 @@ function makeSandbox(sbOpts = {}, extra = {}) {
     confirm: (msg) => { confirmCalls.push(msg); return extra.confirmResult === undefined ? true : extra.confirmResult; },
     BookingStore: {
       isReady: () => extra.storeReady !== false,
-      get: (t, id) => ({ itemType: t, itemId: id, itemName: `${t === 'accessory' ? 'อุปกรณ์เสริม' : 'อุปกรณ์'} #${id}` }),
+      get: (t, id) => ({
+        itemType: t, itemId: id,
+        itemName: `${t === 'accessory' ? 'อุปกรณ์เสริม' : 'อุปกรณ์'} #${id}`,
+        // sub_type จาก v_item_availability — ใช้จัดกลุ่มบนจอ (js/item-groups.js)
+        subType: (extra.storeSubType || {})[`${t}:${id}`] || '',
+      }),
       unknownStockItems: () => (extra.storeUnknown === undefined
         ? [{ itemType: 'accessory', itemId: 7, itemName: 'Cable ไม่ระบุจำนวน' },
           { itemType: 'fixture', itemId: 55, itemName: 'Old Fresnel' }]
@@ -210,6 +215,8 @@ function makeSandbox(sbOpts = {}, extra = {}) {
   win.__ids = ids;
   win.__confirmCalls = confirmCalls;
   const ctx = vm.createContext(win);
+  // โหลดตัวจัดกลุ่มก่อน (เหมือนลำดับ script จริงใน admin.html)
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/item-groups.js'), 'utf8'), ctx, { filename: 'item-groups.js' });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/booking-admin.js'), 'utf8'), ctx, { filename: 'booking-admin.js' });
   return win;
 }
@@ -594,6 +601,44 @@ console.log('\n[20] ไฟล์ SQL ของรอบนี้ต้องค�
   ok('มีขั้นตรวจพร้อมเคสทดสอบ', sql.includes('settle_booking(v_bid)') && sql.includes('TEST RESULT'));
   ok('คอลัมน์เดิม 8 ตัวต้องมาก่อน แล้วค่อยเพิ่ม 3 ตัวท้าย',
     sql.indexOf('item_count,') < sql.indexOf('b.job_location,'));
+}
+
+console.log('\n[15] แผงแก้ใบจองต้องบอก "ชนิดของ" เป็นชื่อกลุ่ม ไม่ใช่ id');
+{
+  // เดิมคอลัมน์นี้ขึ้นเป็น "อุปกรณ์ id 12" ทุกแถว — ผู้ใช้บ่นว่าเห็นเป็น id ไม่ใช่ชื่อ
+  // ตอนนี้ต้องขึ้นเป็นชื่อกลุ่มจริง (ไฟ / ขาตั้งไฟ / อุปกรณ์กริป / อุปกรณ์เสริม)
+  // และย้าย id ไปไว้ใน title ให้ยังเอาไปค้นต่อได้
+  const W15 = makeSandbox({}, { storeSubType: { 'fixture:12': 'stand', 'fixture:13': 'grip', 'accessory:3': '' } });
+  const I = W15.BookingAdmin._internals;
+  // ป้ายเป็น "หมวดหมู่" ที่ admin ตั้งไว้ในตาราง item_categories ไม่ใช่ชนิดของ
+  // ขาตั้งไฟอยู่ในหมวด "อุปกรณ์ไฟ" (Stands & Lighting Support) ตามที่ผู้ใช้ขอ
+  ok('ขาตั้งไฟได้ป้ายหมวด "อุปกรณ์ไฟ"', I.itemGroupLabel({ itemType: 'fixture', itemId: 12 }) === 'อุปกรณ์ไฟ',
+    I.itemGroupLabel({ itemType: 'fixture', itemId: 12 }));
+  ok('กริปได้ป้ายหมวด "กริป"', I.itemGroupLabel({ itemType: 'fixture', itemId: 13 }) === 'กริป',
+    I.itemGroupLabel({ itemType: 'fixture', itemId: 13 }));
+  ok('ไฟธรรมดาได้ป้ายหมวด "ไฟ"', I.itemGroupLabel({ itemType: 'fixture', itemId: 1 }) === 'ไฟ',
+    I.itemGroupLabel({ itemType: 'fixture', itemId: 1 }));
+  ok('แถวตาราง accessories ได้ป้ายหมวดตั้งต้นของมัน = "อุปกรณ์ไฟ"',
+    I.itemGroupLabel({ itemType: 'accessory', itemId: 3 }) === 'อุปกรณ์ไฟ',
+    I.itemGroupLabel({ itemType: 'accessory', itemId: 3 }));
+  ok('ของที่ไม่รู้จักก็ไม่พัง (กลับกลุ่มตั้งต้น)', I.itemGroupLabel({ itemType: 'fixture', itemId: 'x' }) === 'ไฟ');
+
+  await W15.BookingAdmin.init();
+  W15.BookingAdmin.openEditor('b1');
+  const editor = bodyOf(W15);
+  ok('แผงแก้ใบจองไม่มีข้อความ "อุปกรณ์ id" ให้เห็นอีก', !/>[^<]*อุปกรณ์ id \d/.test(editor), editor.slice(0, 0));
+  ok('แต่ยังเก็บ id ไว้ใน title ให้ค้นต่อได้', /title="fixture id \d+"/.test(editor) || /title="accessory id \d+"/.test(editor));
+  ok('ชื่อรายการยังแสดงเป็นชื่อจริง', /Aladdin|อุปกรณ์ #/.test(editor));
+
+  // ถ้าหน้าไหนไม่ได้โหลด js/item-groups.js ก็ต้องถอยกลับไปใช้ป้ายเดิม ไม่พัง
+  const win2 = {};
+  win2.window = win2;
+  const ctx2 = vm.createContext(win2);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/booking-admin.js'), 'utf8'), ctx2, { filename: 'booking-admin.js' });
+  ok('ไม่มี item-groups.js: ป้ายถอยกลับเป็น "อุปกรณ์"',
+    win2.BookingAdmin._internals.itemGroupLabel({ itemType: 'fixture', itemId: 1 }) === 'อุปกรณ์');
+  ok('ไม่มี item-groups.js: ป้ายถอยกลับเป็น "อุปกรณ์เสริม"',
+    win2.BookingAdmin._internals.itemGroupLabel({ itemType: 'accessory', itemId: 1 }) === 'อุปกรณ์เสริม');
 }
 
 // ---------------------------------------------------------------------------

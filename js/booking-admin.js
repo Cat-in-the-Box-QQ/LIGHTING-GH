@@ -519,12 +519,29 @@ const BookingAdmin = (() => {
     </div>`;
   }
 
+  // คอลัมน์ "ชนิด" ในแผงแก้ใบจอง — เดิมขึ้นเป็น "อุปกรณ์ id 12" ซึ่งอ่านไม่รู้เรื่อง
+  // (ผู้ใช้บ่นว่าเห็นเป็น id ไม่ใช่ชื่อ) จึงเปลี่ยนเป็นชื่อกลุ่มของจริง เช่น ขาตั้งไฟ
+  // และย้าย id ไปไว้ใน title ให้ยังเอาไปค้นต่อได้โดยไม่รกตา
+  function itemGroupLabel(line) {
+    const ig = (typeof window !== 'undefined' && window.ItemGroups) || null;
+    if (!ig) return line.itemType === 'accessory' ? 'อุปกรณ์เสริม' : 'อุปกรณ์';
+    const S = typeof window !== 'undefined' ? window.BookingStore : null;
+    let subType = '';
+    try {
+      if (S && typeof S.get === 'function' && S.isReady && S.isReady()) {
+        const row = S.get(line.itemType, line.itemId);
+        subType = row ? String(row.subType || row.sub_type || '') : '';
+      }
+    } catch (e) { /* ไม่มี sub_type ก็ใช้กลุ่มตั้งต้นของตารางนั้น */ }
+    return ig.label(ig.groupOf(line.itemType, subType), 'th');
+  }
+
   function editorHtml() {
     const d = st.editing;
     if (!d) return '';
     const lines = d.lines.map((l, i) => `<tr>
       <td>${esc(l.itemName)}</td>
-      <td class="bkad-nowrap">${l.itemType === 'accessory' ? 'อุปกรณ์เสริม' : 'อุปกรณ์'} id ${esc(l.itemId)}</td>
+      <td class="bkad-nowrap" title="${esc(l.itemType)} id ${esc(l.itemId)}">${esc(itemGroupLabel(l))}</td>
       <td><input type="number" class="bkad-input" min="1" max="999" value="${esc(l.quantity)}" data-bkad="line-qty" data-i="${i}"></td>
       <td><input type="number" class="bkad-input" min="0" max="${esc(l.quantity)}" value="${esc(l.returned_quantity)}" data-bkad="line-ret" data-i="${i}"></td>
       <td class="bkad-nowrap">${Math.max(num(l.quantity) - num(l.returned_quantity), 0)} ชิ้น</td>
@@ -708,7 +725,7 @@ const BookingAdmin = (() => {
     saveEdit,
     // เปิดให้ชุดตรวจอ่าน/เซ็ตสถานะได้โดยไม่ต้องจำลองการคลิกทั้งแผง
     _state: st,
-    _internals: { esc, num, shiftISO, thDateShort, statusTh, describeError, unknownStockItems, itemNameOf },
+    _internals: { esc, num, shiftISO, thDateShort, statusTh, describeError, unknownStockItems, itemNameOf, itemGroupLabel },
   };
 })();
 

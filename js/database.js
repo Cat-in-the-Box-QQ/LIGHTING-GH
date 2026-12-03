@@ -26,6 +26,9 @@ const DB = (function () {
     ['model', 'model'],
     ['category', 'category'],
     ['type', 'type'],
+    // หมวดหมู่ที่ admin ย้ายให้รายชิ้นจากการ์ด — ว่าง (NULL) = ให้ระบบเดาจาก type/category
+    // ดู js/item-groups.js (3 ชั้น: category_key > คำพ้อง > ค่าตั้งต้นของตาราง)
+    ['categoryKey', 'category_key'],
     ['power', 'power'],
     ['powerRaw', 'power_raw'],
     ['weight', 'weight'],
@@ -577,6 +580,7 @@ const DB = (function () {
       model: 'New Item',
       category: '',
       type: 'fixture',
+      categoryKey: null,
       power: null,
       powerRaw: null,
       weight: null,

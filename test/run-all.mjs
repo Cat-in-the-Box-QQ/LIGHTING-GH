@@ -13,6 +13,7 @@ const suites = [
   ['Booking calendar (ปฏิทินจอง — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-calendar.mjs'],
   ['Booking form (ฟอร์มสร้างใบจองจริง — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-form.mjs'],
   ['Booking admin (แผงจัดการใบจองของ admin — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-admin.mjs'],
+  ['หมวดหมู่ใหญ่ (admin เพิ่ม/แก้/ลบหมวดเองได้จากการ์ด)', 'check-item-categories.mjs'],
   ['สลับภาษา TH/EN (js/i18n.js — พจนานุกรม + ตัวเดิน DOM)', 'check-i18n.mjs'],
   ['เบราว์เซอร์จำลอง (jsdom) — หน้าเว็บจริงทั้งหน้า · ข้ามเองถ้าไม่ได้ติดตั้ง jsdom', 'smoke-browser.mjs'],
 ];

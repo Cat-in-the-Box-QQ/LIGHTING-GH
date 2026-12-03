@@ -8,6 +8,20 @@ if (typeof editorEscape === 'undefined') {
   }
 }
 
+// ช่องหมวดหมู่ + แผงจัดการหมวดมาจาก js/category-picker.js (ตัวเดียวกับที่ฟอร์มแก้
+// fixture ใช้) ถ้าหน้านั้นไม่ได้โหลดไฟล์นั้นไว้ก็คืนสตริงว่าง — ฟอร์มยังบันทึกได้เหมือนเดิม
+// ตั้งชื่อฟังก์ชันให้ไม่ชนกับฝั่ง inline-fixture-editor.js เพราะสองไฟล์นี้ถูกโหลดใน scope
+// เดียวกันหลายหน้า (ประกาศชื่อซ้ำ = ไฟล์หลังทับไฟล์หน้าโดยไม่ตั้งใจ)
+function acCatFieldHtml(currentKey) {
+  const CP = (typeof window !== 'undefined' && window.CategoryPicker) || null;
+  return CP ? CP.fieldHtml(currentKey, { name: 'categoryKey' }) : '';
+}
+
+function acCatManagerHtml(formId) {
+  const CP = (typeof window !== 'undefined' && window.CategoryPicker) || null;
+  return CP ? CP.managerHtml(`${formId}-catmgr`) : '';
+}
+
 function accessoryEditorHtml(accessory = {}, formId = 'accessoryEditorForm', options = {}) {
   const isCreate = !!options.isCreate;
   const title = options.title || (isCreate ? 'เพิ่ม Accessory ใหม่' : 'แก้ไข Accessory');
@@ -22,11 +36,13 @@ function accessoryEditorHtml(accessory = {}, formId = 'accessoryEditorForm', opt
           <div class="col-md-6"><label class="form-label small mb-0">Name</label><input class="form-control" name="name" value="${editorEscape(accessory.name || (isCreate ? 'New Accessory' : ''))}"></div>
           <div class="col-md-6"><label class="form-label small mb-0">Brand</label><input class="form-control" name="brand" value="${editorEscape(accessory.brand)}"></div>
           <div class="col-md-4"><label class="form-label small mb-0">Category</label><input class="form-control" name="category" value="${editorEscape(accessory.category || 'Accessory')}"></div>
+          ${acCatFieldHtml(accessory.categoryKey)}
           <div class="col-md-4"><label class="form-label small mb-0">Stock</label><input class="form-control" name="stock" value="${editorEscape(accessory.stock)}"></div>
           <div class="col-md-4"><label class="form-label small mb-0">PDF Page</label><input type="number" class="form-control" name="pdfPage" value="${editorEscape(accessory.pdfPage ?? '')}"></div>
           <div class="col-md-12"><label class="form-label small mb-0">Compatible Fixture IDs</label><input class="form-control" name="compatibleWith" value="${editorEscape(compatible)}"><div class="small text-muted mt-1">ใส่ id ของ fixture คั่นด้วย comma เช่น 28,29,30</div></div>
           <div class="col-md-12"><label class="form-label small mb-0">Image</label><input class="form-control" name="image" value="${editorEscape(accessory.image)}"></div>
         </div>
+        ${acCatManagerHtml(formId)}
         <div class="d-flex gap-2 flex-wrap mt-3 align-items-center">
           <button class="btn btn-dark btn-sm" type="submit">${editorEscape(submitLabel)}</button>
           <button class="btn btn-outline-secondary btn-sm" type="button" id="${formId}-cancel">ปิด</button>
@@ -65,6 +81,11 @@ function bindAccessoryEditor(formId, accessoryId, onSaved, options = {}) {
   const cancelBtn = document.getElementById(`${formId}-cancel`);
   const isCreate = !!options.isCreate || accessoryId == null;
 
+  // ปุ่ม + − ในแผงจัดการหมวด (โผล่เฉพาะ admin)
+  if (typeof window !== 'undefined' && window.CategoryPicker) {
+    window.CategoryPicker.bind(form);
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
@@ -82,6 +103,11 @@ function bindAccessoryEditor(formId, accessoryId, onSaved, options = {}) {
           .map((item) => Number(item.trim()))
           .filter(Boolean),
       };
+      // หมวดหมู่ที่ admin ย้ายให้รายชิ้น — valueFrom คืน null ถ้าฟอร์มนี้ไม่มีช่องหมวด
+      // (จะได้ไม่เขียน category_key = null ทับค่าเดิม) และคืน '' เมื่อเลือก "อัตโนมัติ"
+      const catVal = (typeof window !== 'undefined' && window.CategoryPicker)
+        ? window.CategoryPicker.valueFrom(form) : null;
+      if (catVal !== null) patch.categoryKey = catVal || null;
 
       let savedItem;
       if (isCreate) {

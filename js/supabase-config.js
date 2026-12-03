@@ -12,6 +12,8 @@ window.SUPABASE_TABLES = {
   members: 'members',
   bookings: 'bookings',
   bookingItems: 'booking_items',
+  // หมวดหมู่ที่ admin เพิ่ม/แก้/ลบเองได้ (ดู supabase/migration-2026-12-03g-item-categories.sql)
+  itemCategories: 'item_categories',
   // เป็น view ไม่ใช่ตาราง — คำนวณยอด "ติดจอง / เหลือ" จาก bookings + booking_items
   // (ดู supabase/migration-2026-11-13c-bookings.sql)
   itemAvailability: 'v_item_availability',

@@ -35,6 +35,44 @@ function editorEscape(value) {
     .replace(/"/g, '&quot;');
 }
 
+// รายการ type ที่เลือกได้ — อ่านจาก js/item-groups.js เพื่อให้เพิ่มกลุ่มใหม่ได้
+// ที่ไฟล์เดียว ถ้าหน้านั้นไม่ได้โหลด item-groups.js ก็ใช้รายการตายตัวแทน
+// ค่าที่บันทึกลงคอลัมน์ fixtures.type เป็นตัวพิมพ์เล็กเสมอ (fixture/stand/grip/…)
+// เพราะ js/search.js เทียบ type ด้วยคำตัวพิมพ์เล็ก
+const FIXTURE_TYPE_FALLBACK = [
+  { key: 'fixture', label: 'Fixture' },
+  { key: 'stand', label: 'Stand' },
+  { key: 'grip', label: 'Grip' },
+  { key: 'controller', label: 'Controller' },
+  { key: 'power', label: 'Power' },
+  { key: 'accessory', label: 'Accessory' },
+];
+
+// ช่องหมวดหมู่ + แผงจัดการหมวดมาจาก js/category-picker.js (ใช้ร่วมกับฟอร์มแก้ accessory)
+// ถ้าหน้านั้นไม่ได้โหลดไฟล์นั้นไว้ ก็คืนสตริงว่าง — ฟอร์มยังบันทึกได้เหมือนเดิม
+// แค่ไม่มีช่องให้เลือกหมวด (และ patch จะไม่มี categoryKey จึงไม่เขียนคอลัมน์นั้นทับ)
+function catFieldHtml(currentKey) {
+  const CP = (typeof window !== 'undefined' && window.CategoryPicker) || null;
+  return CP ? CP.fieldHtml(currentKey, { name: 'categoryKey' }) : '';
+}
+
+function catManagerHtml(formId) {
+  const CP = (typeof window !== 'undefined' && window.CategoryPicker) || null;
+  return CP ? CP.managerHtml(`${formId}-catmgr`) : '';
+}
+
+function fixtureTypeOptionsHtml(currentType) {
+  const ig = (typeof window !== 'undefined' && window.ItemGroups) || null;
+  const list = ig ? ig.GROUPS.map((g) => ({ key: g.key, label: g.badge })) : FIXTURE_TYPE_FALLBACK;
+  const current = String(currentType || '').trim().toLowerCase();
+  const opts = list.map((o) => `<option value="${editorEscape(o.key)}"${o.key === current ? ' selected' : ''}>${editorEscape(o.label)}</option>`);
+  // ของเก่าที่ type เป็นคำอื่น (เช่นพิมพ์เองไว้ก่อนมีช่องนี้) ต้องไม่หายตอนเปิดฟอร์ม
+  if (current && !list.some((o) => o.key === current)) {
+    opts.unshift(`<option value="${editorEscape(current)}" selected>${editorEscape(current)}</option>`);
+  }
+  return opts.join('');
+}
+
 function fixtureFieldReferenceHtml(fixtureId, fieldName) {
   if (typeof VerificationStore === 'undefined' || !fixtureId || !fieldName) return '';
   const sources = VerificationStore.getFieldSources(fixtureId, fieldName) || [];
@@ -95,6 +133,12 @@ function fixtureEditorHtml(fixture = {}, formId = 'fixtureEditorForm', options =
           <div class="col-md-6"><label class="form-label small mb-0">Brand</label><input class="form-control" name="brand" value="${editorEscape(fixture.brand)}"></div>
           <div class="col-md-6"><label class="form-label small mb-0">Model</label><input class="form-control" name="model" value="${editorEscape(fixture.model || (isCreate ? 'New Item' : ''))}"></div>
           <div class="col-md-4"><label class="form-label small mb-0">Category</label><input class="form-control" name="category" value="${editorEscape(fixture.category)}"></div>
+          <div class="col-md-4">
+            <label class="form-label small mb-0">Type</label>
+            <select class="form-select" name="type">${fixtureTypeOptionsHtml(fixture.type)}</select>
+            <div class="small text-muted mt-1">ชนิดของชิ้นนี้ — ใช้เดาหมวดให้อัตโนมัติตอนยังไม่ได้เลือกหมวดเอง</div>
+          </div>
+          ${catFieldHtml(fixture.categoryKey)}
           <div class="col-md-4"><label class="form-label small mb-0">Power (W)</label><input type="number" step="0.01" class="form-control" name="power" value="${editorEscape(fixture.power ?? '')}"></div>
           <div class="col-md-4"><label class="form-label small mb-0">Weight (kg)</label><input type="number" step="0.001" class="form-control" name="weight" value="${editorEscape(fixture.weight ?? '')}"></div>
           <div class="col-md-6"><label class="form-label small mb-0">Lux</label><input class="form-control" name="lux" value="${editorEscape(fixture.lux)}"></div>
@@ -129,6 +173,7 @@ function fixtureEditorHtml(fixture = {}, formId = 'fixtureEditorForm', options =
           <div class="col-md-12"><label class="form-label small mb-0">Accessories</label><textarea class="form-control" name="accessories" rows="3">${editorEscape(Array.isArray(fixture.accessories) ? fixture.accessories.join(', ') : '')}</textarea></div>
           <div class="col-md-12"><label class="form-label small mb-0">Image</label><input class="form-control" name="image" value="${editorEscape(fixture.image || (isCreate ? 'images/page-014.jpg' : ''))}"></div>
         </div>
+        ${catManagerHtml(formId)}
         <div class="d-flex gap-2 flex-wrap mt-3 align-items-center">
           <button class="btn btn-dark btn-sm" type="submit">${editorEscape(submitLabel)}</button>
           <button class="btn btn-outline-secondary btn-sm" type="button" id="${formId}-cancel">ปิด</button>
@@ -143,6 +188,10 @@ function normalizeFixturePatchFromForm(form) {
     brand: form.elements.brand.value.trim() || null,
     model: form.elements.model.value.trim() || null,
     category: form.elements.category.value.trim() || null,
+    // type เป็นตัวกำหนดว่าของชิ้นนี้อยู่กลุ่มไหนบนหน้าจอ (ไฟ / ขาตั้ง / กริป / …)
+    // แต่ item_type ที่ส่งลง booking_items ยังเป็น 'fixture' เสมอ เพราะมันหมายถึง
+    // "แถวมาจากตาราง fixtures" — ดู supabase/migration-2026-12-03f-item-subtype.sql
+    type: form.elements.type.value.trim().toLowerCase() || 'fixture',
     power: form.elements.power.value === '' ? null : Number(form.elements.power.value),
     weight: form.elements.weight.value === '' ? null : Number(form.elements.weight.value),
     lux: form.elements.lux.value.trim() || null,
@@ -164,6 +213,12 @@ function normalizeFixturePatchFromForm(form) {
     image: form.elements.image.value.trim() || null,
     accessories: form.elements.accessories.value.split(',').map((item) => item.trim()).filter(Boolean),
   };
+
+  // หมวดหมู่ที่ admin ย้ายให้รายชิ้น — valueFrom คืน null ถ้าฟอร์มนี้ไม่มีช่องหมวด
+  // (จะได้ไม่เขียน category_key = null ทับค่าเดิม) และคืน '' เมื่อเลือก "อัตโนมัติ"
+  const catVal = (typeof window !== 'undefined' && window.CategoryPicker)
+    ? window.CategoryPicker.valueFrom(form) : null;
+  if (catVal !== null) patch.categoryKey = catVal || null;
 
   if (patch.unitsPerSet && patch.setCountInStock) {
     patch.stockCount = patch.unitsPerSet * patch.setCountInStock;
@@ -221,6 +276,12 @@ function bindFixtureEditor(formId, fixtureId, onSaved, options = {}) {
   ['unitsPerSet', 'setCountInStock'].forEach((name) => {
     form.elements[name]?.addEventListener('input', recalc);
   });
+
+  // ปุ่ม + − ในแผงจัดการหมวด (โผล่เฉพาะ admin) — แก้หมวดแล้วช่องเลือกทุกจุดบนหน้า
+  // จะถูกวาดใหม่ทันที จึงเห็นผลโดยไม่ต้องรีโหลด
+  if (typeof window !== 'undefined' && window.CategoryPicker) {
+    window.CategoryPicker.bind(form);
+  }
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

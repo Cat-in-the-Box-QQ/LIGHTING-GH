@@ -388,8 +388,8 @@ ok('ช่องที่มีคนจองมีจุดสีประท�
 ok('วันที่หลายคนจองมีหลายจุด + is-multi', trackHtml.includes('is-multi'));
 ok('จุดเป็นวงกลม (border-radius 50%)', /\.cal-dot\s*\{[\s\S]*?border-radius:\s*50%/.test(cssSrc));
 ok('ช่องวันขนาดปกติ ไม่บังคับเป็นสี่เหลี่ยมจัตุรัส', !/\.cal-day\s*\{[\s\S]*?aspect-ratio/.test(cssSrc));
-ok('ช่องวันสูงพออ่านออกแต่ไม่ใหญ่เกิน (min-height 30-40px)', /\.cal-day\s*\{[\s\S]*?min-height:\s*3[0-9]px/.test(cssSrc));
-ok('แผงเดือนกว้างไม่เกิน 500px (ขนาดปกติ)', /\.cal-pane\s*\{[\s\S]*?min\(7[0-9]%,\s*[45]\d\dpx\)/.test(cssSrc), 'ดูกว้างใน CSS');
+ok('ช่องวันใหญ่พออ่านชัดแต่ไม่ใหญ่เกิน (min-height 44-56px)', /\.cal-day\s*\{[\s\S]*?min-height:\s*(4[4-9]|5[0-6])px/.test(cssSrc));
+ok('แผงเดือนกว้างขึ้นแต่ไม่เกินกรอบ (min(88%, 640px))', /\.cal-pane\s*\{[\s\S]*?min\(8[0-9]%,\s*6\d\dpx\)/.test(cssSrc), 'ดูกว้างใน CSS');
 
 console.log('\n[10] เรนเดอร์มุมมองปี — ภาพรวมย่อ 12 เดือน');
 Cal.setView('year');
@@ -431,7 +431,10 @@ Cal.closeDetail();
 ok('ปิดแล้วไม่เลือกวันใด', Cal._state.selectedISO === null);
 const range = document.getElementById('calDetail').innerHTML;
 ok('มีบล็อก "วันที่ของจะหมด"', range.includes('วันที่ของจะหมด'));
-ok('มีบล็อก "อุปกรณ์ที่ถูกจองจนหมดบ่อยที่สุด"', range.includes('ที่ถูกจองจนหมดบ่อยที่สุด'));
+// ผู้ใช้สั่งเอาบล็อก "🔥 อุปกรณ์ที่ถูกจองจนหมดบ่อยที่สุด" ออก — ต้องไม่โผล่กลับมาอีก
+ok('เอาบล็อก "อุปกรณ์ที่ถูกจองจนหมดบ่อยที่สุด" ออกแล้ว', !range.includes('ที่ถูกจองจนหมดบ่อยที่สุด') && !calSrc.includes('hotItems'));
+ok('เหลือ 2 บล็อกในภาพรวมช่วงวัน (วันที่ของจะหมด + วันถัดไปที่มีการจอง)', (range.match(/cal-block-title/g) || []).length === 2, String((range.match(/cal-block-title/g) || []).length));
+ok('บล็อกที่เหลื่อยังอยู่ครบ', range.includes('วันที่ของจะหมด') && range.includes('วันถัดไปที่มีการจอง'));
 ok('มีบล็อก "วันถัดไปที่มีการจอง"', range.includes('วันถัดไปที่มีการจอง'));
 ok('ปุ่มในภาพรวมกดแล้วพาไปวันนั้นได้', range.includes('data-cal-action="select"'));
 ok('บอกให้รู้ว่าต้องกดวันที่', range.includes('กดวันที่บนปฏิทิน'));
@@ -680,7 +683,7 @@ ok('กรอบปฏิทินมี min-width:0 (ไม่งั้น flex
 ok('กติกาความกว้างผูกกับ .cal-grid-wrap ด้วย (กัน JS เขียน className ทับแล้วคลาสนั้นหลุด)', /\.cal-grid-wrap\s*\{[\s\S]*?flex:\s*1 1 auto/.test(cssSrc) && /\.cal-grid-wrap\s*\{[\s\S]*?min-width:\s*0/.test(cssSrc));
 ok('เรนเดอร์มุมมองเดือนแล้ว cal-stage-main ยังอยู่บน #calGrid', document.getElementById('calGrid').className.includes('cal-stage-main'), document.getElementById('calGrid').className);
 ok('เวทีไม่มีแถบเลื่อนแนวนอน (overflow hidden → หน้าเว็บไม่เลื่อนตาม)', /\.cal-carousel\s*\{[\s\S]*?overflow:\s*hidden/.test(cssSrc));
-ok('ความสูงสำรองใน CSS พอสำหรับเดือน 6 แถว (JS วัดไม่ได้ก็ยังเห็นครบ)', /\.cal-carousel\s*\{[\s\S]*?min-height:\s*3[2-9]\dpx/.test(cssSrc));
+ok('ความสูงสำรองใน CSS พอสำหรับเดือน 6 แถว (JS วัดไม่ได้ก็ยังเห็นครบ)', /\.cal-carousel\s*\{[\s\S]*?min-height:\s*4\d\dpx/.test(cssSrc));
 ok('วัดความสูงเวทีใหม่เมื่อย่อ/ขยายจอหรือหมุนเครื่อง', /window\.addEventListener\('resize'[\s\S]{0,120}?'orientationchange'/.test(calSrc));
 ok('วัดความสูงเวทีใหม่เมื่อฟอนต์โหลดเสร็จ (ไม่งั้นแถวขยายแล้วโดนตัด)', /document\.fonts\.ready[\s\S]{0,80}?sizeStage/.test(calSrc));
 ok('เลิกใช้รางเลื่อนแบบ scroll-snap แล้ว (ประตูหมุนไม่ได้เลื่อน scrollLeft)', !/scroll-snap/.test(calCss));
@@ -835,6 +838,16 @@ ok('มีการเคลื่อนไหวแบบลื่น (transiti
 ok('แผงลอยกลางเวทีด้วย position:absolute + left:50%', /\.cal-pane\s*\{[\s\S]*?position:\s*absolute[\s\S]*?left:\s*50%/.test(calCss));
 ok('มี perspective ให้การเอียงดูเป็น 3 มิติ', /\.cal-carousel\s*\{[\s\S]*?perspective:\s*\d+px/.test(calCss));
 ok('ไม่ใช้ transform-style: preserve-3d (overflow:hidden ทำให้กลายเป็น flat อยู่ดี)', !/preserve-3d/.test(cssCode));
+// ---- ขนาดที่ผู้ใช้สั่งว่า "ปฏิทินใหญ่ขึ้น ภาพชัดขึ้น" — ล็อกไว้กันถอยกลับ ----
+ok('เลขวันใหญ่พออ่านชัด (>= .9rem)', /\.cal-day-num\s*\{[^}]*font-size:\s*(\.9|1)[0-9]*rem/.test(cssSrc));
+ok('จุดสีคนจองใหญ่ขึ้น (>= 10px)', /\.cal-dot\s*\{[^}]*width:\s*1[0-9]px/.test(cssSrc));
+ok('ชื่อเดือนหัวแผงใหญ่ขึ้น (>= 1.2rem)', /\.cal-pane-month\s*\{[^}]*font-size:\s*1\.[2-9]rem/.test(cssSrc));
+ok('เดือนย่อในมุมมองปีอ่านออก (ช่องสูง >= 28px)', /\.cal-day-mini\s*\{[^}]*min-height:\s*(2[89]|3[0-9])px/.test(cssSrc));
+ok('จุดสีในเดือนย่อต้องย่อตามช่อง (ไม่งั้นล้นช่องแล้วโดนตัด)', /\.cal-day-mini \.cal-dot\s*\{[^}]*width:\s*[5-8]px/.test(cssSrc));
+ok('เดือนย่อในมุมมองปีกว้างพออ่าน (minmax >= 200px)', /\.cal-year\s*\{[^}]*minmax\(2[0-9]\dpx/.test(cssSrc));
+ok('แผงข้างย่อไม่เยอะเกินจนตัวหนังสือเบลอ (scale >= .85)', /\.cal-pane\[data-slot="1"\][^}]*--s:\s*\.(8[5-9]|9[0-9])/.test(cssSrc));
+ok('แผงข้างเอียงน้อยลงเพื่อให้ตัวหนังสือชัด (rotateY <= 30deg)', /\.cal-pane\[data-slot="1"\][^}]*--ry:\s*-?(1[0-9]|2[0-9]|30)deg/.test(cssSrc));
+ok('ไม่ใส่ backface-visibility (บังคับเลเยอร์แล้วตัวหนังสือเบลอ)', !/backface-visibility/.test(cssCode));
 ok('จอเล็กปรับระยะหมุนให้แผงข้างยังโผล่ให้เห็น', /@media[^{]*\{[\s\S]*?\.cal-pane\[data-slot="1"\][\s\S]*?--x:/.test(calCss));
 ok('รองรับ prefers-reduced-motion', /prefers-reduced-motion/.test(calCss));
 ok('ช่องวันในแผงข้างกดไม่ได้ (กันเผลอเลือกวันของเดือนที่ไม่ได้ดู)', /\.cal-pane-side \.cal-day\s*\{\s*pointer-events:\s*none/.test(calCss));

@@ -285,10 +285,30 @@ window.SUPABASE_ADMIN_EMAILS = [];   // ปกติเว้นว่างไ�
 |---|---|---|
 | `SUPABASE_URL` | `https://bizbhhzmrtntbszqhzyr.supabase.co` | URL ของ project |
 | `SUPABASE_ANON_KEY` | `sb_publishable_...` | publishable key (ใช้กับเบราว์เซอร์ได้ปลอดภัย) |
-| `SUPABASE_TABLES` | `{fixtures, accessories, members, bookings, bookingItems, itemAvailability}` | ชื่อตาราง/view ถ้าเปลี่ยนชื่อแก้ที่นี่ |
+| `SUPABASE_TABLES` | `{fixtures, accessories, members, bookings, bookingItems, itemCategories, itemAvailability}` | ชื่อตาราง/view ถ้าเปลี่ยนชื่อแก้ที่นี่ |
 | `SUPABASE_DISABLED` | `false` | `true` = บังคับใช้โหมด local ข้าม Supabase |
 | `SUPABASE_ALLOW_LOCAL_FALLBACK` | `true` | `true` = ถ้า Supabase พังให้ถอยกลับมาใช้ local อัตโนมัติ |
 | `SUPABASE_ADMIN_EMAILS` | `[]` | ทางออกฉุกเฉิน ใช้**เฉพาะ**ตอนอ่านตาราง `members` ไม่ได้ — ตัวตัดสินสิทธิ์จริงคือ `members.role` |
+
+---
+
+## ตาราง `item_categories` — หมวดหมู่ที่ admin จัดการเองได้จากหน้าเว็บ
+
+ไฟล์ [`migration-2026-12-03g-item-categories.sql`](./migration-2026-12-03g-item-categories.sql)
+**รันบนโปรเจกต์จริงแล้ว** (idempotent รันซ้ำได้ปลอดภัย) — ไม่ต้องรันอีก kecualiติดตั้งใหม่
+
+| | |
+|---|---|
+| ตาราง | `public.item_categories` (`id` identity · `key` text unique · `label_th` · `label_en` · `sort_order` · `created_at` · `updated_at`) |
+| RLS | `categories read all` — anon/authenticated อ่านได้ทุกคน (หน้าเว็บต้องโชว์หมวดก่อน login) · `admin write categories` — เขียนได้เฉพาะ `public.is_admin()` |
+| trigger | `item_categories_set_updated_at` → `public.set_updated_at()` |
+| คอลัมน์ใหม่ | `fixtures.category_key` และ `accessories.category_key` (text, NULL ได้ทั้งหมด — **ไม่ back-fill**) |
+| view | `v_item_stock` และ `v_item_availability` ถูกสร้างใหม่ให้**ต่อคอลัมน์ `category_key` ท้ายสุด** (`create or replace view` สลับ/ลบคอลัมน์เดิมไม่ได้) — grant เดิมอยู่ครบ |
+| seed | 6 หมวด: `light` ไฟ/Lights · `support` อุปกรณ์ไฟ/Stands & Lighting Support · `grip` กริป/Grip · `rig` ริก/Rigging · `camera` กล้อง/Camera · `other` อื่น ๆ/Other (`sort_order` 900) |
+| ห้าม | ห้ามเพิ่ม CHECK ให้ `booking_items.item_type` — ความหมายของมันคือ "แถวนี้มาจากตารางไหน" ไม่ใช่หมวดหมู่ และห้ามเขียนคอลัมน์ `stock` จากไฟล์นี้ |
+
+ตรวจแล้วว่า: 6 หมวด · `fixtures`/`accessories` ครบ 138 แถว · `category_key` เป็น NULL ทุกแถว (0 override) ·
+policy ครบ · จำนวนแถวและยอด `booked`/`out_count` ของทั้งสอง view เท่าเดิม
 
 ---
 

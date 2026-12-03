@@ -15,6 +15,8 @@ const AccessoryStore = (() => {
     ['name', 'name'],
     ['brand', 'brand'],
     ['category', 'category'],
+    // หมวดหมู่ที่ admin ย้ายให้รายชิ้นจากการ์ด — ว่าง = ให้ระบบเดาจาก category เดิม
+    ['categoryKey', 'category_key'],
     ['stock', 'stock'],
     ['image', 'image'],
     ['pdfPage', 'pdf_page'],

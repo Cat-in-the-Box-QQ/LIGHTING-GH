@@ -131,7 +131,12 @@ const BookingForm = (() => {
     }
 
     try {
-      const [catalogue, today] = await Promise.all([
+      const g = ig();
+      // ช่องแรกคือหมวด (ไม่ต้องใช้ค่า จึงเว้นชื่อไว้) — โหลดคู่ไปกับคลังเพื่อให้
+      // แท็บขึ้นเป็นหมวดที่ admin ตั้งไว้ทันที ไม่ใช่ค่าตั้งต้นแล้วค่อยกระโดดเปลี่ยน
+      // item-groups.js.ready() ไม่ reject เด็ดขาด จึงไม่มีทางทำให้ฟอร์มเปิดไม่ขึ้น
+      const [, catalogue, today] = await Promise.all([
+        g ? g.ready() : Promise.resolve(null),
         P.catalogue(true),
         P.bizToday ? P.bizToday() : Promise.resolve(st.date),
       ]);
@@ -140,6 +145,18 @@ const BookingForm = (() => {
       st.byKey = new Map(st.catalogue.map((c) => [key(c.itemType, c.itemId), c]));
       st.today = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : '';
       if (!st.date) st.date = st.today || '';
+
+      // เติม "ชื่อจริง" ให้รายการที่ติดมากับลิงก์จากหน้าอื่น
+      // (กด จอง บนการ์ด = booking.html?book=fixture-12 · กด จองชุดนี้ ใน Set Builder)
+      // ตอนนั้นยังไม่ได้โหลดคลัง จึงรู้แค่ชนิดกับ id และต้องใส่ชื่อชั่วคราวเป็น
+      // "fixture id 12" ไว้ก่อน — พอโหลดคลังเสร็จแล้วต้องเติมชื่อจริงให้ทันที
+      // ไม่งั้นใบจองจะโชว์เป็น id และชื่อที่ส่งเข้า create_booking() ก็เป็น id ไปด้วย
+      // (ฝั่ง SQL เอา item_name ไปใช้ในข้อความ error เช่น "จองเกินจำนวนที่มี — fixture id 12 …"
+      //  ผู้ใช้จึงเจอ id แทนชื่อทั้งบนจอและในข้อความปฏิเสธ)
+      st.lines.forEach((line) => {
+        const c = st.byKey.get(key(line.itemType, line.itemId));
+        if (c && c.itemName) line.itemName = c.itemName;
+      });
 
       // รายการที่ถูกส่งมาจากหน้าอื่น (เช่นกด "จอง" ที่การ์ดอุปกรณ์) ต้องมีอยู่จริงในคลัง
       // ถ้าไม่มี (ของถูกลบ/ซ่อน) จะไม่เดา — แจ้งตรง ๆ ให้ผู้ใช้เลือกใหม่
@@ -386,11 +403,66 @@ const BookingForm = (() => {
     }
   }
 
+  // ---- หมวดหมู่: ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง · อื่น ๆ --------------------
+  //
+  // หมวดมาจากตาราง public.item_categories ซึ่ง **admin เพิ่ม/แก้ชื่อ/ลบ/เลื่อนลำดับได้เอง**
+  // จากฟอร์มแก้ไขบนการ์ด (ดู js/item-groups.js และ migration-2026-12-03g)
+  //
+  // ทำไมต้องมีหมวดแยก ทั้งที่ฐานข้อมูลรับ item_type ได้แค่ 'fixture' | 'accessory':
+  //   ค่าสองค่านั้นหมายถึง "แถวมาจากตารางไหน" (fixtures / accessories) ไม่ใช่ "ของชนิดไหน"
+  //   ขาตั้ง กริป ริก กล้อง จึงยังจองด้วย item_type เดิมของตารางที่มันอยู่
+  //   → trigger / view / policy ที่คำนวณจำนวนคงเหลือไม่ต้องแก้เลยสักตัว
+  //   หมวดบนจอมีไว้เพื่อ "ไม่ให้ของต่างชนิดไปปนกับรายการไฟ" เท่านั้น
+  //
+  // ถ้าหน้าไหนยังไม่ได้โหลด js/item-groups.js ก็ถอยกลับไปใช้ 2 กลุ่มเดิมตาม item_type
+  // — ฟอร์มยังจองได้เสมอ ไม่มีวันพัง
+  function ig() {
+    return (typeof window !== 'undefined' && window.ItemGroups) || null;
+  }
+
+  function groupOfRow(row) {
+    const g = ig();
+    if (!g) return row && row.itemType === 'accessory' ? 'accessory' : 'fixture';
+    return g.groupOfItem(row);
+  }
+
+  // ป้ายหมวด — แปลตามภาษาที่กำลังแสดงอยู่ตรง ๆ ไม่ผ่านพจนานุกรม i18n
+  // เพราะ admin เพิ่มหมวดใหม่ได้เองตลอดเวลา พจนานุกรมในโค้ดตามไม่ทันอยู่แล้ว
+  // (ชื่ออังกฤษมาจากคอลัมน์ label_en ที่ admin กรอก)
+  function groupLabel(groupKey) {
+    const g = ig();
+    if (!g) return groupKey === 'accessory' ? 'อุปกรณ์เสริม' : 'อุปกรณ์';
+    return g.label(groupKey);
+  }
+
+  // หมวดที่มีของอยู่จริง เรียงตามลำดับที่ admin ตั้งไว้ในตาราง item_categories
+  // หมวดที่ไม่มีของสักชิ้นจะไม่ถูกส่งคืน → ไม่มีแท็บเปล่าให้กดแล้วเจอ "ไม่พบรายการ"
+  function groupsInCatalogue() {
+    const g = ig();
+    if (g) return g.groupCatalogue(st.catalogue).map((x) => ({ key: x.key, count: x.count }));
+    const counts = new Map();
+    st.catalogue.forEach((c) => {
+      const k = c.itemType === 'accessory' ? 'accessory' : 'fixture';
+      counts.set(k, (counts.get(k) || 0) + 1);
+    });
+    return ['fixture', 'accessory'].filter((k) => counts.has(k)).map((k) => ({ key: k, count: counts.get(k) }));
+  }
+
+  // แท็บที่เลือกค้างไว้อาจกลายเป็นหมวดที่ไม่มีของเลย (เช่นโหลดคลังใหม่แล้วแถวถูกซ่อน
+  // หรือ admin ลบหมวดนั้นทิ้ง) ก็เลื่อนไปหมวดแรกที่มีของ — คลังว่างก็ค้างไว้ที่หมวดตั้งต้น
+  function resolveTab() {
+    const groups = groupsInCatalogue();
+    if (!groups.length) return st.tab || 'fixture';
+    if (groups.some((g) => g.key === st.tab)) return st.tab;
+    return groups[0].key;
+  }
+
   // ---- มุมมอง ---------------------------------------------------------------
   function filteredCatalogue() {
     const q = st.query.trim().toLowerCase();
+    const tab = resolveTab();
     return st.catalogue.filter((c) => {
-      if (c.itemType !== st.tab) return false;
+      if (groupOfRow(c) !== tab) return false;
       if (!q) return true;
       return String(c.itemName).toLowerCase().includes(q);
     });
@@ -436,9 +508,12 @@ const BookingForm = (() => {
       const max = maxQtyFor(l.itemType, l.itemId);
       const s = stockLabelFor(l.itemType, l.itemId);
       const atMax = max !== null && l.quantity >= max;
+      // ป้ายบอกชนิดใช้ "กลุ่ม" ไม่ใช่ item_type — ขาตั้งไฟต้องขึ้นว่าขาตั้งไฟ
+      // ไม่ใช่ขึ้นว่า "อุปกรณ์" ปนไปกับไฟ (หาแถวในคลังไม่เจอ ก็ใช้แถวในใบจองแทน)
+      const typeLabel = groupLabel(groupOfRow(st.byKey.get(key(l.itemType, l.itemId)) || l));
       return `<tr data-bk-line="${esc(key(l.itemType, l.itemId))}">
         <td class="bk-cart-name">
-          <span class="bk-cart-type">${l.itemType === 'accessory' ? 'อุปกรณ์เสริม' : 'อุปกรณ์'}</span>
+          <span class="bk-cart-type" data-i18n-skip>${esc(typeLabel)}</span>
           ${esc(l.itemName)}
           <span class="bk-stock ${esc(s.cls)}">${esc(s.text)}</span>
         </td>
@@ -465,9 +540,9 @@ const BookingForm = (() => {
   }
 
   function pickerHtml() {
+    const groups = groupsInCatalogue();
+    const tab = resolveTab();
     const list = filteredCatalogue();
-    const counts = { fixture: 0, accessory: 0 };
-    st.catalogue.forEach((c) => { counts[c.itemType] = (counts[c.itemType] || 0) + 1; });
 
     const rows = list.slice(0, 400).map((c) => {
       const max = maxQtyFor(c.itemType, c.itemId);
@@ -486,9 +561,8 @@ const BookingForm = (() => {
 
     return `<div class="bk-picker">
       <div class="bk-picker-bar">
-        <div class="btn-group btn-group-sm" role="group" aria-label="ประเภทของ">
-          <button type="button" class="btn btn-outline-dark${st.tab === 'fixture' ? ' active' : ''}" data-bk="tab" data-tab="fixture">อุปกรณ์ (${counts.fixture})</button>
-          <button type="button" class="btn btn-outline-dark${st.tab === 'accessory' ? ' active' : ''}" data-bk="tab" data-tab="accessory">อุปกรณ์เสริม (${counts.accessory})</button>
+        <div class="btn-group btn-group-sm bk-tab-group" role="group" aria-label="ประเภทของ">
+          ${groups.map((g) => `<button type="button" class="btn btn-outline-dark${g.key === tab ? ' active' : ''}" data-bk="tab" data-tab="${esc(g.key)}" data-i18n-skip>${esc(groupLabel(g.key))} (${esc(g.count)})</button>`).join('')}
         </div>
         <input type="search" class="form-control form-control-sm bk-search" placeholder="ค้นหาชื่ออุปกรณ์…"
                value="${esc(st.query)}" data-bk="search" aria-label="ค้นหาอุปกรณ์">
@@ -614,7 +688,11 @@ const BookingForm = (() => {
       } else if (action === 'del') { ev.preventDefault(); removeLine(type, id); }
       else if (action === 'tab') {
         ev.preventDefault();
-        st.tab = el.getAttribute('data-tab') === 'accessory' ? 'accessory' : 'fixture';
+        const wanted = String(el.getAttribute('data-tab') || '');
+        const g = ig();
+        // รับเฉพาะกลุ่มที่มีจริง — ค่าแปลก ๆ (เช่น data-tab ที่ถูกแก้ใน DOM) ไม่ทำให้จอพัง
+        const known = g ? g.isKnown(wanted) : (wanted === 'fixture' || wanted === 'accessory');
+        st.tab = known ? wanted : resolveTab();
         render();
       } else if (action === 'submit') { ev.preventDefault(); submit(); }
     });
@@ -712,10 +790,13 @@ const BookingForm = (() => {
       (opts && opts.items ? opts.items : []).forEach((it) => {
         const type = it.itemType === 'accessory' ? 'accessory' : 'fixture';
         const id = Number(it.itemId);
+        // เปิดซ้ำแปลว่าคลังโหลดเสร็จแล้ว จึงหยิบชื่อจริงมาใช้ได้ทันที
+        // (ลิงก์จากการ์ดส่งมาได้แค่ชนิดกับ id — ดูคำอธิบายใน loadAll())
+        const known = st.byKey.get(key(type, id));
         st.lines.set(key(type, id), {
           itemType: type,
           itemId: id,
-          itemName: it.itemName || `${type} id ${id}`,
+          itemName: (known && known.itemName) || it.itemName || `${type} id ${id}`,
           quantity: Math.max(num(it.quantity, 1), 1),
           note: it.note || '',
         });
@@ -733,6 +814,7 @@ const BookingForm = (() => {
       st.lines.set(key(type, id), {
         itemType: type,
         itemId: id,
+        // ชื่อชั่วคราว — loadAll() จะเติมชื่อจริงจากคลังให้ทันทีที่โหลดเสร็จ
         itemName: it.itemName || `${type} id ${id}`,
         quantity: Math.max(num(it.quantity, 1), 1),
         note: it.note || '',
@@ -817,7 +899,11 @@ const BookingForm = (() => {
     thDateLong,
     shiftISO,
     // แกนบริสุทธิ์ — เปิดให้ชุดตรวจเรียกได้โดยไม่ต้องเปิดฟอร์ม/จำลอง DOM
-    _internals: { maxQty, stockText, clampQty, itemsFromParam, esc, num, key, MAX_QTY_PER_LINE },
+    _internals: {
+      maxQty, stockText, clampQty, itemsFromParam, esc, num, key, MAX_QTY_PER_LINE,
+      // กลุ่มของ — ชุดตรวจใช้ตรวจว่าขาตั้งไฟ/กริปไม่ไปปนกับรายการไฟ
+      groupOfRow, groupLabel, groupsInCatalogue, resolveTab,
+    },
   };
 })();
 

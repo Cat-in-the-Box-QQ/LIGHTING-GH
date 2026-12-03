@@ -565,6 +565,7 @@ const I18N = (() => {
     "ไปที่ปฏิทินจอง — กดวันที่ แล้วกด \"จองของวันนี้\" เพื่อสร้างใบจองในชื่อของคุณ": "Go to the booking calendar — click a date, then press \"Book for today\" to create a booking in your name",
     "⚠️ ยังอ่านยอดจองจากระบบจองไม่ได้ — คอลัมน์ ติดจอง/จ่ายออก/เหลือ": "⚠️ Booking figures cannot be read yet — the Reserved/Checked out/Left columns",
     // ---- รอบ 8: ข้อความที่ JS ประกอบขึ้นจาก template ซ้อน template (ชุดตรวจเดิมมองไม่เห็น) ----
+    "เดือนตรงกลางคือเดือนที่ดูอยู่ (ใหญ่สุด) · สองข้างเล็กกว่าและซ้อนหลัง · เลื่อนดูเดือนอื่น: กดลูกศรข้างปฏิทิน · ลาก/ปัดบนปฏิทิน · หมุนล้อ · กด ← → · หรือกดที่แผงเดือนข้าง ๆ เพื่อให้เดือนนั้นหมุนเข้ามาตรงกลาง": "The month in the middle is the one you are viewing (largest) · the two sides are smaller and sit behind · Move to another month: press the arrows beside the calendar · drag/swipe on the calendar · scroll the wheel · press ← → · or click a side month to rotate it into the middle",
     "ดู": "View",
     "รายการที่ถูกจอง": "Items booked",
     "ℹ️ คลังนี้มีอีก": "ℹ️ This inventory has another",
@@ -637,6 +638,43 @@ const I18N = (() => {
     "Admin mode active: มีปุ่มแก้ไข / ซ่อน / ลบ ใน popup รายละเอียด": "Admin mode active: edit / hide / delete buttons are in the detail popup",
     "เว็บโหลดทีละไตรมาส (ไม่เกิน 92 วัน) อยู่แล้ว — ถ้าเห็นข้อความนี้แปลว่ามีบั๊กใน js/booking-calendar.js": "The web app already loads one quarter at a time (max 92 days) — if you see this message there is a bug in js/booking-calendar.js",
     "window.sb ไม่มีอยู่ — js/supabase-client.js ยังไม่ได้โหลด หรือยังไม่ได้กรอก URL/key": "window.sb is missing — js/supabase-client.js is not loaded, or the URL/key has not been filled in",
+
+    // ---- รอบ 9: กลุ่มของในคลัง (แยกขาตั้งไฟ/อุปกรณ์กริปออกจากรายการไฟ) ----
+    // รอบ 12 ยกเลิก "กลุ่ม" เขียนตายตัวแล้ว — ตอนนี้ "หมวดหมู่" เป็นข้อมูลในตาราง
+    // public.item_categories ที่ admin เพิ่ม/แก้ชื่อ/ลบได้เองจากการ์ด
+    // ป้ายหมวดจึงต้องมาจาก ItemGroups.label(key) ที่เลือกภาษาให้เอง (label_th / label_en)
+    // "ห้าม" เอาชื่อหมวดมาใส่พจนานุกรมนี้เด็ดขาด เพราะ admin ตั้งชื่อใหม่ได้ตลอดเวลา
+    // โค้ดจะตามไม่ทัน และโหมด ENG จะได้คำแปลเก่าที่เลิกใช้แล้ว
+    // สองคำข้างล่างนี้ยังต้องเก็บไว้ เพราะยังเป็นตัวเลือกในช่อง "ชนิดข้อมูล" ของหน้าคลัง
+    "ไฟ": "Lights",
+    "ขาตั้งไฟ": "Stands",
+    "อุปกรณ์กริป": "Grip",
+    "เลือก Stand หรือ Grip เพื่อแยกของชิ้นนี้ออกจากกลุ่มไฟ — ใบจองจะขึ้นเป็นแท็บของตัวเอง ไม่ปนกับรายการไฟ": "Pick Stand or Grip to keep this item out of the lights — the booking sheet gives it its own tab instead of mixing it with the lighting list",
+
+    // ---- รอบ 12: หมวดหมู่ใหญ่ (ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง · อื่น ๆ) ----
+    // เฉพาะ "คำของหน้าเว็บ" เท่านั้น — ชื่อหมวดจริง ๆ แปลโดย ItemGroups.label()
+    "กลุ่มข้อมูล": "Data group",
+    "สรุปตามกลุ่มข้อมูล": "Summary by data group",
+    "หมวดหมู่": "Category",
+    "ชนิดข้อมูล": "Data type",
+    "สรุปตามหมวดหมู่": "Summary by category",
+    "จัดการหมวดหมู่": "Manage categories",
+    "+ − จัดการหมวด": "+ − Manage categories",
+    "+ เพิ่มหมวด": "+ Add category",
+    "เพิ่ม / แก้ชื่อ / เลื่อนลำดับ / ลบหมวดหมู่": "Add / rename / reorder / delete categories",
+    "เพิ่ม แก้ชื่อ เลื่อนลำดับ และลบได้เอง — มีผลทั้งเว็บทันที ไม่ต้องแก้โค้ด": "Add, rename, reorder and delete them yourself — it takes effect across the whole site immediately, with no code changes",
+    "อัตโนมัติ (ระบบเดาจากชนิดให้)": "Automatic (inferred from the item type)",
+    "หมวดที่แสดงในใบจองและบนการ์ด — เลือก \"อัตโนมัติ\" ระบบจะเดาจากชนิดให้": "The category shown on booking sheets and cards — pick \"Automatic\" to let the system infer it from the item type",
+    "ชื่อหมวดภาษาไทย": "Category name in Thai",
+    "ชื่อหมวดภาษาอังกฤษ": "Category name in English",
+    "ชื่อหมวดใหม่ ภาษาไทย": "New category name in Thai",
+    "ชื่อหมวดใหม่ ภาษาอังกฤษ": "New category name in English",
+    "ชื่อหมวดใหม่ (ไทย) เช่น เสียง": "New category name (Thai), e.g. Sound",
+    "English name เช่น Sound": "English name, e.g. Sound",
+    "เลื่อนขึ้น": "Move up",
+    "เลื่อนลง": "Move down",
+    "ลบหมวด (ของในหมวดนี้ไม่หาย แค่กลับไปใช้หมวดที่ระบบเดาให้)": "Delete category (items in it are not lost — they fall back to the category the system infers)",
+    "หมวด \"อื่น ๆ\" ลบไม่ได้ เพราะเป็นที่รองของที่จับหมวดไม่ได้ — ถ้าลบ ของที่ไม่รู้จักจะไปกองรวมในหมวดไฟ": "The \"Other\" category cannot be deleted because it catches items that match nothing — without it, unrecognised items would pile up under Lights",
   };
 
   // ---- พจนานุกรม: ข้อความที่มีค่าเปลี่ยนได้ --------------------------------
@@ -770,6 +808,14 @@ const I18N = (() => {
     ["— วันนี้มีของติดจอง {} รายการ", "— {} items are reserved today"],
     ["· จ่ายออกจากคลังแล้ว {} รายการ", "· {} items checked out"],
     ["{} รายการ · stock {}", "{} items · stock {}"],
+
+    // ---- รอบ 9: ป้ายแท็บกลุ่มของในใบจอง (ชื่อกลุ่ม + จำนวนในวงเล็บ) ----
+    // "อุปกรณ์เสริม ({})" มีอยู่แล้วด้านบน จึงไม่ซ้ำที่นี่
+    ["ไฟ ({})", "Lights ({})"],
+    ["ขาตั้งไฟ ({})", "Stands ({})"],
+    ["อุปกรณ์กริป ({})", "Grip ({})"],
+    ["ตัวควบคุม ({})", "Controllers ({})"],
+    ["แบตเตอรี่ ({})", "Power / Battery ({})"],
   ];
 
   let patterns = null;
