@@ -136,6 +136,11 @@ async function boot(file, opts) {
         return { ok: false, status: 404, json: async () => ({}) };
       };
       if (o.lang === 'en') window.localStorage.setItem('lighting-gh-lang', 'en');
+      // จำลอง "หน้านี้ถูกรีโหลดมา" (กดสลับภาษา TH/EN จะรีโหลดหน้า)
+      // jsdom รายงาน navigation type เป็น navigate เสมอ จึงต้อง stub เอง
+      if (o.reload) window.performance.getEntriesByType = (t) => (t === 'navigation' ? [{ type: 'reload' }] : []);
+      // ยัดของที่จำไว้จาก "ก่อนรีโหลด" กลับเข้า sessionStorage
+      if (o.seed) Object.keys(o.seed).forEach((k) => window.sessionStorage.setItem(k, JSON.stringify(o.seed[k])));
     },
   });
   await settle(o.wait || 1800);
@@ -449,6 +454,109 @@ console.log('\n[F] setbuilder.html — โหมดอังกฤษ');
   ok('★ ไม่มีภาษาไทยในแผงกรอง', !THAI_RE.test(d.getElementById('facetPanel').textContent),
     (d.getElementById('facetPanel').textContent.match(/[ก-๙]+/g) || []).slice(0, 6).join('/'));
   w.close();
+}
+
+// ===========================================================================
+console.log('\n[G] ติ๊กแล้วแผงต้องไม่ "รีเซ็ต" — กล่องที่กางไว้ กลุ่มที่ปิดไว้ และตัวกรองหลังรีโหลด');
+// ผู้ใช้รายงานตรง ๆ: "กดติ๊กเลือกไฟเพื่อดูแล้วมันรีเซ็ต · กด show more แล้วมันหายไป · เปลี่ยนภาษาก็เป็น"
+// ต้นเหตุ: ทุกครั้งที่สถานะเปลี่ยน แผงถูกวาดใหม่ทั้งแผง (panel.innerHTML = ...)
+// จึงลืมว่าผู้ใช้กาง "แสดงตัวเลือกเพิ่ม" ของกลุ่มไหนไว้ และลืมว่าปิดกลุ่มไหนไว้ด้วยมือ
+// ส่วนการสลับภาษามันรีโหลดหน้า — ถ้า URL ไม่พาพารามิเตอร์กลับมา ตัวกรองก็หายเกลี้ยง
+{
+  const UI_KEY = 'facet-ui:/equipment.html';
+  const ST_KEY = 'facet-state:/equipment.html';
+  const { w, errs } = await boot('equipment.html');
+  const d = w.document;
+  ok('สคริปต์ไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
+
+  const moreBox = (k) => d.querySelector(`[data-facet-more="${k}"]`);
+  const moreBtn = (k) => d.querySelector(`[data-facet-toggle-more="${k}"]`);
+
+  tick(w, d, 'categoryKey', 'light', true);
+  await settle(200);
+  ok('ติ๊ก "ไฟ" แล้วกรองจริง', facetOptions(d, 'categoryKey').some((o) => o.value === 'light' && o.checked));
+
+  // กางกล่อง "แสดงตัวเลือกเพิ่ม" ของกลุ่มประเภท แล้วติ๊กตัวที่อยู่ในกล่องนั้น
+  ok('กลุ่มประเภทมีปุ่มแสดงตัวเลือกเพิ่ม', !!moreBtn('category'));
+  moreBtn('category').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await settle(150);
+  ok('กดแล้วกล่องกางออก + ป้ายเปลี่ยนเป็นซ่อน', moreBox('category') && moreBox('category').hidden === false
+    && /ซ่อน/.test(moreBtn('category').textContent), moreBtn('category')?.textContent.trim());
+
+  const inMore = [...moreBox('category').querySelectorAll('input[data-facet]')];
+  const pick = inMore.find((i) => i.value === 'Battery') || inMore[0];
+  pick.checked = true;
+  pick.dispatchEvent(new w.Event('change', { bubbles: true }));
+  await settle(250);
+  ok('★ ติ๊กตัวในกล่องแล้ว "กล่องต้องยังกางอยู่" (บั๊กจริง: หุบกลับทุกครั้งที่ติ๊ก)',
+    moreBox('category') && moreBox('category').hidden === false
+      && /ซ่อน/.test(moreBtn('category').textContent),
+    `hidden=${moreBox('category')?.hidden} btn=${moreBtn('category')?.textContent.trim()}`);
+  ok('★ และค่าที่ติ๊กยังอยู่ในสถานะ (ไม่รีเซ็ต)',
+    w.eval('facet.raw().facets.category').includes(pick.value)
+      && w.eval('facet.raw().facets.categoryKey').includes('light'),
+    JSON.stringify(w.eval('facet.raw().facets')));
+
+  // ติ๊กตัวที่สองติด ๆ กัน — ต้องยังกางอยู่เหมือนเดิม (ไม่ใช่กางได้แค่ครั้งเดียว)
+  // เลือก "ตัวไหนก็ได้ที่ยังไม่ติ๊กและยังอยู่ในกล่อง" เพราะพอนับใหม่ตัวเลือกจะสลับที่กัน
+  const pick2 = [...moreBox('category').querySelectorAll('input[data-facet]')].find((i) => !i.checked);
+  ok('ยังมีตัวเลือกให้ติ๊กในกล่องที่กางอยู่', !!pick2);
+  if (pick2) {
+    pick2.checked = true;
+    pick2.dispatchEvent(new w.Event('change', { bubbles: true }));
+    await settle(250);
+    ok('★ ติ๊กตัวที่สองต่อ กล่องก็ยังกางอยู่ + ป้ายยังเป็น "ซ่อนตัวเลือก"',
+      moreBox('category').hidden === false && /ซ่อน/.test(moreBtn('category').textContent),
+      `hidden=${moreBox('category').hidden} btn=${moreBtn('category').textContent.trim()}`);
+    ok('★ ติ๊กสองตัวในกลุ่มเดียวกัน = OR (ผลต้องรวมกัน ไม่ใช่รีเซ็ตเหลือตัวเดียว)',
+      w.eval('facet.raw().facets.category').length === 2,
+      JSON.stringify(w.eval('facet.raw().facets.category')));
+  }
+
+  // กลุ่มที่ผู้ใช้ "ปิดเองด้วยมือ" ต้องไม่ถูกแงะกลับตอนวาดใหม่
+  facetBox(d, 'brand').open = false;
+  tick(w, d, 'categoryKey', 'grip', true);
+  await settle(250);
+  ok('★ กลุ่มที่ปิดเองด้วยมือต้องยังปิดอยู่ (เดิมถูกแงะกลับเพราะวาดใหม่ทั้งแผง)',
+    facetBox(d, 'brand').open === false, 'brand open=' + facetBox(d, 'brand').open);
+
+  const savedUi = w.sessionStorage.getItem(UI_KEY);
+  const savedState = w.sessionStorage.getItem(ST_KEY);
+  ok('★ จำหน้าตาแผง + ตัวกรองลง sessionStorage ของแท็บ', !!savedUi && !!savedState,
+    `ui=${String(savedUi).slice(0, 60)} state=${String(savedState).slice(0, 60)}`);
+  const seed = { [UI_KEY]: JSON.parse(savedUi), [ST_KEY]: JSON.parse(savedState) };
+  w.close();
+
+  // ---- จำลองกดสลับภาษา: รีโหลดหน้า + URL ไม่พาพารามิเตอร์กลับมา ----
+  const r = await boot('equipment.html', { lang: 'en', reload: true, seed });
+  const rd = r.w.document;
+  const gotFacets = r.w.eval('facet.raw().facets');
+  ok('★ รีโหลด(สลับภาษา)แล้วตัวกรองกลับมาครบ แม้ URL ไม่มีพารามิเตอร์',
+    gotFacets.categoryKey.includes('light') && gotFacets.categoryKey.includes('grip')
+      && gotFacets.category.length > 0, JSON.stringify(gotFacets));
+  ok('★ ผลลัพธ์บนจอกรองตามเดิมจริง (ไม่ใช่แค่ state ถูก)',
+    /Found \d+/.test(rd.getElementById('resultCount').textContent)
+      && !/Found 134/.test(rd.getElementById('resultCount').textContent),
+    rd.getElementById('resultCount').textContent.trim());
+  ok('★ ป้ายบนแถบ chip เป็นอังกฤษ (แปลตามโหมด ไม่ใช่ไทยค้าง)',
+    [...rd.querySelectorAll('#facetPills .fpill')].every((b) => !THAI_RE.test(b.textContent)),
+    [...rd.querySelectorAll('#facetPills .fpill')].map((b) => b.textContent.trim()).join(' | '));
+  ok('★ หน้าตาแผงกลับมาเหมือนก่อนรีโหลด — กล่องที่กางไว้ยังกาง',
+    rd.querySelector('[data-facet-more="category"]')?.hidden === false
+      && /Show less/.test(rd.querySelector('[data-facet-toggle-more="category"]')?.textContent || ''),
+    `hidden=${rd.querySelector('[data-facet-more="category"]')?.hidden} btn=${rd.querySelector('[data-facet-toggle-more="category"]')?.textContent}`);
+  ok('★ และกลุ่มที่ผู้ใช้ปิดไว้ก็ยังปิด (ไม่ใช่แงะกลับหมด)',
+    facetBox(rd, 'brand').open === false, 'brand open=' + facetBox(rd, 'brand').open);
+  r.w.close();
+
+  // ---- เปิดหน้าใหม่จริง ๆ (ไม่ใช่รีโหลด) ต้อง "ไม่" เจอตัวกรองเก่าค้าง ----
+  const f = await boot('equipment.html', { reload: false, seed });
+  const fd = f.w.document;
+  ok('★ กดเมนูเปิดหน้าใหม่ (ไม่ใช่รีโหลด) ต้องเริ่มเปล่า — ไม่มีตัวกรองเก่าค้าง',
+    f.w.eval('facet.isEmpty()') === true
+      && /134/.test(fd.getElementById('resultCount').textContent),
+    JSON.stringify(f.w.eval('facet.raw().facets')) + ' | ' + fd.getElementById('resultCount').textContent.trim());
+  f.w.close();
 }
 
 console.log('');
