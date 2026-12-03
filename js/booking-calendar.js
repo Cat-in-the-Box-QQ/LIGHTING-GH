@@ -52,7 +52,7 @@ const BookingCalendar = (() => {
   // ---- สถานะของหน้า --------------------------------------------------------
   const state = {
     provider: null,
-    view: 'month',                // month (รางเลื่อน) | year (ภาพรวมย่อ)
+    view: 'month',                // month (ประตูหมุน 3 เดือน) | year (ภาพรวมย่อ)
     anchorISO: null,              // วันที่อ้างอิง (กำหนดว่าเดือนไหนอยู่กลางจอ)
     selectedISO: null,            // วันที่กำลังดูในแผงใบงาน
     personFilter: null,           // id คนที่กรองอยู่ (null = ดูทุกคน)
@@ -557,8 +557,9 @@ const BookingCalendar = (() => {
       if (summary.hasOverdue) titleParts.push('⧸ มีของค้างคืนยังไม่กลับคลัง');
     }
     const single = /mini/.test(String(extra || ''));
+    const inert = /side/.test(String(extra || ''));   // ช่องวันของแผงข้าง — มองได้แต่กดไม่ได้
     return `<button type="button" class="${dayCellClasses(iso, summary, extra)}"
-        data-cal-action="select" data-iso="${escapeHtml(iso)}"
+        data-cal-action="select" data-iso="${escapeHtml(iso)}"${inert ? ' tabindex="-1"' : ''}
         aria-label="${escapeHtml(titleParts.join(' — '))}"
         title="${escapeHtml(titleParts.join('\n'))}">
         <span class="cal-day-num">${p.d}</span>
@@ -566,8 +567,26 @@ const BookingCalendar = (() => {
       </button>`;
   }
 
-  // ---- เรนเดอร์: มุมมองเดือน = รางเลื่อน 12 เดือน --------------------------
-  function monthPaneHtml(year, month0) {
+  // ---- เรนเดอร์: มุมมองเดือน = ประตูหมุน (revolving door) 3 เดือน ------------
+  //
+  // เห็นจริง 3 แผง: เดือนก่อนหน้า (ซ้าย · เล็กกว่า · เอียง · ซ้อนหลัง)
+  //                 เดือนปัจจุบัน (กลาง · ใหญ่สุด · หันหน้าตรง)
+  //                 เดือนถัดไป   (ขวา · เล็กกว่า · เอียง · ซ้อนหลัง)
+  // เลื่อนซ้าย/ขวา (ลาก · ปัด · ล้อเมาส์ · ลูกศร · คีย์บอร์ด) = หมุนไปเดือนถัดไป
+  //
+  // แต่เรนเดอร์ทั้งหมด 5 แผง (-2..+2) เพราะตอนหมุนต้องมีแผงใหม่ "เลื่อนเข้ามาจากนอกเวที"
+  // ถ้าเรนเดอร์แค่ 3 แผง เดือนที่เข้ามาจะโผล่ปุ๊บไม่มีจังหวะหมุน
+  // แผง ±2 จึงโปร่งใสเต็มที่ (opacity 0) — ผู้ใช้ยังเห็นแค่ 3 เดือนตามที่ขอ
+  const CAROUSEL_SPAN = 2;
+
+  // pos = ช่องสุดท้ายที่ยืน · slot = ช่องที่ยืนตอนเริ่มเฟรม (ใช้ทำแอนิเมชันหมุน)
+  function monthPaneHtml(year, month0, opts) {
+    const o = opts || {};
+    const pos = Number.isFinite(Number(o.pos)) ? Number(o.pos) : 0;
+    const slot = Number.isFinite(Number(o.slot)) ? Number(o.slot) : pos;
+    const side = pos !== 0;              // แผงข้าง (ซ้าย/ขวา) = เล็กกว่า ซ้อนหลัง กดแล้วหมุนเข้ามา
+    const waiting = Math.abs(pos) >= 2;  // แผงรอนอกเวที = โปร่งใสเต็มที่ ไม่รับคลิก
+    const label = monthLabel(year, month0);
     const first = isoOf(year, month0 + 1, 1);
     const gridStart = addDays(first, -dateOf(first).getDay());
     const cells = [];
@@ -578,7 +597,8 @@ const BookingCalendar = (() => {
     const daysInMonth = new Date(year, month0 + 1, 0).getDate();
     for (let day = 1; day <= daysInMonth; day += 1) {
       const iso = isoOf(year, month0 + 1, day);
-      cells.push(dayCellHtml(iso, daySummary(iso), ''));
+      // ช่องวันของแผงข้างกดไม่ได้และ tab ไปไม่ถึง — กันเผลอเลือกวันของเดือนที่ไม่ได้ดูอยู่
+      cells.push(dayCellHtml(iso, daySummary(iso), side ? 'cal-day-side' : ''));
     }
     while (cells.length % 7 !== 0) cells.push('<span class="cal-day is-blank"></span>');
 
@@ -586,11 +606,16 @@ const BookingCalendar = (() => {
       .filter((iso) => { const q = splitISO(iso); return q.y === year && q.m === month0; }).length;
 
     return `
-      <section class="cal-pane" data-month="${month0}" data-year="${year}" aria-label="${escapeHtml(monthLabel(year, month0))}">
+      <section class="cal-pane${side ? ' cal-pane-side' : ' cal-pane-center'}${waiting ? ' cal-pane-waiting' : ''}"
+        data-month="${month0}" data-year="${year}" data-pos="${pos}" data-slot="${slot}"
+        ${side && !waiting ? `data-cal-action="rotate" data-dir="${pos < 0 ? -1 : 1}" title="หมุนไปดู${escapeHtml(label)}"` : ''}
+        aria-label="${escapeHtml(label)}"${waiting ? ' aria-hidden="true"' : ''}>
         <header class="cal-pane-head">
           <span class="cal-pane-month">${escapeHtml(monLong(month0))}</span>
           <span class="cal-pane-year">${yy(year)}</span>
           <span class="cal-pane-count">${bookedDays ? `มีจอง ${bookedDays} วัน` : 'ว่างทั้งเดือน'}</span>
+          ${side && !waiting ? `<button type="button" class="cal-pane-rotate" data-cal-action="rotate"
+            data-dir="${pos < 0 ? -1 : 1}" aria-label="หมุนไปดู${escapeHtml(label)}">ดูเดือนนี้</button>` : ''}
         </header>
         <div class="cal-dow-row">
           ${dowShortList().map((d) => `<span>${escapeHtml(d)}</span>`).join('')}
@@ -599,10 +624,25 @@ const BookingCalendar = (() => {
       </section>`;
   }
 
-  function renderMonthTrack() {
-    const year = splitISO(state.anchorISO).y;
+  // ทิศทางที่กำลังหมุน: -1 = ย้อน · 0 = ไม่หมุน (เรนเดอร์นิ่ง ๆ) · 1 = ถัดไป
+  let spinDir = 0;
+  let spinToken = 0;
+  let spinTimer = null;
+
+  function renderCarousel() {
+    const base = splitISO(state.anchorISO);
+    const centerISO = isoOf(base.y, base.m + 1, 1);
     const panes = [];
-    for (let m = 0; m < 12; m += 1) panes.push(monthPaneHtml(year, m));
+    for (let off = -CAROUSEL_SPAN; off <= CAROUSEL_SPAN; off += 1) {
+      const p = splitISO(addMonths(centerISO, off));
+      // ตอนเริ่มเฟรม ให้ทุกแผงยืน "เยื้องไปทางทิศที่หมุน" หนึ่งช่อง
+      // แล้วเฟรมถัดไปค่อยเลื่อนเข้าช่องจริง → เห็นเป็นประตูหมุน
+      // (เลื่อนไปเดือนถัดไป = ของเดิมต้องไหลไปทางซ้าย จึงเริ่มที่ช่องขวากว่า)
+      let slot = off + spinDir;
+      if (slot > CAROUSEL_SPAN) slot = CAROUSEL_SPAN;
+      if (slot < -CAROUSEL_SPAN) slot = -CAROUSEL_SPAN;
+      panes.push(monthPaneHtml(p.y, p.m, { pos: off, slot }));
+    }
     return panes.join('');
   }
 
@@ -664,65 +704,72 @@ const BookingCalendar = (() => {
 
     track.hidden = state.view !== 'month' || !hasData;
     yearGrid.hidden = state.view !== 'year' || !hasData;
-    wrap.className = `cal-grid-wrap cal-view-${state.view}`;
+    // ⚠ ต้องคง cal-stage-main ไว้เสมอ
+    // เดิมบรรทัดนี้เขียน className ทับทั้งดุ้น ทำให้ cal-stage-main (ที่มีอยู่ใน booking.html)
+    // หลุดออกตั้งแต่เรนเดอร์แรก → #calGrid กลายเป็น flex item ที่ไม่มี flex:1 1 auto
+    // สมัยยังเป็นรางเลื่อน 12 แผง มันยังมี "ความกว้างจากเนื้อหา" อยู่ จึงไม่เห็นความผิดปกติ
+    // แต่พอเปลี่ยนเป็นประตูหมุน แผงทุกใบลอย absolute → เนื้อหาไม่กินที่ → ความกว้างยุบเหลือ 0
+    // แล้ว overflow:hidden ของเวทีก็ตัดทุกอย่างทิ้ง = ปฏิทินหายไปทั้งแผง
+    wrap.className = `cal-grid-wrap cal-view-${state.view} cal-stage-main`;
 
     if (!hasData) { track.innerHTML = ''; yearGrid.innerHTML = ''; return; }
     if (state.view === 'month') {
-      track.innerHTML = renderMonthTrack();
-      // จำปีไว้ให้ scrollToAnchorMonth / syncAnchorToTrack หาแผงที่ถูกต้องได้
+      track.className = 'cal-carousel';
+      track.innerHTML = renderCarousel();
       track.setAttribute('data-year', String(splitISO(state.anchorISO).y));
+      track.setAttribute('data-spin-dir', String(spinDir));
+      settleCarousel();
     } else {
       yearGrid.innerHTML = renderYear();
     }
   }
 
-  // ---- เลื่อนรางให้เดือนที่ดูอยู่มากลางจอ -----------------------------------
-  let suppressSync = false;
-  let syncTimer = null;
+  // ---- จัดเวทีประตูหมุน -----------------------------------------------------
+  //
+  // เดิมมุมนี้เป็นการ "เลื่อนราง" (scrollLeft) แต่ตอนนี้เดือนปัจจุบันถูกตรึงกลางเวทีเสมอ
+  // จึงไม่มีการเลื่อนรางให้ซิงก์อีก — คงชื่อฟังก์ชันเดิมไว้เพราะมีจุดเรียกอยู่หลายที่
+  function scrollToAnchorMonth() { sizeStage(); }
 
-  function scrollToAnchorMonth(smooth) {
-    const track = document.getElementById('calTrack');
-    if (!track || track.hidden) return;
-    const p = splitISO(state.anchorISO);
-    const pane = track.querySelector(`.cal-pane[data-month="${p.m}"]`);
-    if (!pane) return;
-    suppressSync = true;
-    const target = pane.offsetLeft - Math.max((track.clientWidth - pane.clientWidth) / 2, 0);
-    if (smooth && typeof track.scrollTo === 'function') {
-      track.scrollTo({ left: Math.max(target, 0), behavior: 'smooth' });
-      setTimeout(() => { suppressSync = false; }, 620);
+  // แผงทุกใบลอยอยู่ (position:absolute) เวทีจึงไม่มีความสูงจากเนื้อหา
+  // ต้องวัดความสูงของแผงกลางมาตั้งให้เวทีเอง ไม่งั้นเดือน 5 แถวกับ 6 แถวจะสูงไม่เท่ากัน
+  // และของข้างล่าง (แผงใบงาน) จะกระโดดขึ้นลงทุกครั้งที่เปลี่ยนเดือน
+  function sizeStage() {
+    const root = document.getElementById('calTrack');
+    if (!root || !root.style || typeof root.querySelector !== 'function') return;
+    const center = root.querySelector('.cal-pane[data-pos="0"]');
+    const h = center ? Number(center.offsetHeight) : 0;
+    // +14 = ขอบบนของแผง (2px) + padding ล่างของเวที (10px) + เผื่อขอบแผง 2px
+    // ใช้ min-height ไม่ใช่ height เพราะ bootstrap ตั้ง box-sizing: border-box ทั้งโปรเจกต์
+    // (height แบบ border-box จะหัก padding ออก ทำให้แผงกลางถูกตัดปลายเดือน)
+    // และถ้าวัดไม่ได้ (h = 0) จะไม่แตะเลย ให้ความสูงสำรองใน CSS ทำงานต่อ
+    if (Number.isFinite(h) && h > 0) root.style.minHeight = `${h + 14}px`;
+  }
+
+  // จบจังหวะหมุน: ขยับทุกแผงจาก slot เริ่มต้นเข้าช่องจริง แล้ว CSS transition จะหมุนให้เอง
+  function settleCarousel() {
+    const token = (spinToken += 1);
+    const run = () => {
+      if (token !== spinToken) return;            // มีการเรนเดอร์ใหม่แทรก → ยกเลิกรอบนี้
+      spinDir = 0;
+      const root = document.getElementById('calTrack');
+      if (!root) return;
+      if (root.setAttribute) root.setAttribute('data-spin-dir', '0');
+      const panes = typeof root.querySelectorAll === 'function' ? root.querySelectorAll('.cal-pane') : [];
+      (panes || []).forEach((el) => {
+        if (!el || typeof el.getAttribute !== 'function') return;
+        const pos = el.getAttribute('data-pos');
+        if (pos !== null && pos !== undefined) el.setAttribute('data-slot', pos);
+      });
+      sizeStage();
+    };
+    // ต้องรอให้เบราว์เซอร์ "วาดเฟรมเริ่มต้น" ก่อน (ทุกแผงยังยืนเยื้องอยู่)
+    // ถ้าตั้ง data-slot ทันทีในเฟรมเดียวกัน มันจะวาดแค่เฟรมสุดท้าย = ไม่เห็นการหมุนเลย
+    // ใช้ rAF ซ้อนสองชั้นเพราะชั้นเดียวยังอาจรวมกับการวาดครั้งแรก
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => requestAnimationFrame(run));
     } else {
-      track.scrollLeft = Math.max(target, 0);
-      setTimeout(() => { suppressSync = false; }, 40);
-    }
-  }
-
-  function scheduleSync() {
-    clearTimeout(syncTimer);
-    syncTimer = setTimeout(syncAnchorToTrack, 140);
-  }
-
-  // เลื่อนรางด้วยมือ → ให้หัวข้อและปุ่มเลื่อนตามเดือนที่อยู่กลางจอ
-  function syncAnchorToTrack() {
-    const track = document.getElementById('calTrack');
-    if (!track || track.hidden) return;
-    const panes = track.querySelectorAll('.cal-pane');
-    if (!panes.length) return;
-    const center = track.scrollLeft + track.clientWidth / 2;
-    let best = null;
-    let bestDist = Infinity;
-    panes.forEach((pane) => {
-      const mid = pane.offsetLeft + pane.clientWidth / 2;
-      const dist = Math.abs(mid - center);
-      if (dist < bestDist) { bestDist = dist; best = pane; }
-    });
-    if (!best) return;
-    const year = Number(best.getAttribute('data-year'));
-    const month = Number(best.getAttribute('data-month'));
-    const iso = isoOf(year, month + 1, 1);
-    if (iso !== addMonths(state.anchorISO, 0)) {
-      state.anchorISO = iso;
-      renderToolbar();
+      clearTimeout(spinTimer);
+      spinTimer = setTimeout(run, 24);
     }
   }
 
@@ -946,8 +993,9 @@ const BookingCalendar = (() => {
   function setView(view) {
     if (!['month', 'year'].includes(view)) return;
     state.view = view;
+    spinDir = 0;                            // สลับมุมมองไม่ใช่การหมุน ไม่ต้องมีแอนิเมชัน
     renderAll();
-    if (view === 'month') scrollToAnchorMonth(false);
+    if (view === 'month') scrollToAnchorMonth();
   }
 
   function step(direction) {
@@ -959,16 +1007,18 @@ const BookingCalendar = (() => {
     const next = addMonths(state.anchorISO, direction);
     const yearChanged = splitISO(next).y !== splitISO(state.anchorISO).y;
     state.anchorISO = next;
+    spinDir = direction > 0 ? 1 : -1;       // ให้ประตูหมุนไปทางเดียวกับที่กด
     if (yearChanged) ensureData();          // ข้ามปี → โหลดข้อมูลปีใหม่
-    else { renderAll(); scrollToAnchorMonth(true); }
+    else renderAll();
   }
 
   function goToday() {
     state.anchorISO = todayISO();
     state.selectedISO = todayISO();
+    spinDir = 0;                            // กระโดดข้ามหลายเดือน → หมุนทีละช่องจะดูมั่ว
     if (state.view === 'year') { ensureData(); return; }
     renderAll();
-    scrollToAnchorMonth(true);
+    scrollToAnchorMonth();
   }
 
   function goTo(iso) {
@@ -976,8 +1026,9 @@ const BookingCalendar = (() => {
     const yearChanged = splitISO(iso).y !== splitISO(state.anchorISO).y;
     state.anchorISO = iso;
     state.selectedISO = iso;
+    spinDir = 0;
     if (yearChanged || state.view === 'year') ensureData();
-    else { renderAll(); scrollToAnchorMonth(true); }
+    else { renderAll(); scrollToAnchorMonth(); }
   }
 
   function selectDay(iso) {
@@ -1076,6 +1127,8 @@ const BookingCalendar = (() => {
       else if (action === 'clear-filter') { event.preventDefault(); clearFilter(); }
       else if (action === 'close-detail') { event.preventDefault(); closeDetail(); }
       else if (action === 'book-day' && iso) { event.preventDefault(); openBookingForm(iso); }
+      // กดแผงเดือนข้าง ๆ (ซ้าย/ขวา) = หมุนเดือนนั้นเข้ามาตรงกลาง
+      else if (action === 'rotate') { event.preventDefault(); step(Number(el.getAttribute('data-dir')) === -1 ? -1 : 1); }
     });
 
     const on = (id, type, handler, opts) => {
@@ -1093,6 +1146,21 @@ const BookingCalendar = (() => {
     on('calToday', 'click', () => goToday());
     on('calJump', 'change', (e) => goTo(e.target.value));
 
+    // ---- วัดความสูงเวทีใหม่เมื่อขนาดจอหรือฟอนต์เปลี่ยน ----
+    // แผงเดือนทุกใบลอย absolute เวทีจึงไม่มีความสูงจากเนื้อหา ต้องวัดจากแผงกลางเอง
+    // แต่หมุนจอโทรศัพท์ / ย่อขยายหน้าต่าง / ฟอนต์ไทยโหลดเสร็จ ล้วนทำให้แผงสูงขึ้นหรือเตี้ยลง
+    // ถ้าวัดครั้งเดียวตอนเรนเดอร์ เดือนที่มี 6 แถวจะถูกล้นแล้วโดน overflow:hidden ตัดแถวล่างหาย
+    let sizeTimer = null;
+    const scheduleSize = () => { clearTimeout(sizeTimer); sizeTimer = setTimeout(sizeStage, 120); };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', scheduleSize);
+      window.addEventListener('orientationchange', scheduleSize);
+    }
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready
+      && typeof document.fonts.ready.then === 'function') {
+      document.fonts.ready.then(() => sizeStage()).catch(() => { /* ไม่เป็นไร */ });
+    }
+
     document.querySelectorAll('[data-cal-source]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const which = btn.getAttribute('data-cal-source');
@@ -1101,29 +1169,31 @@ const BookingCalendar = (() => {
       });
     });
 
-    // --- รางเลื่อน: ลากด้วยเมาส์ / หมุนล้อ / จอสัมผัส ---
+    // --- ประตูหมุน: ลาก / ปัด / หมุนล้อ = เปลี่ยนเดือน ---
+    //
+    // เดิมแถบนี้เลื่อน scrollLeft ของราง 12 เดือน ตอนนี้เวทีตรึงเดือนปัจจุบันไว้กลางจอ
+    // จึงเปลี่ยนเป็น "ลากเกินระยะหนึ่ง = หมุนไปหนึ่งเดือน" ซึ่งตรงกับที่ตาเห็น
+    // (ของเดิมมีบั๊กซ่อนอยู่: ลากด้วยนิ้วไม่ทำงานเลย เพราะกรอง pointerType !== 'mouse'
+    //  แล้วไปพึ่ง scroll ของรางแทน — พอยกรางออกจึงต้องรับ touch เองตรง ๆ)
     const track = document.getElementById('calTrack');
     if (track) {
+      const DRAG_STEP = 44;          // ลาก/ปัดเกินนี้ถือว่าตั้งใจเปลี่ยนเดือน
       let drag = null;
 
-      track.addEventListener('scroll', () => {
-        if (suppressSync) return;
-        scheduleSync();
-      });
-
       track.addEventListener('pointerdown', (event) => {
-        if (event.pointerType !== 'mouse' || event.button !== 0) return;
-        drag = { x: event.clientX, left: track.scrollLeft, moved: false };
+        if (event.button !== undefined && event.button !== 0) return;
+        drag = { x: event.clientX, y: event.clientY, dx: 0, moved: false };
       });
 
       track.addEventListener('pointermove', (event) => {
         if (!drag) return;
         const dx = event.clientX - drag.x;
-        if (Math.abs(dx) > 5) {
+        const dy = event.clientY - drag.y;
+        // ต้องลากแนว ngangชัดกว่าแนวตั้ง ไม่งั้นการปัดหน้าลงจะกลายเป็นเปลี่ยนเดือน
+        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
           drag.moved = true;
-          suppressSync = true;
-          track.scrollLeft = drag.left - dx;
-          track.classList.add('is-dragging');
+          drag.dx = dx;
+          if (track.classList) track.classList.add('is-dragging');
         }
       });
 
@@ -1131,27 +1201,30 @@ const BookingCalendar = (() => {
         if (drag && drag.moved) {
           justDragged = true;
           setTimeout(() => { justDragged = false; }, 0);
-          track.classList.remove('is-dragging');
-          setTimeout(() => { suppressSync = false; syncAnchorToTrack(); }, 120);
+          if (track.classList) track.classList.remove('is-dragging');
+          // ลากไปทางซ้าย = เนื้อหาไหลซ้าย = ดูเดือนถัดไป
+          if (Math.abs(drag.dx) >= DRAG_STEP) step(drag.dx < 0 ? 1 : -1);
         }
         drag = null;
       };
-      track.addEventListener('pointerup', endDrag);
-      track.addEventListener('pointercancel', endDrag);
-      track.addEventListener('pointerleave', endDrag);
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => track.addEventListener(type, endDrag));
 
-      // หมุนล้อเมาส์ → เลื่อนรางแนวนอน (แต่ปล่อยหน้าเลื่อนต่อเมื่อสุดรางแล้ว)
+      // หมุนล้อเมาส์ → เปลี่ยนเดือน (สะสมค่าไว้ก่อน กันหมุนทีเดียวข้ามหลายเดือน)
+      let wheelAcc = 0;
+      let wheelTimer = null;
+      const WHEEL_STEP = 60;
       track.addEventListener('wheel', (event) => {
-        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-        const max = track.scrollWidth - track.clientWidth;
-        if (max <= 0) return;
-        if ((track.scrollLeft <= 0 && event.deltaY < 0) || (track.scrollLeft >= max - 1 && event.deltaY > 0)) return;
-        event.preventDefault();
-        suppressSync = true;
-        track.scrollLeft += event.deltaY;
-        scheduleSync();
-        clearTimeout(syncTimer);
-        syncTimer = setTimeout(() => { suppressSync = false; syncAnchorToTrack(); }, 180);
+        const d = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+        if (!d) return;
+        // ตอนนี้ไม่มีการเลื่อนรางแล้ว จึงกันหน้าเลื่อนตามเสมอขณะล้ออยู่บนปฏิทิน
+        if (event.preventDefault) event.preventDefault();
+        wheelAcc += d;
+        if (Math.abs(wheelAcc) >= WHEEL_STEP) {
+          step(wheelAcc > 0 ? 1 : -1);
+          wheelAcc = 0;
+        }
+        clearTimeout(wheelTimer);
+        wheelTimer = setTimeout(() => { wheelAcc = 0; }, 220);
       }, { passive: false });
     }
 
@@ -1182,6 +1255,7 @@ const BookingCalendar = (() => {
   return {
     init,
     setView,
+    step,                       // หมุนประตูหมุนไป 1 เดือน (-1 ย้อน · 1 ถัดไป)
     setProvider,
     goTo,
     goToday,
@@ -1198,6 +1272,7 @@ const BookingCalendar = (() => {
       hueAt, hueFromKey, hueOfPerson, colorOf, colorOfPerson, shortName, escapeHtml,
       summarizeDay, dayDotsHtml, conicStyle, personIdsOf, dayCellHtml, monthPaneHtml,
       rangeTitle, todayISO, renderStageArrows, renderYear, MAX_DOTS,
+      renderCarousel, CAROUSEL_SPAN, sizeStage, settleCarousel,
       bookingCapability, bookDayButtonHtml,
     },
   };

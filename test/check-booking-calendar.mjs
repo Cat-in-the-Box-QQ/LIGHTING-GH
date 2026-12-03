@@ -39,13 +39,58 @@ class El {
     this.attrs = {};
     this._cls = new Set();
     this.offsetLeft = 0;
-    this.clientWidth = 1000;
+    this.clientHeight = 1000;
+    this.offsetHeight = 300;      // ความสูงที่ JS ใช้ตั้งความสูงเวที (sizeStage)
     this.scrollLeft = 0;
     this.scrollWidth = 12000;
+    this._panes = null;           // แคชแผงเดือนที่แกะจาก innerHTML
   }
 
   get innerHTML() { return this._html; }
-  set innerHTML(v) { this._html = String(v); }
+  set innerHTML(v) { this._html = String(v); this._panes = null; }
+
+  // ---- querySelector จริงพอให้ตรวจประตูหมุนได้ ----
+  // เดิมคืน null/[] เสมอ จึงตรวจไม่ได้เลยว่า JS สลับ data-slot ให้แผงเดือนตอนหมุน
+  // ตรงนี้แกะ <section class="cal-pane" ...> ออกมาเป็นอ็อบเจกต์ที่มี getAttribute/setAttribute
+  // และ setAttribute เขียนกลับลง innerHTML ด้วย (เหมือน DOM จริง)
+  _parsePanes() {
+    if (this._panes) return this._panes;
+    const out = [];
+    const re = /<section class="cal-pane[^"]*"([^>]*)>/g;
+    let m;
+    while ((m = re.exec(this._html)) !== null) {
+      const self = this;
+      const attrs = {};
+      (m[1].match(/[\w-]+="[^"]*"/g) || []).forEach((kv) => {
+        const i = kv.indexOf('=');
+        attrs[kv.slice(0, i)] = kv.slice(i + 2, -1);
+      });
+      const head = m[0];
+      out.push({
+        attrs,
+        offsetHeight: self.offsetHeight,   // JS ใช้ค่านี้ตั้งความสูงเวที (sizeStage)
+        getAttribute: (k) => (attrs[k] === undefined ? null : attrs[k]),
+        setAttribute: (k, v) => {
+          attrs[k] = String(v);
+          // เขียนกลับลง innerHTML จริง — ไม่งั้นเทสต์อ่านค่าใหม่ไม่เห็น
+          const before = head.match(new RegExp(`${k}="[^"]*"`));
+          const next = head.replace(new RegExp(`${k}="[^"]*"`), `${k}="${String(v)}"`);
+          if (before) self._html = self._html.replace(head, next);
+        },
+      });
+    }
+    this._panes = out;
+    return out;
+  }
+
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+
+  querySelectorAll(sel) {
+    if (sel === '.cal-pane') return this._parsePanes();
+    const byPos = sel.match(/^\.cal-pane\[data-pos="(-?\d+)"\]$/);
+    if (byPos) return this._parsePanes().filter((n) => n.getAttribute('data-pos') === byPos[1]);
+    return [];
+  }
 
   get textContent() { return this._text; }
   set textContent(v) { this._text = String(v); }
@@ -70,8 +115,6 @@ class El {
   scrollIntoView() {}
   scrollTo() {}
   closest() { return null; }
-  querySelector() { return null; }
-  querySelectorAll() { return []; }
 }
 
 const els = new Map();
@@ -89,9 +132,21 @@ const fetch = async (url) => {
   return { ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(p, 'utf8')) };
 };
 
+// ประตูหมุนจบจังหวะด้วย requestAnimationFrame ซ้อนสองชั้น
+// ต้องคุมได้จากเทสต์ (เหมือน setTimeout ที่เก็บคิวไว้) ไม่งั้นตรวจไม่ได้ว่าหมุนเสร็จหรือยัง
+const rafQueue = [];
+const requestAnimationFrame = (fn) => { rafQueue.push(fn); return rafQueue.length; };
+const flushRaf = (times = 2) => {
+  for (let i = 0; i < times; i += 1) {
+    const batch = rafQueue.splice(0, rafQueue.length);
+    batch.forEach((fn) => fn());
+  }
+};
+
 const sandbox = {
   document, fetch, console, Math, Date, JSON, Number, String, Array, Map, Set, Object,
   Promise, RegExp, Error, isNaN, parseInt, parseFloat, setTimeout, clearTimeout,
+  requestAnimationFrame,
 };
 sandbox.window = sandbox;
 vm.createContext(sandbox);
@@ -268,21 +323,50 @@ ok('มุมมองปีหลายคน = แบ่งสีเป็น�
 ok('มุมมองปีคนเดียว = สีพื้น ไม่ใช้ gradient', !H.dayDotsHtml(mk(['a']), { single: true }).includes('gradient'));
 ok('conic-gradient ครบทุกสีคน', (H.conicStyle(['a', 'b', 'c']).match(/hsl\(/g) || []).length === 3);
 
-console.log('\n[8] เรนเดอร์มุมมองเดือน — รางเลื่อน 12 แผง');
+console.log('\n[8] เรนเดอร์มุมมองเดือน — ประตูหมุน เห็นจริง 3 เดือน');
 await Cal.init({ provider: Demo, view: 'month', today: TODAY });
+flushRaf();                                  // ให้จังหวะหมุนครั้งแรกจบก่อนตรวจ
 const track = document.getElementById('calTrack');
 const trackHtml = track.innerHTML;
-const panes = (trackHtml.match(/class="cal-pane"/g) || []).length;
-ok('มี 12 แผงเดือนในราง', panes === 12, String(panes));
-ok('ทุกแผงมี data-month กำกับ', (trackHtml.match(/data-month="\d+"/g) || []).length === 12);
-ok('รางไม่ถูกซ่อนในมุมมองเดือน', track.hidden === false);
-ok('ช่องวันรวมทั้งปี >= 365', (trackHtml.match(/data-cal-action="select"/g) || []).length >= 365, String((trackHtml.match(/data-cal-action="select"/g) || []).length));
+// แผงเดือนทุกใบ (รวม 2 ใบที่โปร่งใส รอนอกเวที)
+const paneTags = trackHtml.match(/<section class="cal-pane[^"]*"[^>]*>/g) || [];
+const paneAttr = (tag, k) => (tag.match(new RegExp(`${k}="([^"]*)"`)) || [])[1];
+const paneAt = (pos) => paneTags.find((t) => paneAttr(t, 'data-pos') === String(pos));
+// ตัวแท็กเปิดไม่มีช่องวันอยู่ข้างใน — ถ้าจะนับช่องวันของแผงหนึ่งต้องตัดเอาทั้งตัวแผงออกมา
+const paneBody = (pos) => {
+  const tag = paneAt(pos);
+  if (!tag) return '';
+  const from = trackHtml.indexOf(tag);
+  const to = trackHtml.indexOf('</section>', from);
+  return trackHtml.slice(from, to < 0 ? undefined : to);
+};
+const monthsOnStage = paneTags
+  .filter((t) => ['0', '1', '-1'].includes(paneAttr(t, 'data-slot')))
+  .map((t) => `${paneAttr(t, 'data-year')}-${paneAttr(t, 'data-month')}`);
+
+ok('เรนเดอร์ 5 แผง = 3 เดือนที่เห็น + 2 เดือนรอนอกเวที', paneTags.length === 5, String(paneTags.length));
+ok('มีเดือนอยู่บนเวทีจริงแค่ 3 เดือน', monthsOnStage.length === 3, monthsOnStage.join(','));
+ok('เดือนปัจจุบันอยู่ช่องกลาง (data-pos="0")', !!paneAt(0));
+// data-month เป็น 0-based (0 = ม.ค.) จึงต้อง +1 ก่อนเทียบกับ ISO
+const ym = (tag) => `${paneAttr(tag, 'data-year')}-${String(Number(paneAttr(tag, 'data-month')) + 1).padStart(2, '0')}`;
+ok('เดือนข้าง ๆ คือเดือนก่อนหน้ากับเดือนถัดไปจริง', (() => {
+  const centerFirst = `${ym(paneAt(0))}-01`;
+  return ym(paneAt(-1)) === H.addMonths(centerFirst, -1).slice(0, 7)
+      && ym(paneAt(1)) === H.addMonths(centerFirst, 1).slice(0, 7);
+})(), monthsOnStage.join(','));
+ok('ช่องกลางคือเดือนของ anchor', `${paneAttr(paneAt(0), 'data-year')}-${paneAttr(paneAt(0), 'data-month')}` === `${YEAR}-${String(new Date(`${TODAY}T00:00:00Z`).getUTCMonth()).padStart(2, '0')}`);
+ok('ทุกแผงมี data-month กำกับ', paneTags.every((t) => /^\d+$/.test(paneAttr(t, 'data-month') || '')));
+ok('ทุกแผงมี data-pos กำกับครบ -2..2', paneTags.map((t) => paneAttr(t, 'data-pos')).sort().join(',') === '-1,-2,0,1,2');
+ok('เวทีไม่ถูกซ่อนในมุมมองเดือน', track.hidden === false);
+ok('เวทีใช้คลาส cal-carousel (ไม่ใช่รางเลื่อน cal-track)', track.className.includes('cal-carousel'));
+ok('ช่องวันรวมทั้ง 5 แผง > 140 ช่อง', (trackHtml.match(/data-cal-action="select"/g) || []).length > 140, String((trackHtml.match(/data-cal-action="select"/g) || []).length));
+ok('แผงกลางมีช่องวันครบทั้งเดือน', (paneBody(0).match(/data-cal-action="select"/g) || []).length === new Date(Date.UTC(Number(paneAttr(paneAt(0), 'data-year')), Number(paneAttr(paneAt(0), 'data-month')) + 1, 0)).getUTCDate());
 ok('เดือนที่มี 31 วันแสดงครบ 31 ช่อง', (H.monthPaneHtml(YEAR, 0).match(/data-cal-action="select"/g) || []).length === 31);
 ok('กุมภาพันธ์ปีปกติมี 28 ช่อง', (H.monthPaneHtml(2026, 1).match(/data-cal-action="select"/g) || []).length === 28);
 ok('กุมภาพันธ์ปีอธิกสุรทินมี 29 ช่อง', (H.monthPaneHtml(2028, 1).match(/data-cal-action="select"/g) || []).length === 29);
-ok('วันนี้ถูกไฮไลต์ในราง', trackHtml.includes('is-today'));
-ok('ไม่มี undefined ในราง', !trackHtml.includes('undefined'));
-ok('ไม่มี NaN ในราง', !trackHtml.includes('NaN'));
+ok('วันนี้ถูกไฮไลต์บนเวที', trackHtml.includes('is-today'));
+ok('ไม่มี undefined บนเวที', !trackHtml.includes('undefined'));
+ok('ไม่มี NaN บนเวที', !trackHtml.includes('NaN'));
 ok('class ของกรอบบอกมุมมอง', document.getElementById('calGrid').className.includes('cal-view-month'));
 
 console.log('\n[9] ในตารางวันต้องแสดง "แค่สี" — ห้ามมีชื่อคนหรือตัวเลขชิ้น');
@@ -298,21 +382,22 @@ const noisyCells = dayCells
   .map((cell) => visibleText(cell))
   .filter((text) => text !== '' && !/^\d{1,2}$/.test(text));
 ok(`ข้อความในช่องวันมีแค่เลขวัน (ตรวจ ${dayCells.length} ช่อง)`, noisyCells.length === 0, noisyCells.slice(0, 5).join(' | '));
-ok('ช่องวันไม่ใช่ช่องว่างเปล่าทั้งหมด', dayCells.length >= 365, String(dayCells.length));
+ok('ช่องวันไม่ใช่ช่องว่างเปล่าทั้งหมด', dayCells.length > 140, String(dayCells.length));
 ok('ช่องวันไม่ถูกถมสีทั้งช่องอีกแล้ว (ไม่มี inline background บนปุ่ม)', !/<button[^>]*class="cal-day[^"]*"[^>]*style="background/.test(trackHtml));
 ok('ช่องที่มีคนจองมีจุดสีประทับอยู่', /<i class="cal-dot" style="background:hsl/.test(trackHtml));
 ok('วันที่หลายคนจองมีหลายจุด + is-multi', trackHtml.includes('is-multi'));
 ok('จุดเป็นวงกลม (border-radius 50%)', /\.cal-dot\s*\{[\s\S]*?border-radius:\s*50%/.test(cssSrc));
 ok('ช่องวันขนาดปกติ ไม่บังคับเป็นสี่เหลี่ยมจัตุรัส', !/\.cal-day\s*\{[\s\S]*?aspect-ratio/.test(cssSrc));
 ok('ช่องวันสูงพออ่านออกแต่ไม่ใหญ่เกิน (min-height 30-40px)', /\.cal-day\s*\{[\s\S]*?min-height:\s*3[0-9]px/.test(cssSrc));
-ok('แผงเดือนกว้างไม่เกิน 500px (ขนาดปกติ)', /\.cal-pane\s*\{[\s\S]*?min\(100%,\s*[45]\d\dpx\)/.test(cssSrc), 'ดูกว้างใน CSS');
+ok('แผงเดือนกว้างไม่เกิน 500px (ขนาดปกติ)', /\.cal-pane\s*\{[\s\S]*?min\(7[0-9]%,\s*[45]\d\dpx\)/.test(cssSrc), 'ดูกว้างใน CSS');
 
 console.log('\n[10] เรนเดอร์มุมมองปี — ภาพรวมย่อ 12 เดือน');
 Cal.setView('year');
 const yearGrid = document.getElementById('calYearGrid');
 const yearHtml = yearGrid.innerHTML;
 ok('มี 12 เดือนย่อ', (yearHtml.match(/cal-mini-head/g) || []).length === 12, String((yearHtml.match(/cal-mini-head/g) || []).length));
-ok('รางเดือนถูกซ่อนในมุมมองปี', document.getElementById('calTrack').hidden === true);
+ok('เวทีประตูหมุนถูกซ่อนในมุมมองปี', document.getElementById('calTrack').hidden === true);
+ok('สลับเป็นมุมมองปีแล้ว cal-stage-main ก็ยังไม่หลุดจาก #calGrid', document.getElementById('calGrid').className.includes('cal-stage-main'), document.getElementById('calGrid').className);
 ok('แผงปีไม่ถูกซ่อน', yearGrid.hidden === false);
 ok('ปุ่มเปิดเดือนจากภาพรวมมีครบ 12 เดือน', (yearHtml.match(/data-cal-action="open-month"/g) || []).length === 12);
 ok('ช่องวันในภาพรวมเป็นแบบย่อ', yearHtml.includes('cal-day-mini'));
@@ -537,7 +622,10 @@ const page = fs.readFileSync(path.join(ROOT, 'booking.html'), 'utf8');
   .forEach((id) => ok(`booking.html มี id="${id}"`, page.includes(`id="${id}"`)));
 ok('มุมมองเริ่มต้นในหน้าเว็บคือ "เดือน"', /var opts = \{ view: 'month' \}/.test(page));
 ok('โหลด booking-calendar.js หลัง booking-demo.js', page.indexOf('booking-demo.js') < page.indexOf('booking-calendar.js'));
-ok('รางเลื่อนเปิดให้ปัดบนจอสัมผัส (touch-action)', /touch-action:\s*pan-x/.test(fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8')));
+// ต้องเป็น pan-y "อย่างเดียว" — ถ้าใส่ pan-x ด้วย เบราว์เซอร์จะคว้าท่าลากแนวนอนไป
+// แล้วส่ง pointercancel ให้ ทำให้ลากหมุนเดือนบนมือถือไม่ติด (แต่ยังต้องปัดหน้าลงได้)
+ok('เวทียกการปัดแนวตั้งให้เบราว์เซอร์ แต่ขอแนวขวางไว้หมุนเดือนเอง (touch-action: pan-y)', /touch-action:\s*pan-y\s*;/.test(fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8')));
+ok('ไม่ใส่ pan-x (ไม่งั้นลากหมุนบนมือถือจะโดน pointercancel)', !/touch-action:\s*pan-x/.test(cssSrc));
 // สีคนถูกส่งลงมาทาง custom property (--pc) จาก JS → CSS ต้องใช้ var(--pc) เท่านั้น
 // ถ้า CSS hardcode สีรายคนไว้ การเพิ่มสมาชิกจะต้องมาแก้ CSS ด้วยทุกครั้ง
 ok('CSS ใช้ var(--pc) รับสีคนจาก JS', /var\(--pc/.test(calCss));
@@ -585,9 +673,18 @@ ok('มุมมองปีไม่ถูกซ่อน', document.getElement
 Cal.setView('month');
 
 console.log('\n[21] CSS ของแถบเลื่อน — จุดที่ทำให้รางเลื่อนพังได้');
-ok('.cal-stage-main มี min-width:0 (ไม่งั้น flex ดันรางล้นจอ)', /\.cal-stage-main\s*\{[\s\S]*?min-width:\s*0/.test(cssSrc));
-ok('รางเลื่อนมี scroll-snap', /scroll-snap-type:\s*x\s+mandatory/.test(cssSrc));
-ok('แผงเดือน snap เข้ากลางจอ', /\.cal-pane\s*\{[\s\S]*?scroll-snap-align:\s*center/.test(cssSrc));
+ok('กรอบปฏิทินมี min-width:0 (ไม่งั้น flex ดันเวทีล้นจอ)', /\.cal-stage-main,[\s\S]{0,40}?\.cal-grid-wrap\s*\{[\s\S]*?min-width:\s*0/.test(cssSrc));
+// บั๊กจริง: JS เขียน className ของ #calGrid ใหม่ทุกครั้งที่เรนเดอร์ แล้วทำ cal-stage-main หลุด
+// สมัยเป็นรางเลื่อนยังพอมี "ความกว้างจากเนื้อหา" อยู่ จึงไม่เห็นพัง
+// พอเป็นประตูหมุน (แผงทุกใบลอย absolute) ความกว้างยุบเหลือ 0 -> overflow:hidden ตัดหายทั้งแผง
+ok('กติกาความกว้างผูกกับ .cal-grid-wrap ด้วย (กัน JS เขียน className ทับแล้วคลาสนั้นหลุด)', /\.cal-grid-wrap\s*\{[\s\S]*?flex:\s*1 1 auto/.test(cssSrc) && /\.cal-grid-wrap\s*\{[\s\S]*?min-width:\s*0/.test(cssSrc));
+ok('เรนเดอร์มุมมองเดือนแล้ว cal-stage-main ยังอยู่บน #calGrid', document.getElementById('calGrid').className.includes('cal-stage-main'), document.getElementById('calGrid').className);
+ok('เวทีไม่มีแถบเลื่อนแนวนอน (overflow hidden → หน้าเว็บไม่เลื่อนตาม)', /\.cal-carousel\s*\{[\s\S]*?overflow:\s*hidden/.test(cssSrc));
+ok('ความสูงสำรองใน CSS พอสำหรับเดือน 6 แถว (JS วัดไม่ได้ก็ยังเห็นครบ)', /\.cal-carousel\s*\{[\s\S]*?min-height:\s*3[2-9]\dpx/.test(cssSrc));
+ok('วัดความสูงเวทีใหม่เมื่อย่อ/ขยายจอหรือหมุนเครื่อง', /window\.addEventListener\('resize'[\s\S]{0,120}?'orientationchange'/.test(calSrc));
+ok('วัดความสูงเวทีใหม่เมื่อฟอนต์โหลดเสร็จ (ไม่งั้นแถวขยายแล้วโดนตัด)', /document\.fonts\.ready[\s\S]{0,80}?sizeStage/.test(calSrc));
+ok('เลิกใช้รางเลื่อนแบบ scroll-snap แล้ว (ประตูหมุนไม่ได้เลื่อน scrollLeft)', !/scroll-snap/.test(calCss));
+ok('เวทีไม่กว้างเกินกรอบ (position: relative + ไม่มี width เกิน 100%)', /\.cal-carousel\s*\{[\s\S]*?position:\s*relative/.test(cssSrc));
 ok('ลูกศรไม่หดเมื่อจอแคบ (flex: 0 0 auto)', /\.cal-nav-arrow\s*\{[\s\S]*?flex:\s*0 0 auto/.test(cssSrc));
 ok('ลูกศรมีขนาดสำหรับมือถือ', /@media[^{]*\{[\s\S]*?\.cal-nav-arrow\s*\{\s*width:\s*44px/.test(cssSrc));
 
@@ -643,6 +740,115 @@ ok('มี refresh() ให้เรียกตรง ๆ ได้', typeof Ca
 ok('มี openBookingForm() ให้เรียกตรง ๆ ได้', typeof Cal.openBookingForm === 'function');
 delete sandbox.window.BookingForm;
 delete sandbox.window.AdminAuth;
+
+console.log('\n[23] ประตูหมุน (revolving door) — เดือนปัจจุบันใหญ่สุดกลางเวที ข้าง ๆ เล็กกว่าและซ้อนหลัง');
+// เตรียมเวทีให้แน่ชัดก่อน (หัวข้อนี้อยู่ท้ายไฟล์ อาจมีอะไรเปลี่ยนมุมมองไปก่อนหน้า)
+Cal.setView('month');
+await Cal.goTo(`${YEAR}-06-15`);
+flushRaf();
+
+// ---- อ่านแผงเดือนจากเวทีปัจจุบันใหม่ทุกครั้ง (innerHTML ถูกเขียนทับทุกรอบที่หมุน) ----
+const stage = () => {
+  const html = document.getElementById('calTrack').innerHTML;
+  const tags = html.match(/<section class="cal-pane[^"]*"[^>]*>/g) || [];
+  const attr = (tag, k) => (tag.match(new RegExp(`${k}="([^"]*)"`)) || [])[1];
+  const at = (pos) => tags.find((x) => attr(x, 'data-pos') === String(pos));
+  const slots = tags.map((x) => `${attr(x, 'data-pos')}:${attr(x, 'data-slot')}`);
+  return { html, tags, attr, at, slots, center: at(0), trackEl: document.getElementById('calTrack') };
+};
+
+let st = stage();
+ok('บนเวทีมี 5 แผง (3 เดือนที่เห็น + 2 เดือนรอนอกเวที)', st.tags.length === 5, String(st.tags.length));
+ok('แผงกลางไม่มีปุ่มหมุน (มันคือเดือนที่กำลังดูอยู่)', !/data-cal-action="rotate"/.test(st.center));
+ok('แผงกลางหันหน้าตรง ไม่เอียง ไม่ย่อ (class cal-pane-center)', /cal-pane-center/.test(st.center));
+ok('แผงซ้ายเป็นเดือนก่อนหน้า + หมุนไปดูได้', st.attr(st.at(-1), 'data-month') === '4' && st.attr(st.at(-1), 'data-cal-action') === 'rotate' && st.attr(st.at(-1), 'data-dir') === '-1');
+ok('แผงขวาเป็นเดือนถัดไป + หมุนไปดูได้', st.attr(st.at(1), 'data-month') === '6' && st.attr(st.at(1), 'data-dir') === '1');
+ok('แผงข้างเล็กกว่า = เป็น cal-pane-side', /cal-pane-side/.test(st.at(-1)) && /cal-pane-side/.test(st.at(1)));
+ok('แผงนอกเวที (±2) ไม่ให้ตัวอ่านจออ่าน (aria-hidden) แต่ยังมีไว้รอหมุนเข้ามา', /aria-hidden="true"/.test(st.at(2)) && /aria-hidden="true"/.test(st.at(-2)));
+ok('ช่องที่ยืนตอนเริ่ม = ช่องจริงเมื่อไม่ได้หมุน', st.tags.every((x) => st.attr(x, 'data-pos') === st.attr(x, 'data-slot')), st.slots.join(' '));
+
+// ---- กดเลื่อนไปเดือนถัดไป: แผงใหม่ต้อง "เลื่อนเข้ามาจากข้างขวา" ไม่ใช่โผล่ปุ๊บ ----
+Cal.step(1);
+st = stage();
+ok('step(1) เลื่อน anchor ไปเดือนถัดไป', Cal._state.anchorISO === `${YEAR}-07-01`, Cal._state.anchorISO);
+ok('เวทีรู้ว่ากำลังหมุนไปข้างหน้า (data-spin-dir)', st.trackEl.getAttribute('data-spin-dir') === '1');
+ok('เดือนใหม่เริ่มยืนช่องขวาสุดก่อน แล้วค่อยหมุนเข้ากลาง', st.attr(st.center, 'data-slot') === '1', st.slots.join(' '));
+ok('เดือนเดิมเริ่มยืนกลาง แล้วค่อยหมุนออกไปทางซ้าย', st.attr(st.at(-1), 'data-slot') === '0', st.slots.join(' '));
+ok('ทุกแผงเลื่อนไปหนึ่งช่องตามทิศที่หมุน (แผงขอบเวทีหนีบไว้ที่ ±2)', st.tags.every((x) => { const a = Number(st.attr(x, 'data-pos')) + 1; return Number(st.attr(x, 'data-slot')) === Math.max(Math.min(a, 2), -2); }), st.slots.join(' '));
+flushRaf();
+st = stage();
+ok('จบจังหวะหมุน → ทุกแผงเข้าช่องจริง (CSS transition จะหมุนให้เอง)', st.tags.every((x) => st.attr(x, 'data-pos') === st.attr(x, 'data-slot')), st.slots.join(' '));
+ok('จบจังหวะหมุน → เวทีล้างทิศหมุน', st.trackEl.getAttribute('data-spin-dir') === '0');
+
+// ---- กดเลื่อนย้อนกลับ: ต้องหมุนไปอีกทาง ----
+Cal.step(-1);
+st = stage();
+ok('step(-1) เลื่อน anchor กลับเดือนเดิม', Cal._state.anchorISO === `${YEAR}-06-01`, Cal._state.anchorISO);
+ok('หมุนย้อน → แผงเริ่มยืนเยื้องไปทางซ้าย (แผงขอบเวทีหนีบไว้ที่ ±2)', st.tags.every((x) => { const a = Number(st.attr(x, 'data-pos')) - 1; return Number(st.attr(x, 'data-slot')) === Math.max(Math.min(a, 2), -2); }), st.slots.join(' '));
+ok('หมุนย้อนเกินขอบเวทีไม่หลุดช่อง (หนีบไว้ที่ ±2)', st.tags.every((x) => Math.abs(Number(st.attr(x, 'data-slot'))) <= 2), st.slots.join(' '));
+flushRaf();
+
+// ---- ความสูงเวทีต้องตามแผงกลาง ไม่งั้นของข้างล่างกระโดดทุกครั้งที่เปลี่ยนเดือน ----
+ok('JS ตั้งความสูงเวทีจากแผงกลาง (min-height เผื่อ padding/ขอบ กันเดือนถูกตัด)', /^\d+px$/.test(document.getElementById('calTrack').style.minHeight || ''), String(document.getElementById('calTrack').style.minHeight));
+ok('ความสูงเวทีเผื่อขอบบน+padding ล่าง 14px', document.getElementById('calTrack').style.minHeight === `${document.getElementById('calTrack').offsetHeight + 14}px`, String(document.getElementById('calTrack').style.minHeight));
+ok('CSS มีความสูงสำรองก่อน JS วัดได้', /\.cal-carousel\s*\{[\s\S]*?min-height:\s*\d+px/.test(calCss));
+
+// ---- ข้ามปี: หมุนจาก ธ.ค. ไป ม.ค. ต้องโหลดข้อมูลปีใหม่ ----
+await Cal.goTo(`${YEAR}-12-15`);
+flushRaf();
+Cal.step(1);
+await new Promise((r) => setTimeout(r, 30));
+flushRaf();
+st = stage();
+ok('หมุนข้ามปีได้ (ธ.ค. → ม.ค. ปีถัดไป)', Cal._state.anchorISO === `${YEAR + 1}-01-01`, Cal._state.anchorISO);
+ok('เวทีจำปีที่แสดงอยู่ให้ถูกต้อง', st.trackEl.getAttribute('data-year') === String(YEAR + 1));
+ok('แผงซ้ายของ ม.ค. คือ ธ.ค. ของปีก่อน (ไม่ใช่มั่วเดือนที่ 13)', `${st.attr(st.at(-1), 'data-year')}-${st.attr(st.at(-1), 'data-month')}` === `${YEAR}-11`);
+await Cal.goTo(`${YEAR}-06-15`);
+flushRaf();
+
+// ---- กระโดดหลายเดือน (วันนี้ / เลือกวัน / เปิดเดือนจากมุมมองปี) ต้องไม่หมุนทีละช่อง ----
+Cal.goToday();
+st = stage();
+ok('กด "วันนี้" = กระโดด ไม่หมุน (ไม่งั้นหมุนค้างหลายรอบ)', st.tags.every((x) => st.attr(x, 'data-pos') === st.attr(x, 'data-slot')), st.slots.join(' '));
+flushRaf();
+
+// ---- CSS: เล็กกว่า + ซ้อนหลัง + เอียงเหมือนบานประตู ----
+// ตัดคอมเมนต์ออกก่อนสแกน CSS/โค้ด — ชื่อ preserve-3d กับ pointerType !== 'mouse'
+// ปรากฏอยู่ในคอมเมนต์ที่อธิบายว่า "ทำไมของเดิมถึงพัง/ทำไมไม่ใช้" ไม่ใช่โค้ดจริง
+const cssCode = calCss.replace(/\/\*[\s\S]*?\*\//g, '');
+const calCode = calSrc.replace(/^\s*\/\/.*$/gm, '').replace(/^\s*\*.*$/gm, '');
+const slotCss = (slot) => (calCss.match(new RegExp(`\\.cal-pane\\[data-slot="${slot}"\\]\\s*\\{[^}]*\\}`)) || [''])[0];
+const num = (css, prop) => Number((css.match(new RegExp(`--${prop}:\\s*(-?[\\d.]+)`)) || [])[1]);
+const cCss = slotCss('0');
+const lCss = slotCss('-1');
+const rCss = slotCss('1');
+const oCss = slotCss('2');
+ok('CSS กำหนดช่องยืนครบ 5 ช่อง (-2..2)', ['-2', '-1', '0', '1', '2'].every((x) => slotCss(x).length > 0));
+ok('เดือนปัจจุบันใหญ่สุด (scale 1)', num(cCss, 's') === 1, cCss);
+ok('เดือนข้าง ๆ เล็กกว่าเดือนปัจจุบัน', num(lCss, 's') < num(cCss, 's') && num(rCss, 's') < num(cCss, 's'), `${num(lCss, 's')}/${num(rCss, 's')}`);
+ok('เดือนข้าง ๆ ซ้อน "หลัง" เดือนปัจจุบัน (z-index น้อยกว่า)', num(lCss, 'zi') < num(cCss, 'zi') && num(rCss, 'zi') < num(cCss, 'zi'));
+ok('เดือนข้าง ๆ ถอยลึกเข้าไปในจอด้วย (translateZ ติดลบ)', num(lCss, 'z') < 0 && num(rCss, 'z') < 0);
+ok('เดือนข้าง ๆ เอียงเข้าหาตรงกลางเหมือนบานประตูหมุน (ซ้ายเอียงบวก ขวาเอียงลบ)', num(lCss, 'ry') > 0 && num(rCss, 'ry') < 0 && Math.abs(num(lCss, 'ry')) === Math.abs(num(rCss, 'ry')));
+ok('เดือนข้าง ๆ อยู่คนละฝั่งกัน (ซ้ายติดลบ ขวาเป็นบวก)', num(lCss, 'x') < 0 && num(rCss, 'x') > 0 && Math.abs(num(lCss, 'x')) === Math.abs(num(rCss, 'x')));
+ok('นอกเวทีโปร่งใสเต็มที่ → ผู้ใช้เห็นจริงแค่ 3 เดือน', num(oCss, 'o') === 0 && num(slotCss('-2'), 'o') === 0);
+ok('มีการเคลื่อนไหวแบบลื่น (transition บน transform)', /\.cal-pane\s*\{[\s\S]*?transition:[^;]*transform/.test(calCss));
+ok('แผงลอยกลางเวทีด้วย position:absolute + left:50%', /\.cal-pane\s*\{[\s\S]*?position:\s*absolute[\s\S]*?left:\s*50%/.test(calCss));
+ok('มี perspective ให้การเอียงดูเป็น 3 มิติ', /\.cal-carousel\s*\{[\s\S]*?perspective:\s*\d+px/.test(calCss));
+ok('ไม่ใช้ transform-style: preserve-3d (overflow:hidden ทำให้กลายเป็น flat อยู่ดี)', !/preserve-3d/.test(cssCode));
+ok('จอเล็กปรับระยะหมุนให้แผงข้างยังโผล่ให้เห็น', /@media[^{]*\{[\s\S]*?\.cal-pane\[data-slot="1"\][\s\S]*?--x:/.test(calCss));
+ok('รองรับ prefers-reduced-motion', /prefers-reduced-motion/.test(calCss));
+ok('ช่องวันในแผงข้างกดไม่ได้ (กันเผลอเลือกวันของเดือนที่ไม่ได้ดู)', /\.cal-pane-side \.cal-day\s*\{\s*pointer-events:\s*none/.test(calCss));
+
+// ---- ตัวโค้ด: เลิกใช้การเลื่อนรางแบบเดิม ----
+ok('โค้ดไม่เลื่อนรางด้วย scrollLeft อีกแล้ว', !/scrollLeft/.test(calSrc.replace(/^\s*\/\/.*$/gm, '')));
+ok('โค้ดไม่เรียก scrollTo() เพื่อเลื่อนเดือน', !/\.scrollTo\(/.test(calSrc.replace(/^\s*\/\/.*$/gm, '')));
+ok('ลากด้วยนิ้ว/เมาส์เปลี่ยนเดือนได้ (pointermove → step)', /pointermove[\s\S]{0,1600}?step\(/.test(calCode));
+ok('ลากแนวตั้งไม่กลายเป็นเปลี่ยนเดือน (เทียบ dx กับ dy)', /Math\.abs\(dx\)\s*>\s*Math\.abs\(dy\)/.test(calSrc));
+ok('รับ touch ด้วย (ไม่กรองเฉพาะเมาส์เหมือนโค้ดเดิม)', !/pointerType\s*!==\s*'mouse'/.test(calCode));
+ok('หมุนล้อเมาส์เปลี่ยนเดือน + กันหน้าเลื่อนตาม', /wheel[\s\S]{0,900}?step\(/.test(calSrc) && /event\.preventDefault\(\)/.test(calSrc));
+ok('มีตัวช่วยประตูหมุนให้เรียกตรวจได้', ['renderCarousel', 'sizeStage', 'settleCarousel'].every((k) => typeof H[k] === 'function'));
+ok('จำนวนแผงที่เรนเดอร์มาจากค่ากลางตัวเดียว (CAROUSEL_SPAN)', H.CAROUSEL_SPAN === 2 && st.tags.length === H.CAROUSEL_SPAN * 2 + 1);
+ok('มี step() ใน API ให้ปุ่ม/คีย์บอร์ด/การลากเรียกตรง ๆ', typeof Cal.step === 'function');
 
 console.log('');
 if (fail) {

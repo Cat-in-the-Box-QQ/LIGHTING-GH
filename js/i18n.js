@@ -307,6 +307,7 @@ const I18N = (() => {
     "ช่วงวันที่ที่ขอเกินกว่าที่ฐานข้อมูลรับได้": "The requested date range is wider than the database accepts",
     "ซึ่งต่างจาก": "which is different from",
     "ดูคิว": "See queue",
+    "ดูเดือนนี้": "View this month",
     "ต.ค.": "Oct",
     "ตรวจการเชื่อมต่อซ้ำแล้ว": "Connection re-checked",
     "ตรวจการเชื่อมต่อเน็ตเวิร์กหรือ key ใน js/supabase-config.js": "Check the network connection or the key in js/supabase-config.js",
@@ -563,6 +564,79 @@ const I18N = (() => {
     "เปิดการ์ดของรายการนั้น แล้วกด แก้ไข เพื่อเติม Stock Count": "Open that item's card and press Edit to fill in the Stock Count",
     "ไปที่ปฏิทินจอง — กดวันที่ แล้วกด \"จองของวันนี้\" เพื่อสร้างใบจองในชื่อของคุณ": "Go to the booking calendar — click a date, then press \"Book for today\" to create a booking in your name",
     "⚠️ ยังอ่านยอดจองจากระบบจองไม่ได้ — คอลัมน์ ติดจอง/จ่ายออก/เหลือ": "⚠️ Booking figures cannot be read yet — the Reserved/Checked out/Left columns",
+    // ---- รอบ 8: ข้อความที่ JS ประกอบขึ้นจาก template ซ้อน template (ชุดตรวจเดิมมองไม่เห็น) ----
+    "ดู": "View",
+    "รายการที่ถูกจอง": "Items booked",
+    "ℹ️ คลังนี้มีอีก": "ℹ️ This inventory has another",
+    "รายการที่ยังไม่ระบุจำนวนในสต็อก → จองไม่ได้ ต้องให้ admin เติมจำนวนก่อน": "items with no stock quantity set → they cannot be booked, an admin must fill in the quantity first",
+    "ยังโหลดรายการจากคลังไม่ได้ — ต้อง sign in ก่อน": "Inventory items cannot be loaded yet — sign in first",
+    "ℹ️ ปฏิทินข้างบนกำลังแสดง": "ℹ️ The calendar above is showing",
+    "— แต่ใบจองนี้และยอดคงเหลือในฟอร์มนี้มาจาก": "— but this booking sheet and its remaining-stock figures come from",
+    "ฐานข้อมูลจริง": "the real database",
+    "(สลับปุ่มมุมขวาบนเป็น \"ข้อมูลจริง\" เพื่อเห็นยอดตรงกัน)": "(switch the top-right button to \"Live data\" to see matching figures)",
+    "ไปเติมจำนวน": "fill in the quantity",
+    "ยังไม่ระบุ fixture ที่ใช้ร่วมกัน": "No shared fixtures specified yet",
+    "ไม่ระบุ stock": "Stock not specified",
+    "Admin: คลิกเพื่อแก้ไข / ซ่อน / ลบ": "Admin: click to edit / hide / delete",
+    "โหลดข้อมูลไม่สำเร็จ": "Failed to load data",
+    "ปฏิทินทำงานผิดพลาด": "The calendar hit an error",
+    "ลองรีเฟรชหน้า หรือสลับกลับไปโหมดข้อมูลตัวอย่าง": "Try refreshing the page, or switch back to demo data mode",
+    "คนที่เลือก": "the selected person",
+    "อ่านข้อมูลไม่สำเร็จ": "Could not read the data",
+    "ชิ้นที่ถูกจองรวม": "Total pieces booked",
+    "วันที่ของหมด": "Sold-out days",
+    "ถูกจองจนไม่เหลือ": "Booked until nothing is left",
+    "วันที่หลายคนจองตรงกัน": "Days booked by several people",
+    "ไม่มีของค้างคืน": "Nothing overdue",
+    "ว่าง — ยังไม่มีใบจอง": "Free — no booking sheets yet",
+    "⧸ มีของค้างคืนยังไม่กลับคลัง": "⧸ Some items are overdue and not back in stock yet",
+    "ว่างทั้งเดือน": "No bookings all month",
+    "ยังไม่มีข้อมูล": "No data yet",
+    "ไม่ระบุชื่องาน": "No job name given",
+    "ยังโหลดระบบ sign in ไม่ได้": "The sign-in system has not loaded yet",
+    "ต้อง sign in ก่อนจองอุปกรณ์": "Sign in before booking equipment",
+    "ยังไม่ทราบสิทธิ์ของบัญชีนี้": "This account's role is not known yet",
+    "ปฏิทินด้านบนกำลังแสดงข้อมูลตัวอย่าง แต่ใบจองนี้จะบันทึกลงฐานข้อมูลจริง": "The calendar above is showing demo data, but this booking sheet will be saved to the real database",
+    "เปิดฟอร์มสร้างใบจองของวันนั้น": "Open the booking sheet for that day",
+    "ยังโหลดฟอร์มจองไม่ได้": "The booking form has not loaded yet",
+    "window.BookingForm ไม่มีอยู่ — js/booking-form.js ยังไม่ได้ถูกโหลดในหน้านี้": "window.BookingForm is missing — js/booking-form.js has not been loaded on this page",
+    "ตรวจว่า booking.html มี <script src=\"js/booking-form.js\"> อยู่ก่อน js/booking-calendar.js": "Check that booking.html loads js/booking-form.js before js/booking-calendar.js",
+    "ยังโหลด js/booking-live.js ไม่ได้ — ฟอร์มจองใช้งานไม่ได้": "Could not load js/booking-live.js — the booking form is unavailable",
+    "โหลดข้อมูลคลังไม่สำเร็จ": "Failed to load inventory data",
+    "ตรวจยอดคงเหลือจากฐานข้อมูลไม่ได้": "Cannot check the remaining stock in the database",
+    "ต้องเลือกวันที่จอง": "Choose a booking date",
+    "ยังเชื่อมต่อ Supabase ไม่ได้ — บันทึกใบจองไม่ได้": "Cannot reach Supabase — the booking sheet cannot be saved",
+    "กำลังบันทึกใบจอง…": "Saving the booking sheet…",
+    "บัญชีนี้ไม่มีสิทธิ์สร้างใบจอง — ต้อง sign in ด้วยบัญชี crew/admin ที่มีอยู่ในตาราง members": "This account cannot create booking sheets — sign in with a crew/admin account that exists in the members table",
+    "(ไม่ระบุชื่อ)": "(no name given)",
+    "ผู้จองคือคุณ — เปลี่ยนแทนคนอื่นไม่ได้": "You are the booker — this cannot be changed to someone else",
+    "(สิทธิ์ admin จองย้อนหลังได้)": "(admins may book past dates)",
+    "ยังไม่ได้เลือกวัน": "No day selected yet",
+    "sign in ก่อนจึงจะบันทึกได้": "Sign in before saving",
+    "บันทึกใบจอง": "Save booking sheet",
+    "บันทึกใบจองแล้ว": "Booking sheet saved",
+    "รายการนี้": "this item",
+    "บัญชีนี้ไม่มีสิทธิ์ทำงานนี้ — แผงจัดการใบจองเป็นของ admin เท่านั้น": "This account cannot do that — the booking admin panel is for admins only",
+    "ยังเชื่อมต่อ Supabase ไม่ได้ — ตรวจกล่อง \"การเชื่อมต่อ Supabase\" ด้านบนของหน้านี้": "Cannot reach Supabase — check the \"Supabase connection\" box at the top of this page",
+    "ปักว่าเป็นของค้างคืน (จะกินสต็อกทุกวันจนกว่าจะบันทึกว่าคืนครบ)": "Mark as overdue (it keeps consuming stock every day until you record it as fully returned)",
+    "ยกเลิกใบจองนี้ (ของทั้งหมดกลับเข้าคลัง)": "Cancel this booking sheet (all items go back to stock)",
+    "กลับเป็นสถานะจองไว้": "Back to reserved",
+    "ต้องระบุชื่องาน (job_name) ทุกใบจอง — ฐานข้อมูลจะปฏิเสธด้วย": "Every booking sheet needs a job name (job_name) — the database rejects it too",
+    "วันที่ไม่ถูกต้อง — ต้องเป็นรูปแบบ วววว-ดด-วว": "Invalid date — it must be in YYYY-MM-DD format",
+    "บันทึกการแก้ไขแล้ว": "Changes saved",
+    "ไม่พบใบจองนี้ในรายการที่โหลดมา — กด \"ตรวจซ้ำ\" ก่อน": "This booking sheet is not in the loaded list — press \"Re-check\" first",
+    "ยังไม่มีใบจองในช่วงนี้ — ทีมงานสร้างใบจองได้ที่หน้าปฏิทินจอง": "No booking sheets in this period — the crew can create them on the booking calendar page",
+    "ของหมด": "Sold out",
+    "กำลังโหลดใบจอง…": "Loading booking sheets…",
+    "ยังโหลดข้อมูลไม่ได้": "The data has not loaded yet",
+    "วันนี้และล่วงหน้า": "Today and upcoming",
+    "ย้อนหลัง": "Past",
+    "ไม่ระบุ Wh": "Wh not specified",
+    "ซ่อน": "Hide",
+    "ยังไม่ระบุ": "Not specified",
+    "Admin mode active: มีปุ่มแก้ไข / ซ่อน / ลบ ใน popup รายละเอียด": "Admin mode active: edit / hide / delete buttons are in the detail popup",
+    "เว็บโหลดทีละไตรมาส (ไม่เกิน 92 วัน) อยู่แล้ว — ถ้าเห็นข้อความนี้แปลว่ามีบั๊กใน js/booking-calendar.js": "The web app already loads one quarter at a time (max 92 days) — if you see this message there is a bug in js/booking-calendar.js",
+    "window.sb ไม่มีอยู่ — js/supabase-client.js ยังไม่ได้โหลด หรือยังไม่ได้กรอก URL/key": "window.sb is missing — js/supabase-client.js is not loaded, or the URL/key has not been filled in",
   };
 
   // ---- พจนานุกรม: ข้อความที่มีค่าเปลี่ยนได้ --------------------------------
@@ -571,6 +645,7 @@ const I18N = (() => {
   // ตอนใช้งาน แม่แบบไทยจะถูกแปลงเป็น regex (ทั้งประโยค ต้องตรงกับทั้งข้อความ)
   // เรียงตามความยาวจากมากไปน้อย เพื่อให้ประโยคเฉพาะเจาะจงชนะประโยคสั้น
   const PATTERN_PAIRS = [
+    ["หมุนไปดู{}", "Go to {}"],
     ["พบ {} รายการ", "Found {} items"],
     ["มีทั้งหมด {} ชิ้น", "Total in stock: {} pcs"],
     ["ถูกจองวันนี้ {} ชิ้น", "Booked today: {} pcs"],
@@ -645,6 +720,56 @@ const I18N = (() => {
     ["ภาพรวมปี {} (→)", "Year {} overview (→)"],
     ["กรองเฉพาะ {} ({} ใบจองในปี {})", "Filter to {} ({} bookings in {})"],
     ["{} — {} ใบงาน", "{} — {} booking sheets"],
+    ["ใบจองปี {}", "Bookings in {}"],
+    ["{} วันที่มีการจอง", "{} booked days"],
+    ["มีของค้างคืน {} วัน", "{} days overdue"],
+    ["⚠ ของหมด {} รายการ: {}", "⚠ {} items sold out: {}"],
+    ["มี {}", "In stock: {}"],
+    ["มี {} รายการที่ไม่พบในคลังตอนนี้ ({}) — ถูกลบออกจากระบบแล้ว จึงนำออกจากใบจอง", "{} items are no longer in the inventory ({}) — they were deleted, so they were removed from this sheet"],
+    ["{} ยังไม่ระบุจำนวนในสต็อก จึงจองไม่ได้", "{} has no quantity set in stock, so it cannot be booked"],
+    ["{} ถูกจองเต็มจำนวนแล้วในวันที่ {}", "{} is fully booked on {}"],
+    ["{} จองได้สูงสุด {} ชิ้นในวันที่ {} แล้ว", "{} can be booked up to {} pcs on {}"],
+    ["{} เหลือ {} ชิ้นในวันที่ {} — ตั้งได้ไม่เกินนี้", "{} has {} pcs left on {} — you cannot set more than that"],
+    ["จองย้อนหลังไม่ได้ — วันนี้คือ {}", "Back-dated booking is not allowed — today is {}"],
+    ["ตรวจยอดคงเหลือของวันที่ {} แล้ว", "Remaining stock checked for {}"],
+    ["บันทึกใบจองแล้ว — {} · {} รายการ · {} ชิ้น", "Booking sheet saved — {} · {} lines · {} pcs"],
+    ["ไม่พบ {} id {} ในคลัง — เลือกรายการจากรายชื่อด้านล่าง", "{} id {} was not found in the inventory — pick an item from the list below"],
+    ["มี {} · ติดจอง {} · เหลือ {}", "In stock {} · booked {} · left {}"],
+    ["มี {} · เหลือ {}", "In stock {} · left {}"],
+    ["{} — ต้องรัน supabase/migration-2026-11-13d-booking-calendar.sql และ -13e-booking-admin.sql ก่อน", "{} — run supabase/migration-2026-11-13d-booking-calendar.sql and -13e-booking-admin.sql first"],
+    ["{} — ต้องรัน supabase/migration-2026-11-13d/-13e ก่อน (ยังไม่มีฟังก์ชันฝั่งฐานข้อมูล)", "{} — run supabase/migration-2026-11-13d/-13e first (the database functions do not exist yet)"],
+    ["{}? กดตกลงเพื่อยืนยัน", "{}? Press OK to confirm"],
+    ["{} แล้ว", "{} — done"],
+    ["รายการ {}: {}", "Item {}: {}"],
+    ["ของหมด {} · ค้างคืน {}", "{} sold out · {} overdue"],
+    ["ของหมด {}", "{} sold out"],
+    ["ไม่มีการหมด · ค้างคืน {}", "Nothing sold out · {} overdue"],
+    ["{} นาที", "{} min"],
+    ["{} ชม. {} นาที", "{} h {} min"],
+    ["{} ชม.", "{} h"],
+    ["{} · แบต {}", "{} · battery {}"],
+    ["· ยังมี {} รายการที่ไม่ระบุจำนวน (จองไม่ได้)", "· {} items still have no quantity set (cannot be booked)"],
+    ["มีจอง {} วัน", "{} booked days"],
+    ["— {} ใบจอง · ของหมด {} รายการ", "— {} booking sheets · {} items sold out"],
+    ["— {} ใบจอง", "— {} booking sheets"],
+    ["วันนั้นมีอีก {} ใบงานของคนอื่น —", "That day has {} more job sheets from other people —"],
+    ["ในใบจอง {}", "In this sheet: {}"],
+    ["⚠️ {} — ฟอร์มจะยึดจำนวนสต็อกทั้งคลังเป็นเพดานชั่วคราว และฐานข้อมูลจะตรวจซ้ำอีกครั้งตอนบันทึก", "⚠️ {} — the form temporarily uses the total stock as its ceiling, and the database checks again when saving"],
+    ["⚠️ บางส่วนโหลดไม่ได้: {}", "⚠️ Some parts failed to load: {}"],
+    ["บันทึกแล้วจะโผล่บนปฏิทินวันที่ {} ทันที", "Once saved it shows up on the calendar for {} right away"],
+    ["{} เหลือ {} ชิ้นในวันที่ {} แต่ระบุมา {} ชิ้น", "{} has {} pcs left on {} but {} pcs were entered"],
+    ["{} ต้องจองอย่างน้อย 1 ชิ้น", "{} must be booked at least 1 pc"],
+    ["· ค้างคืน {}", "· {} overdue"],
+    ["รายการที่ถูกจอง{}", "Items booked {}"],
+    ["คลังมี {} รายการ", "The inventory has {} items"],
+    ["{} ใบจอง · {} คน · {} ชิ้น", "{} booking sheets · {} people · {} pcs"],
+    ["{} ใบงาน · {} คน · {} รายการ · {} ชิ้น", "{} job sheets · {} people · {} lines · {} pcs"],
+    ["อุปกรณ์ {} รายการ", "{} equipment items"],
+    ["อุปกรณ์เสริม {} รายการ", "{} accessory items"],
+    ["เหลือให้จอง {} ชิ้น", "{} pcs left to book"],
+    ["— วันนี้มีของติดจอง {} รายการ", "— {} items are reserved today"],
+    ["· จ่ายออกจากคลังแล้ว {} รายการ", "· {} items checked out"],
+    ["{} รายการ · stock {}", "{} items · stock {}"],
   ];
 
   let patterns = null;
@@ -681,7 +806,7 @@ const I18N = (() => {
   function isEn() { return lang === 'en'; }
 
   // ---- แปลข้อความ ----------------------------------------------------------
-  function translate(text) {
+  function translate(text, depth = 0) {
     if (lang !== 'en') return text;
     const raw = String(text === null || text === undefined ? '' : text);
     if (!THAI_RE.test(raw)) return raw;
@@ -701,7 +826,14 @@ const I18N = (() => {
     if (!hit) return raw;                       // ไม่รู้จัก -> คงภาษาไทยเดิม
     const m = hit.re.exec(norm);
     let i = 0;
-    return hit.en.replace(/\{\}/g, () => { i += 1; return m[i] === undefined ? '' : m[i]; });
+    // ช่อง {} บางช่อง JS ยัด "ข้อความไทยอีกประโยค" เข้ามา (เช่น ข้อความผิดพลาดจาก provider)
+    // ถ้าไม่แปลข้างในด้วย ผู้ใช้จะเห็นไทยครึ่งอังกฤษครึ่งในโหมด EN จึงแปลซ้อนลงไปอีก 1 ชั้น
+    // (จำกัด depth ไว้ที่ 1 กันวนไม่จบ และข้อความที่ไม่รู้จักก็ยังคงเป็นไทยเหมือนเดิม)
+    return hit.en.replace(/\{\}/g, () => {
+      i += 1;
+      const v = m[i] === undefined ? '' : m[i];
+      return depth > 0 ? v : translate(v, 1);
+    });
   }
 
   // แปลสำหรับใช้ในโค้ด JS (ข้อความที่ยังไม่ลง DOM)
@@ -831,6 +963,7 @@ const I18N = (() => {
   function ensureButton() {
     if (typeof document === 'undefined' || !document.body) return null;
     let btn = document.getElementById('langToggle');
+    const created = !btn;
     if (!btn) {
       btn = document.createElement('button');
       btn.id = 'langToggle';
@@ -838,8 +971,22 @@ const I18N = (() => {
       if (btn.setAttribute) { btn.setAttribute('id', 'langToggle'); btn.setAttribute('type', 'button'); }
       btn.className = 'lang-toggle';
       btn.setAttribute('data-i18n-skip', '');
-      btn.addEventListener('click', (ev) => { ev.preventDefault(); toggle(); });
       document.body.appendChild(btn);
+    }
+
+    // ผูกเหตุการณ์คลิก "ไม่ว่าปุ่มจะมาจาก HTML หรือสร้างใหม่"
+    //
+    // บั๊กที่เคยเกิด: ปุ่มถูกวางไว้ใน HTML ทั้ง 8 หน้าแล้ว (เพื่อให้ไม่กระตุกตอนโหลด)
+    // โค้ดเดิมผูก click ไว้ในกิ่ง "สร้างปุ่มใหม่" เท่านั้น -> getElementById เจอปุ่มจาก HTML
+    // จึงข้ามกิ่งนั้นไปทั้งกิ่ง -> ปุ่มกดไม่ติดเลย สลับภาษาไม่ได้
+    // (ชุดตรวจเดิมจับไม่ได้เพราะ DOM ปลอมไม่มีปุ่มนี้ไว้ก่อน จึงเดินเข้ากิ่งสร้างใหม่เสมอ)
+    const mark = btn.dataset || (btn.dataset = {});
+    if (!mark.i18nBound && typeof btn.addEventListener === 'function') {
+      mark.i18nBound = '1';
+      btn.addEventListener('click', (ev) => {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        toggle();
+      });
     }
     // ปุ่มถูกวางไว้ใน HTML ทุกหน้าแล้ว (hidden) — เติมธง/รหัสภาษาแล้วเปิดให้โผล่
     if (btn.hasAttribute && btn.hasAttribute('hidden')) btn.removeAttribute('hidden');
