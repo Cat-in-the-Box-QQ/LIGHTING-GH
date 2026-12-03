@@ -131,7 +131,12 @@ const BookingForm = (() => {
     }
 
     try {
-      const [catalogue, today] = await Promise.all([
+      const g = ig();
+      // ช่องแรกคือหมวด (ไม่ต้องใช้ค่า จึงเว้นชื่อไว้) — โหลดคู่ไปกับคลังเพื่อให้
+      // แท็บขึ้นเป็นหมวดที่ admin ตั้งไว้ทันที ไม่ใช่ค่าตั้งต้นแล้วค่อยกระโดดเปลี่ยน
+      // item-groups.js.ready() ไม่ reject เด็ดขาด จึงไม่มีทางทำให้ฟอร์มเปิดไม่ขึ้น
+      const [, catalogue, today] = await Promise.all([
+        g ? g.ready() : Promise.resolve(null),
         P.catalogue(true),
         P.bizToday ? P.bizToday() : Promise.resolve(st.date),
       ]);
@@ -398,17 +403,19 @@ const BookingForm = (() => {
     }
   }
 
-  // ---- กลุ่มของ: ไฟ / ขาตั้งไฟ / อุปกรณ์กริป / ตัวควบคุม / แบตเตอรี่ / อุปกรณ์เสริม --
+  // ---- หมวดหมู่: ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง · อื่น ๆ --------------------
   //
-  // ทำไมต้องมีกลุ่มแยก ทั้งที่ฐานข้อมูลรับ item_type ได้แค่ 'fixture' | 'accessory':
+  // หมวดมาจากตาราง public.item_categories ซึ่ง **admin เพิ่ม/แก้ชื่อ/ลบ/เลื่อนลำดับได้เอง**
+  // จากฟอร์มแก้ไขบนการ์ด (ดู js/item-groups.js และ migration-2026-12-03g)
+  //
+  // ทำไมต้องมีหมวดแยก ทั้งที่ฐานข้อมูลรับ item_type ได้แค่ 'fixture' | 'accessory':
   //   ค่าสองค่านั้นหมายถึง "แถวมาจากตารางไหน" (fixtures / accessories) ไม่ใช่ "ของชนิดไหน"
-  //   ขาตั้งไฟกับอุปกรณ์กริปจึงเก็บในตาราง fixtures แล้วใส่คอลัมน์ type = 'stand' / 'grip'
-  //   (คอลัมน์นั้นเป็น text เปล่า ไม่มี CHECK) ตอนจองก็ยังส่ง item_type = 'fixture'
+  //   ขาตั้ง กริป ริก กล้อง จึงยังจองด้วย item_type เดิมของตารางที่มันอยู่
   //   → trigger / view / policy ที่คำนวณจำนวนคงเหลือไม่ต้องแก้เลยสักตัว
-  //   กลุ่มบนจอมีไว้เพื่อ "ไม่ให้ขาตั้งไฟไปปนกับรายการไฟ" เท่านั้น
+  //   หมวดบนจอมีไว้เพื่อ "ไม่ให้ของต่างชนิดไปปนกับรายการไฟ" เท่านั้น
   //
-  // js/item-groups.js เป็นผู้ถือตารางกลุ่มและคำพ้อง ถ้าหน้าไหนยังไม่ได้โหลดไฟล์นั้น
-  // ก็ถอยกลับไปใช้ 2 กลุ่มเดิมตาม item_type — ฟอร์มยังจองได้เสมอ ไม่มีวันพัง
+  // ถ้าหน้าไหนยังไม่ได้โหลด js/item-groups.js ก็ถอยกลับไปใช้ 2 กลุ่มเดิมตาม item_type
+  // — ฟอร์มยังจองได้เสมอ ไม่มีวันพัง
   function ig() {
     return (typeof window !== 'undefined' && window.ItemGroups) || null;
   }
@@ -419,32 +426,30 @@ const BookingForm = (() => {
     return g.groupOfItem(row);
   }
 
-  // ป้ายแท็บเป็นภาษาไทยเสมอ แล้วให้ js/i18n.js แปลตอนสลับเป็น ENG (ตามแบบเดิมทั้งเว็บ)
-  function groupLabelTh(groupKey) {
+  // ป้ายหมวด — แปลตามภาษาที่กำลังแสดงอยู่ตรง ๆ ไม่ผ่านพจนานุกรม i18n
+  // เพราะ admin เพิ่มหมวดใหม่ได้เองตลอดเวลา พจนานุกรมในโค้ดตามไม่ทันอยู่แล้ว
+  // (ชื่ออังกฤษมาจากคอลัมน์ label_en ที่ admin กรอก)
+  function groupLabel(groupKey) {
     const g = ig();
     if (!g) return groupKey === 'accessory' ? 'อุปกรณ์เสริม' : 'อุปกรณ์';
-    return g.label(groupKey, 'th');
+    return g.label(groupKey);
   }
 
-  // กลุ่มที่มีของอยู่จริง เรียงตามลำดับที่กำหนดไว้ใน item-groups.js
-  // กลุ่มที่ไม่มีของสักชิ้นจะไม่ถูกส่งคืน → ไม่มีแท็บเปล่าให้กดแล้วเจอ "ไม่พบรายการ"
+  // หมวดที่มีของอยู่จริง เรียงตามลำดับที่ admin ตั้งไว้ในตาราง item_categories
+  // หมวดที่ไม่มีของสักชิ้นจะไม่ถูกส่งคืน → ไม่มีแท็บเปล่าให้กดแล้วเจอ "ไม่พบรายการ"
   function groupsInCatalogue() {
+    const g = ig();
+    if (g) return g.groupCatalogue(st.catalogue).map((x) => ({ key: x.key, count: x.count }));
     const counts = new Map();
     st.catalogue.forEach((c) => {
-      const k = groupOfRow(c);
+      const k = c.itemType === 'accessory' ? 'accessory' : 'fixture';
       counts.set(k, (counts.get(k) || 0) + 1);
     });
-    const order = ig() ? ig().GROUPS.map((x) => x.key) : ['fixture', 'accessory'];
-    const out = order.filter((k) => counts.has(k)).map((k) => ({ key: k, count: counts.get(k) }));
-    // ของที่หลุดไปอยู่กลุ่มนอกรายการ (ไม่ควรเกิด) ก็ต่อท้ายไว้ให้ไม่หายไปจากจอ
-    [...counts.keys()].forEach((k) => {
-      if (!order.includes(k)) out.push({ key: k, count: counts.get(k) });
-    });
-    return out;
+    return ['fixture', 'accessory'].filter((k) => counts.has(k)).map((k) => ({ key: k, count: counts.get(k) }));
   }
 
-  // แท็บที่เลือกค้างไว้อาจกลายเป็นกลุ่มที่ไม่มีของเลย (เช่นโหลดคลังใหม่แล้วแถวถูกซ่อน)
-  // ก็เลื่อนไปกลุ่มแรกที่มีของ — คลังว่างก็ค้างไว้ที่กลุ่มตั้งต้น
+  // แท็บที่เลือกค้างไว้อาจกลายเป็นหมวดที่ไม่มีของเลย (เช่นโหลดคลังใหม่แล้วแถวถูกซ่อน
+  // หรือ admin ลบหมวดนั้นทิ้ง) ก็เลื่อนไปหมวดแรกที่มีของ — คลังว่างก็ค้างไว้ที่หมวดตั้งต้น
   function resolveTab() {
     const groups = groupsInCatalogue();
     if (!groups.length) return st.tab || 'fixture';
@@ -505,10 +510,10 @@ const BookingForm = (() => {
       const atMax = max !== null && l.quantity >= max;
       // ป้ายบอกชนิดใช้ "กลุ่ม" ไม่ใช่ item_type — ขาตั้งไฟต้องขึ้นว่าขาตั้งไฟ
       // ไม่ใช่ขึ้นว่า "อุปกรณ์" ปนไปกับไฟ (หาแถวในคลังไม่เจอ ก็ใช้แถวในใบจองแทน)
-      const typeLabel = groupLabelTh(groupOfRow(st.byKey.get(key(l.itemType, l.itemId)) || l));
+      const typeLabel = groupLabel(groupOfRow(st.byKey.get(key(l.itemType, l.itemId)) || l));
       return `<tr data-bk-line="${esc(key(l.itemType, l.itemId))}">
         <td class="bk-cart-name">
-          <span class="bk-cart-type">${esc(typeLabel)}</span>
+          <span class="bk-cart-type" data-i18n-skip>${esc(typeLabel)}</span>
           ${esc(l.itemName)}
           <span class="bk-stock ${esc(s.cls)}">${esc(s.text)}</span>
         </td>
@@ -557,7 +562,7 @@ const BookingForm = (() => {
     return `<div class="bk-picker">
       <div class="bk-picker-bar">
         <div class="btn-group btn-group-sm bk-tab-group" role="group" aria-label="ประเภทของ">
-          ${groups.map((g) => `<button type="button" class="btn btn-outline-dark${g.key === tab ? ' active' : ''}" data-bk="tab" data-tab="${esc(g.key)}">${esc(groupLabelTh(g.key))} (${esc(g.count)})</button>`).join('')}
+          ${groups.map((g) => `<button type="button" class="btn btn-outline-dark${g.key === tab ? ' active' : ''}" data-bk="tab" data-tab="${esc(g.key)}" data-i18n-skip>${esc(groupLabel(g.key))} (${esc(g.count)})</button>`).join('')}
         </div>
         <input type="search" class="form-control form-control-sm bk-search" placeholder="ค้นหาชื่ออุปกรณ์…"
                value="${esc(st.query)}" data-bk="search" aria-label="ค้นหาอุปกรณ์">
@@ -897,7 +902,7 @@ const BookingForm = (() => {
     _internals: {
       maxQty, stockText, clampQty, itemsFromParam, esc, num, key, MAX_QTY_PER_LINE,
       // กลุ่มของ — ชุดตรวจใช้ตรวจว่าขาตั้งไฟ/กริปไม่ไปปนกับรายการไฟ
-      groupOfRow, groupLabelTh, groupsInCatalogue, resolveTab,
+      groupOfRow, groupLabel, groupsInCatalogue, resolveTab,
     },
   };
 })();

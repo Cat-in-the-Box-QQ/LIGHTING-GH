@@ -619,157 +619,218 @@ console.log('\n[23] โหมดดูหน้าจองแบบสมาช
 }
 
 // ===========================================================================
-// กลุ่มของ: ขาตั้งไฟ / อุปกรณ์กริป ต้องไม่ปนกับรายการไฟ
+// หมวดหมู่: ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง · อื่น ๆ
 // ---------------------------------------------------------------------------
-// ที่มา: ผู้ใช้จะเพิ่มขาตั้งไฟกับอุปกรณ์กริปเข้าคลัง แต่ไม่อยากให้ไปโผล่ปนใน
-// "รายการไฟ" ทั้งในใบจองและหน้าคลัง ทางที่เลือกคือเก็บของพวกนั้นในตาราง
-// fixtures ตามเดิมแล้วใส่คอลัมน์ type = 'stand' / 'grip' เพราะ
-// booking_items.item_type มี CHECK รับได้แค่ 'fixture' | 'accessory'
-// และความหมายของมันคือ "แถวมาจากตารางไหน" ไม่ใช่ "ของชนิดไหน"
-// → trigger / view / policy ที่คำนวณจำนวนคงเหลือไม่ต้องแก้เลยสักตัว
-// ชุดตรวจนี้ล็อกความจริงข้อนั้นไว้: จัดกลุ่มบนจอได้ แต่ item_type ที่ส่งลง
-// ฐานข้อมูลต้องยังเป็น 'fixture' เสมอ
+// ที่มา: ผู้ใช้จะเพิ่มขาตั้งไฟ อุปกรณ์กริป ริก และของฝ่ายกล้องเข้าคลัง
+// แต่ไม่อยากให้ไปโผล่ปนใน "รายการไฟ" และขอให้ **admin เพิ่ม/แก้/ลบหมวดได้เอง**
+// (+ / −) รวมทั้งย้ายหมวดของอุปกรณ์แต่ละชิ้นได้จากการ์ด
+//
+// ข้อเท็จจริงที่ยึดไว้ตลอด: booking_items.item_type มี CHECK รับได้แค่
+// 'fixture' | 'accessory' และความหมายคือ "แถวมาจากตารางไหน" ไม่ใช่ "ของชนิดไหน"
+// ของทุกหมวดจึงยังจองด้วย item_type เดิม → ไม่ต้องแก้ trigger/view/policy เลย
+//
+// การจัดหมวดมี 3 ชั้น ชั้นบนชนะ: category_key (admin ย้ายรายชิ้น)
+//   > คำพ้องจาก fixtures.type / accessories.category > ค่าตั้งต้นของตารางนั้น
 // ===========================================================================
-console.log('\n[24] js/item-groups.js — จัดกลุ่มของจาก type/category');
+console.log('\n[24] js/item-groups.js — จัดหมวด 3 ชั้น (admin กำหนด > คำพ้อง > ค่าตั้งต้น)');
 {
   const win = {};
   win.window = win;
   const ctx = vm.createContext(win);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/item-groups.js'), 'utf8'), ctx, { filename: 'item-groups.js' });
   const G = win.ItemGroups;
-  ok('มี window.ItemGroups', !!G && typeof G.groupOf === 'function');
+  ok('มี window.ItemGroups', !!G && typeof G.categoryOf === 'function');
 
-  // คำที่ยอมรับ — พิมพ์ไทย/อังกฤษ ตัวพิมพ์ใหญ่เล็ก ขีด เว้นวรรค ต้องเข้ากลุ่มเดียวกัน
-  const standWords = ['stand', 'Stand', 'STAND', 'light stand', 'Lighting Stand', 'c-stand', 'C-Stand',
-    'c stand', 'tripod', 'crank stand', 'baby stand', 'combo stand', 'wind up', 'ขาตั้ง', 'ขาตั้งไฟ'];
-  standWords.forEach((w) => ok(`"${w}" -> กลุ่ม stand`, G.groupOf('fixture', w) === 'stand', G.groupOf('fixture', w)));
+  // หมวดตั้งต้นต้องครบตามที่ผู้ใช้ขอ และต้องมี "อื่น ๆ" ไว้รองของที่จับหมวดไม่ได้
+  ok('หมวดตั้งต้นครบ 6 หมวด', eq(G.list().map((c) => c.key), ['light', 'support', 'grip', 'rig', 'camera', 'other']),
+    JSON.stringify(G.list().map((c) => c.key)));
+  ok('มีชื่อไทยครบทุกหมวด', G.list().every((c) => c.labelTh && c.labelTh.length > 0));
+  ok('มีชื่ออังกฤษครบทุกหมวด (ไม่งั้นโหมด ENG จะเหลือภาษาไทยค้าง)', G.list().every((c) => c.labelEn && c.labelEn.length > 0),
+    JSON.stringify(G.list().filter((c) => !c.labelEn).map((c) => c.key)));
+  ok('อุปกรณ์ไฟ = Stands & Lighting Support ตามที่ผู้ใช้ตั้งชื่อมา',
+    G.label('support', 'en') === 'Stands & Lighting Support', G.label('support', 'en'));
+  ok('label() คืนชื่อตามภาษาที่ขอ', G.label('grip', 'th') === 'กริป' && G.label('grip', 'en') === 'Grip');
+  ok('label() ของหมวดที่ไม่รู้จักคืน key กลับมา (ไม่คืนค่าว่าง)', G.label('nope', 'th') === 'nope');
 
-  const gripWords = ['grip', 'Grip', 'GRIP', 'grip gear', 'Grip Equipment', 'flag', 'Flags', 'cutter',
-    'sandbag', 'sand bag', 'clamp', 'magic arm', 'boom arm', 'cardellini', 'diffusion frame',
-    'rig', 'กริป', 'อุปกรณ์กริป', 'ของกริป'];
-  gripWords.forEach((w) => ok(`"${w}" -> กลุ่ม grip`, G.groupOf('fixture', w) === 'grip', G.groupOf('fixture', w)));
+  // ---- ชั้นที่ 2: คำพ้อง ----
+  const supportWords = ['stand', 'Stand', 'STAND', 'light stand', 'Lighting Stand', 'c-stand', 'C-Stand',
+    'c stand', 'tripod', 'crank stand', 'baby stand', 'combo stand', 'wind up', 'riser',
+    'ขาตั้ง', 'ขาตั้งไฟ', 'controller', 'dmx', 'transmitter', 'battery', 'power station', 'v-mount',
+    'accessory', 'dimmer', 'lantern', 'softbox', 'cable', 'อุปกรณ์เสริม'];
+  supportWords.forEach((w) => ok(`"${w}" -> อุปกรณ์ไฟ`, G.categoryOf('fixture', w) === 'support', G.categoryOf('fixture', w)));
 
-  // คำที่มีหลายคำปนกัน ก็ต้องจับได้ว่าเป็นกริป (เทียบทีละคำ ไม่ใช่เทียบทั้งประโยค)
-  ok('"Grip / Flag Set" -> grip', G.groupOf('fixture', 'Grip / Flag Set') === 'grip');
-  ok('"ขาตั้งไฟ C-Stand 2 m" -> stand', G.groupOf('fixture', 'ขาตั้งไฟ C-Stand 2 m') === 'stand');
+  const gripWords = ['grip', 'Grip', 'grip gear', 'flag', 'Flags', 'cutter', 'floppy', 'sandbag',
+    'sand bag', 'clamp', 'magic arm', 'boom arm', 'cardellini', 'diffusion frame', 'blackout',
+    'กริป', 'อุปกรณ์กริป', 'ของกริป'];
+  gripWords.forEach((w) => ok(`"${w}" -> กริป`, G.categoryOf('fixture', w) === 'grip', G.categoryOf('fixture', w)));
 
-  // ข้อมูลเดิมทั้งคลังต้องจัดกลุ่มเหมือนเดิมทุกแถว — ห้ามมีอะไรหลุดไปแท็บอื่นโดยไม่ตั้งใจ
-  ok('type=fixture -> กลุ่มไฟ', G.groupOf('fixture', 'fixture') === 'fixture');
-  ok('type=controller -> กลุ่มตัวควบคุม', G.groupOf('fixture', 'controller') === 'controller');
-  ok('type=power -> กลุ่มแบตเตอรี่', G.groupOf('fixture', 'power') === 'power');
-  ok('type=accessory (แถวในตาราง fixtures) -> กลุ่มอุปกรณ์เสริม', G.groupOf('fixture', 'accessory') === 'accessory');
-  ok('category=Accessory -> อุปกรณ์เสริม', G.groupOf('accessory', 'Accessory') === 'accessory');
-  ok('category=Accessory - Dimmer -> อุปกรณ์เสริม (ไม่ใช่กลุ่มใหม่)', G.groupOf('accessory', 'Accessory - Dimmer') === 'accessory');
-  ok('category=Lantern -> อุปกรณ์เสริม (ไม่ใช่กลุ่มใหม่)', G.groupOf('accessory', 'lantern') === 'accessory');
+  const rigWords = ['rig', 'rigging', 'truss', 'sling', 'safety chain', 'motor', 'hook', 'coupler',
+    'spigot', 'drop pole', 'wall spreader', 'ริก', 'ขาแขวน', 'ทรัส'];
+  rigWords.forEach((w) => ok(`"${w}" -> ริก`, G.categoryOf('fixture', w) === 'rig', G.categoryOf('fixture', w)));
 
-  // sub_type ว่าง / ไม่รู้จักคำ -> กลับกลุ่มตั้งต้นของตารางนั้น (ของไม่หาย ไม่พัง)
-  ok('sub_type ว่าง (แถว fixtures) -> กลุ่มไฟ', G.groupOf('fixture', '') === 'fixture');
-  ok('sub_type เป็น null (แถว fixtures) -> กลุ่มไฟ', G.groupOf('fixture', null) === 'fixture');
-  ok('sub_type ว่าง (แถว accessories) -> อุปกรณ์เสริม', G.groupOf('accessory', undefined) === 'accessory');
-  ok('คำที่ไม่รู้จัก (แถว fixtures) -> กลุ่มไฟ', G.groupOf('fixture', 'spacelight') === 'fixture');
-  ok('คำที่ไม่รู้จัก (แถว accessories) -> อุปกรณ์เสริม', G.groupOf('accessory', 'spacelight') === 'accessory');
+  const cameraWords = ['camera', 'cine camera', 'lens', 'dslr', 'mirrorless', 'monitor', 'recorder',
+    'matte box', 'follow focus', 'กล้อง', 'เลนส์'];
+  cameraWords.forEach((w) => ok(`"${w}" -> กล้อง`, G.categoryOf('fixture', w) === 'camera', G.categoryOf('fixture', w)));
 
-  // ห้ามจับคำสั้น ๆ ที่โผล่ "กลางคำอื่น" — ไม่งั้นของที่ไม่เกี่ยวจะหลุดกลุ่ม
-  ok('"standard" ไม่ใช่ stand (คำติดกันไม่นับ)', G.groupOf('fixture', 'standard') !== 'stand');
-  ok('"gripping tape" ไม่ถูกนับเป็น grip', G.groupOf('fixture', 'gripping tape') !== 'grip');
+  ok('คำหลายคำปนกันก็จับได้ (เทียบทีละคำ ไม่ใช่ทั้งประโยค)', G.categoryOf('fixture', 'Grip / Flag Set') === 'grip');
+  ok('คำไทยต่อด้วยคำอังกฤษก็จับได้', G.categoryOf('fixture', 'ขาตั้งไฟ C-Stand 2 m') === 'support');
 
-  // ลำดับแท็บตายตัว + กลุ่มที่ไม่มีของต้องไม่โผล่
+  // ห้ามจับคำสั้นที่โผล่ "กลางคำอื่น" — ไม่งั้นของที่ไม่เกี่ยวจะหลุดหมวด
+  ok('"standard" ไม่ใช่ขาตั้ง (คำติดกันไม่นับ)', G.categoryOf('fixture', 'standard') === 'light');
+  ok('"gripping tape" ไม่ถูกนับเป็นกริป', G.categoryOf('fixture', 'gripping tape') === 'light');
+
+  // ---- ชั้นที่ 3: ค่าตั้งต้นของตารางนั้น ----
+  ok('type=fixture -> ไฟ', G.categoryOf('fixture', 'fixture') === 'light');
+  ok('sub_type ว่าง (แถว fixtures) -> ไฟ', G.categoryOf('fixture', '') === 'light');
+  ok('sub_type เป็น null (แถว fixtures) -> ไฟ', G.categoryOf('fixture', null) === 'light');
+  ok('คำที่ไม่รู้จัก (แถว fixtures) -> ไฟ', G.categoryOf('fixture', 'spacelight') === 'light');
+  ok('แถว accessories -> อุปกรณ์ไฟ', G.categoryOf('accessory', '') === 'support');
+  ok('category=Accessory -> อุปกรณ์ไฟ', G.categoryOf('accessory', 'Accessory') === 'support');
+  ok('category=Accessory - Dimmer -> อุปกรณ์ไฟ (ไม่กลายเป็นหมวดใหม่)', G.categoryOf('accessory', 'Accessory - Dimmer') === 'support');
+  ok('category=Lantern -> อุปกรณ์ไฟ (ไม่กลายเป็นหมวดใหม่)', G.categoryOf('accessory', 'lantern') === 'support');
+
+  // ---- ชั้นที่ 1: category_key ที่ admin ย้ายให้รายชิ้น — ชนะเสมอ ----
+  ok('admin ย้ายขาตั้งไปอยู่กล้องได้ (category_key ชนะคำพ้อง)', G.categoryOf('fixture', 'stand', 'camera') === 'camera');
+  ok('admin ย้ายไฟมาอยู่กริปได้', G.categoryOf('fixture', 'fixture', 'grip') === 'grip');
+  ok('admin ย้ายไป "อื่น ๆ" ได้', G.categoryOf('fixture', 'fixture', 'other') === 'other');
+  // ลบหมวดแล้วของต้องไม่หาย — แค่ถอยกลับไปใช้ชั้นที่ 2
+  ok('category_key ที่ชี้ไปหมวดซึ่งถูกลบแล้ว -> ถอยกลับไปใช้คำพ้อง (ของไม่หาย)',
+    G.categoryOf('fixture', 'stand', 'หมวดที่ถูกลบ') === 'support', G.categoryOf('fixture', 'stand', 'หมวดที่ถูกลบ'));
+  ok('category_key ว่าง -> ใช้คำพ้องตามเดิม', G.categoryOf('fixture', 'grip', '') === 'grip');
+
+  // ---- categoryOfItem อ่านได้ทั้งชื่อฟิลด์ของเว็บและของฐานข้อมูล ----
+  ok('อ่าน camelCase ได้', G.categoryOfItem({ itemType: 'fixture', subType: 'rig' }) === 'rig');
+  ok('อ่าน snake_case ได้', G.categoryOfItem({ item_type: 'accessory', sub_type: 'accessory' }) === 'support');
+  ok('อ่าน categoryKey ได้', G.categoryOfItem({ itemType: 'fixture', subType: 'fixture', categoryKey: 'camera' }) === 'camera');
+  ok('ของจากตาราง accessories ที่ไม่มีคอลัมน์ type ใช้อ่านจาก category', G.categoryOfItem({ itemType: 'accessory', category: 'Grip' }) === 'grip');
+  ok('null ไม่พัง', G.categoryOfItem(null) === 'light');
+
+  // ---- เรียงลำดับ + ตัดหมวดว่าง ----
   const grouped = G.groupCatalogue([
     { itemType: 'accessory', itemId: 9, subType: 'accessory' },
     { itemType: 'fixture', itemId: 3, subType: 'stand' },
     { itemType: 'fixture', itemId: 1, subType: 'fixture' },
     { itemType: 'fixture', itemId: 5, subType: 'grip' },
+    { itemType: 'fixture', itemId: 6, subType: 'camera', categoryKey: 'other' },
   ]);
-  ok('เรียงลำดับ ไฟ -> ขาตั้ง -> กริป -> อุปกรณ์เสริม', eq(grouped.map((g) => g.key), ['fixture', 'stand', 'grip', 'accessory']),
+  ok('เรียงตาม sort_order: ไฟ -> อุปกรณ์ไฟ -> กริป -> อื่น ๆ', eq(grouped.map((g) => g.key), ['light', 'support', 'grip', 'other']),
     JSON.stringify(grouped.map((g) => g.key)));
-  ok('กลุ่มที่ไม่มีของสักชิ้นไม่โผล่ (ไม่มีแท็บเปล่า)', !grouped.some((g) => g.key === 'controller' || g.key === 'power'));
-  ok('ป้ายไทยครบทุกกลุ่ม', grouped.every((g) => g.th && g.th.length > 0));
-  ok('isKnown ป้องกันค่า data-tab ปลอม', G.isKnown('stand') && G.isKnown('grip') && !G.isKnown('lights') && !G.isKnown(''));
+  ok('หมวดที่ไม่มีของสักชิ้นไม่โผล่ (ไม่มีแท็บเปล่า)', !grouped.some((g) => g.key === 'rig' || g.key === 'camera'));
+  ok('นับจำนวนถูก', eq(grouped.map((g) => g.count), [1, 2, 1, 1]), JSON.stringify(grouped.map((g) => g.count)));
+  ok('isKnown ป้องกันค่า data-tab ปลอม', G.isKnown('light') && G.isKnown('other') && !G.isKnown('lights') && !G.isKnown(''));
+  ok('slugify ทำ key ปลอดภัยจากชื่ออังกฤษ', G.slugify('Stands & Lighting Support') === 'stands-lighting-support');
+  ok('slugify ชื่อไทยล้วนได้ค่าว่าง (ต้องขอให้ admin กรอก key เอง)', G.slugify('เสียง') === '');
+  ok('FALLBACK กับ list() เริ่มต้นตรงกัน', eq(G.FALLBACK.map((c) => c.key), G.list().map((c) => c.key)));
+  ok('ยังไม่โหลดจากฐานข้อมูล (loaded=false)', G.loaded() === false);
+  ok('ไม่มี AdminAuth -> canManage เป็น false (ไม่เปิดปุ่มจัดการให้คนอื่น)', G.canManage() === false);
 }
 
-console.log('\n[25] ใบจองต้องแยกขาตั้งไฟ/กริปเป็นแท็บของตัวเอง และไม่ปนกับรายการไฟ');
+console.log('\n[25] ใบจองต้องแยกเป็นหมวด และไม่ปนกับรายการไฟ');
 {
   const GROUPED_CATALOGUE = [
     { itemType: 'fixture', itemId: 1, itemName: 'Aladdin Bi-Flex 1', stock: 4, subType: 'fixture' },
     { itemType: 'fixture', itemId: 2, itemName: 'Aputure LS 600d Pro', stock: 6, subType: 'fixture' },
     { itemType: 'fixture', itemId: 3, itemName: 'Manfrotto 5005B', stock: 6, subType: 'stand' },
     { itemType: 'fixture', itemId: 4, itemName: 'Matthews C-Stand 2.5m', stock: 2, subType: 'c-stand' },
-    { itemType: 'fixture', itemId: 5, itemName: 'Grip Flag Kit 12 pcs', stock: 2, subType: 'grip' },
-    { itemType: 'fixture', itemId: 6, itemName: 'DMX Control Box', stock: 6, subType: 'controller' },
+    { itemType: 'fixture', itemId: 5, itemName: 'DMX Control Box', stock: 6, subType: 'controller' },
+    { itemType: 'fixture', itemId: 6, itemName: 'Grip Flag Kit 12 pcs', stock: 2, subType: 'grip' },
+    { itemType: 'fixture', itemId: 7, itemName: 'Truss 2m', stock: 4, subType: 'truss' },
+    { itemType: 'fixture', itemId: 8, itemName: 'Sony FX6', stock: 1, subType: 'camera' },
+    { itemType: 'fixture', itemId: 9, itemName: 'ขาตั้งไฟเล็ก', stock: 3, subType: 'ขาตั้งไฟ' },
+    { itemType: 'fixture', itemId: 10, itemName: 'ของแปลกไม่รู้จักหมวด', stock: 2, subType: 'spacelight' },
     { itemType: 'accessory', itemId: 1, itemName: 'Cable 5m', stock: 10, subType: 'accessory' },
   ];
   const GROUPED_AVAIL = {};
   GROUPED_CATALOGUE.forEach((c) => {
-    GROUPED_AVAIL[`${c.itemType}:${c.itemId}`] = {
-      itemType: c.itemType, itemId: c.itemId, itemName: c.itemName, stock: c.stock,
-      booked: 0, outCount: 0, available: c.stock, stockUnknown: false,
-    };
+    GROUPED_AVAIL[`${c.itemType}:${c.itemId}`] = { ...c, booked: 0, outCount: 0, available: c.stock, stockUnknown: false };
   });
 
   const sbx = makeSandbox({ catalogue: GROUPED_CATALOGUE, avail: GROUPED_AVAIL, withItemGroups: true });
   await sbx.win.BookingForm.open({ date: '2026-11-20' });
   const body = bodyHtmlOf(sbx);
 
-  // --- แท็บถูกสร้างจากของที่มีอยู่จริง ---
-  ['fixture', 'stand', 'grip', 'controller', 'accessory'].forEach((k) => {
-    ok(`มีแท็บกลุ่ม ${k}`, body.includes(`data-tab="${k}"`), body.slice(0, 0));
+  ['light', 'support', 'grip', 'rig', 'camera'].forEach((k) => {
+    ok(`มีแท็บหมวด ${k}`, body.includes(`data-tab="${k}"`), body.slice(0, 0));
   });
-  ok('กลุ่มที่ไม่มีของ (power) ไม่มีแท็บเปล่าให้กด', !body.includes('data-tab="power"'));
-  ok('ป้ายแท็บไฟบอกจำนวนถูก', body.includes('ไฟ (2)'), body.match(/data-tab="fixture"[^<]*</)?.[0] || '');
-  ok('ป้ายแท็บขาตั้งไฟนับทั้ง stand และ c-stand', body.includes('ขาตั้งไฟ (2)'));
-  ok('ป้ายแท็บกริป', body.includes('อุปกรณ์กริป (1)'));
-  ok('ป้ายแท็บตัวควบคุม', body.includes('ตัวควบคุม (1)'));
-  ok('ป้ายแท็บอุปกรณ์เสริม', body.includes('อุปกรณ์เสริม (1)'));
+  ok('หมวดที่ไม่มีของ (other) ไม่มีแท็บเปล่าให้กด', !body.includes('data-tab="other"'));
+  ok('ป้ายแท็บไฟบอกจำนวนถูก (2 ดวง + ของแปลกที่จับหมวดไม่ได้อีก 1 = 3)', body.includes('ไฟ (3)'),
+    body.match(/data-tab="light"[^<]*</)?.[0] || '');
+  ok('ป้ายแท็บอุปกรณ์ไฟนับทั้งขาตั้ง 3 + ตัวควบคุม 1 + สาย 1 = 5', body.includes('อุปกรณ์ไฟ (5)'),
+    body.match(/data-tab="support"[^<]*</)?.[0] || '');
+  ok('ป้ายแท็บกริป', body.includes('กริป (1)'));
+  ok('ป้ายแท็บริก (truss เข้าริก)', body.includes('ริก (1)'));
+  ok('ป้ายแท็บกล้อง', body.includes('กล้อง (1)'));
 
-  // --- หัวใจของเรื่อง: รายการในแท็บ "ไฟ" ต้องไม่มีขาตั้ง/กริปปนอยู่ ---
+  // หัวใจของเรื่อง: รายการในแท็บ "ไฟ" ต้องไม่มีของหมวดอื่นปนอยู่
   const listHtml = body.slice(body.indexOf('bk-pick-list'));
   ok('แท็บไฟมี Aladdin', listHtml.includes('Aladdin Bi-Flex 1'));
   ok('แท็บไฟมี Aputure', listHtml.includes('Aputure LS 600d Pro'));
-  ok('แท็บไฟไม่มีขาตั้ง Manfrotto ปน', !listHtml.includes('Manfrotto 5005B'));
-  ok('แท็บไฟไม่มีขาตั้ง Matthews ปน', !listHtml.includes('Matthews C-Stand'));
+  ok('แท็บไฟไม่มีขาตั้งปน', !listHtml.includes('Manfrotto') && !listHtml.includes('Matthews') && !listHtml.includes('ขาตั้งไฟเล็ก'));
   ok('แท็บไฟไม่มีกริปปน', !listHtml.includes('Grip Flag Kit'));
+  ok('แท็บไฟไม่มีริกปน', !listHtml.includes('Truss'));
+  ok('แท็บไฟไม่มีกล้องปน', !listHtml.includes('Sony FX6'));
   ok('แท็บไฟไม่มีตัวควบคุมปน', !listHtml.includes('DMX Control Box'));
 
-  // --- สลับไปแท็บขาตั้งไฟ ต้องเห็นแต่ขาตั้ง ---
-  switchTab(sbx, 'stand');
-  const standBody = bodyHtmlOf(sbx);
-  const standList = standBody.slice(standBody.indexOf('bk-pick-list'));
-  ok('แท็บขาตั้งมี Manfrotto', standList.includes('Manfrotto 5005B'));
-  ok('แท็บขาตั้งมี Matthews (เพราะ sub_type=c-stand)', standList.includes('Matthews C-Stand'));
-  ok('แท็บขาตั้งไม่มีไฟปน', !standList.includes('Aladdin Bi-Flex 1') && !standList.includes('Aputure LS 600d Pro'));
-  ok('แท็บขาตั้งไม่มีกริปปน', !standList.includes('Grip Flag Kit'));
-  ok('แท็บขาตั้งเป็นแท็บที่เลือกอยู่ (class active)', /data-tab="stand"[^>]*>/.test(standBody)
-    && /class="btn btn-outline-dark active" data-bk="tab" data-tab="stand"/.test(standBody));
+  const pick = (sbx2, tab) => {
+    switchTab(sbx2, tab);
+    const b = bodyHtmlOf(sbx2);
+    return b.slice(b.indexOf('bk-pick-list'));
+  };
+  const supportList = pick(sbx, 'support');
+  ok('แท็บอุปกรณ์ไฟมีขาตั้งทั้งสองแบบ (stand และ c-stand)', supportList.includes('Manfrotto 5005B') && supportList.includes('Matthews C-Stand'));
+  ok('แท็บอุปกรณ์ไฟมีขาตั้งที่เขียนเป็นภาษาไทย', supportList.includes('ขาตั้งไฟเล็ก'));
+  ok('แท็บอุปกรณ์ไฟมีตัวควบคุม', supportList.includes('DMX Control Box'));
+  ok('แท็บอุปกรณ์ไฟมีสายจากตาราง accessories', supportList.includes('Cable 5m'));
+  ok('แท็บอุปกรณ์ไฟไม่มีไฟปน', !supportList.includes('Aladdin Bi-Flex 1'));
+  ok('แท็บอุปกรณ์ไฟไม่มีกริป/ริก/กล้องปน', !supportList.includes('Grip Flag') && !supportList.includes('Truss') && !supportList.includes('Sony FX6'));
+  ok('แท็บที่เลือกอยู่มี class active', /class="btn btn-outline-dark active" data-bk="tab" data-tab="support"/.test(bodyHtmlOf(sbx)));
 
-  // --- เพิ่มขาตั้งลงใบจอง: ป้ายต้องบอกว่าเป็นขาตั้ง และ item_type ที่ส่งลง DB ต้องยังเป็น fixture ---
+  const gripList = pick(sbx, 'grip');
+  ok('แท็บกริปมีแต่กริป', gripList.includes('Grip Flag Kit') && !gripList.includes('Manfrotto') && !gripList.includes('Aladdin'));
+  const rigList = pick(sbx, 'rig');
+  ok('แท็บริกมีแต่ริก', rigList.includes('Truss 2m') && !rigList.includes('Aladdin'));
+  const camList = pick(sbx, 'camera');
+  ok('แท็บกล้องมีแต่กล้อง', camList.includes('Sony FX6') && !camList.includes('Aladdin'));
+
+  // เพิ่มขาตั้งลงใบจอง: ป้ายต้องบอกหมวด และ item_type ที่ส่งลง DB ต้องยังเป็น fixture
+  switchTab(sbx, 'support');
   click(sbx, 'add', { 'data-type': 'fixture', 'data-id': '3' });
   const afterAdd = bodyHtmlOf(sbx);
-  ok('ป้ายชนิดในใบจองบอกว่าขาตั้งไฟ (ไม่ใช่ "อุปกรณ์" ปนกับไฟ)', afterAdd.includes('ขาตั้งไฟ'), afterAdd.slice(0, 0));
+  ok('ป้ายหมวดในใบจองบอกว่า "อุปกรณ์ไฟ" (ไม่ใช่ "อุปกรณ์" ปนกับไฟ)', afterAdd.includes('อุปกรณ์ไฟ'), afterAdd.slice(0, 0));
   sbx.doc.body.children[0].fire('input', { target: { getAttribute: (k) => ({ 'data-bk': 'job' }[k] ?? null), value: 'กองถ่ายทดสอบ', tagName: 'INPUT' } });
   click(sbx, 'submit');
   await new Promise((r) => global.setTimeout(r, 5));
   ok('ยิง create_booking ครั้งเดียว', sbx.rpcCalls.length === 1, JSON.stringify(sbx.rpcCalls.map((c) => c.name)));
   const sent = sbx.rpcCalls[0]?.args?.p_items || [];
-  ok('ส่ง 1 รายการลงฐานข้อมูล', sent.length === 1, JSON.stringify(sent));
-  ok('ขาตั้งไฟถูกส่งเป็น item_type = "fixture" (CHECK constraint รับได้แค่ fixture/accessory)',
+  ok('ขาตั้งถูกส่งเป็น item_type = "fixture" (CHECK constraint รับได้แค่ fixture/accessory)',
     sent[0]?.item_type === 'fixture', JSON.stringify(sent[0]));
   ok('item_id ตรงกับแถวขาตั้งในตาราง fixtures', sent[0]?.item_id === 3, JSON.stringify(sent[0]));
-  ok('ไม่ส่ง sub_type/type ลง booking_items (ตารางนั้นไม่มีคอลัมน์นี้)',
-    !('sub_type' in (sent[0] || {})) && !('type' in (sent[0] || {})), JSON.stringify(sent[0]));
+  ok('ไม่ส่ง category_key/sub_type ลง booking_items (ตารางนั้นไม่มีคอลัมน์เหล่านี้)',
+    !('category_key' in (sent[0] || {})) && !('sub_type' in (sent[0] || {})), JSON.stringify(sent[0]));
 
-  // --- ค่า data-tab แปลก ๆ ต้องไม่ทำให้จอพัง ---
-  const before = bodyHtmlOf(sbx);
-  click(sbx, 'tab', { 'data-tab': 'spaceship' });
-  ok('data-tab ที่ไม่ใช่กลุ่มจริงไม่ทำให้ฟอร์มพัง', bodyHtmlOf(sbx).includes('bk-pick-list'));
-  ok('data-tab ปลอมไม่สร้างแท็บใหม่', !bodyHtmlOf(sbx).includes('data-tab="spaceship"'));
+  // admin ย้ายหมวดรายชิ้น -> แท็บต้องย้ายตามทันที
+  const moved = GROUPED_CATALOGUE.map((c) => (c.itemId === 3 ? { ...c, categoryKey: 'camera' } : { ...c }));
+  const movedAvail = {};
+  moved.forEach((c) => { movedAvail[`${c.itemType}:${c.itemId}`] = { ...c, booked: 0, outCount: 0, available: c.stock, stockUnknown: false }; });
+  const sbx2 = makeSandbox({ catalogue: moved, avail: movedAvail, withItemGroups: true });
+  await sbx2.win.BookingForm.open({ date: '2026-11-20' });
+  const movedList = pick(sbx2, 'camera');
+  ok('admin ย้ายขาตั้งไปหมวดกล้อง -> ขาตั้งโผล่ในแท็บกล้อง', movedList.includes('Manfrotto 5005B'), movedList.slice(0, 0));
+  const movedSupport = pick(sbx2, 'support');
+  ok('และหายไปจากแท็บอุปกรณ์ไฟ', !movedSupport.includes('Manfrotto 5005B'));
 
-  // --- ถ้าหน้าไหนไม่ได้โหลด item-groups.js ฟอร์มต้องยังจองได้ (ถอยกลับ 2 กลุ่มเดิม) ---
+  // ค่า data-tab แปลก ๆ ต้องไม่ทำให้จอพัง
+  click(sbx2, 'tab', { 'data-tab': 'spaceship' });
+  ok('data-tab ที่ไม่ใช่หมวดจริงไม่ทำให้ฟอร์มพัง', bodyHtmlOf(sbx2).includes('bk-pick-list'));
+  ok('data-tab ปลอมไม่สร้างแท็บใหม่', !bodyHtmlOf(sbx2).includes('data-tab="spaceship"'));
+
+  // ถ้าหน้าไหนไม่ได้โหลด item-groups.js ฟอร์มต้องยังจองได้ (ถอยกลับ 2 กลุ่มเดิม)
   const plain = makeSandbox({ catalogue: GROUPED_CATALOGUE, avail: GROUPED_AVAIL });
   await plain.win.BookingForm.open({ date: '2026-11-20' });
   const plainBody = bodyHtmlOf(plain);
-  ok('ไม่มี item-groups.js: ถอยกลับไป 2 แท็บเดิม', plainBody.includes('อุปกรณ์ (6)') && plainBody.includes('อุปกรณ์เสริม (1)'),
+  ok('ไม่มี item-groups.js: ถอยกลับไป 2 แท็บเดิม', plainBody.includes('อุปกรณ์ (10)') && plainBody.includes('อุปกรณ์เสริม (1)'),
     plainBody.slice(0, 0));
-  ok('ไม่มี item-groups.js: ไม่มีแท็บกลุ่มใหม่โผล่ครึ่ง ๆ กลาง ๆ', !plainBody.includes('data-tab="stand"'));
+  ok('ไม่มี item-groups.js: ไม่มีแท็บหมวดใหม่โผล่ครึ่ง ๆ กลาง ๆ', !plainBody.includes('data-tab="light"'));
   click(plain, 'add', { 'data-type': 'fixture', 'data-id': '3' });
   plain.doc.body.children[0].fire('input', { target: { getAttribute: (k) => ({ 'data-bk': 'job' }[k] ?? null), value: 'กองถ่ายทดสอบ', tagName: 'INPUT' } });
   click(plain, 'submit');
@@ -777,88 +838,176 @@ console.log('\n[25] ใบจองต้องแยกขาตั้งไฟ
   ok('ไม่มี item-groups.js: ยังจองได้และ item_type ยังถูกต้อง', plain.rpcCalls[0]?.args?.p_items?.[0]?.item_type === 'fixture',
     JSON.stringify(plain.rpcCalls));
 
-  // --- ของเดิมที่ไม่มี sub_type เลย (ฐานข้อมูลก่อนอัปเดต view) ก็ต้องจัดกลุ่มได้ ---
+  // ของเดิมที่ไม่มี sub_type เลย (ฐานข้อมูลก่อนอัปเดต view) ก็ต้องจัดหมวดได้
   const legacy = makeSandbox({ withItemGroups: true });   // ใช้ CATALOGUE เดิมที่ไม่มี subType
   await legacy.win.BookingForm.open({ date: '2026-11-20' });
   const legacyBody = bodyHtmlOf(legacy);
-  ok('แถวที่ไม่มี sub_type ยังอยู่แท็บไฟ/อุปกรณ์เสริมเหมือนเดิม', legacyBody.includes('ไฟ (2)') && legacyBody.includes('อุปกรณ์เสริม (2)'),
+  ok('แถวที่ไม่มี sub_type ยังอยู่แท็บไฟ/อุปกรณ์ไฟตามตารางของมัน', legacyBody.includes('ไฟ (2)') && legacyBody.includes('อุปกรณ์ไฟ (2)'),
     legacyBody.slice(0, 0));
-  ok('แถวที่ไม่มี sub_type ไม่โผล่เป็นแท็บแปลก ๆ', !legacyBody.includes('data-tab="stand"') && !legacyBody.includes('data-tab="undefined"'));
+  ok('แถวที่ไม่มี sub_type ไม่โผล่เป็นแท็บแปลก ๆ', !legacyBody.includes('data-tab="undefined"') && !legacyBody.includes('data-tab="stand"'));
 }
 
-console.log('\n[26] หน้าคลังต้องแยกป้ายขาตั้งไฟ/กริปออกจากรายการไฟ');
+console.log('\n[26] หมวดต้องมาจากฐานข้อมูล และ admin เพิ่ม/แก้/ลบ/เลื่อนลำดับได้เอง');
 {
-  const win = {};
-  win.window = win;
-  const ctx = vm.createContext(win);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/item-groups.js'), 'utf8'), ctx, { filename: 'item-groups.js' });
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/search.js'), 'utf8'), ctx, { filename: 'search.js' });
-  const T = (code) => vm.runInContext(`${code}`, ctx);
-
-  // fixtures.type ชี้ขาดเสมอ (ตาราง fixtures มีคอลัมน์ type)
-  ok('type=stand -> ป้าย Stand', T(`itemTypeLabel({ type: 'stand', category: 'Anything' })`) === 'Stand');
-  ok('type=grip -> ป้าย Grip', T(`itemTypeLabel({ type: 'grip', category: 'Anything' })`) === 'Grip');
-  ok('type=stand -> inferItemType คืน stand', T(`inferItemType({ type: 'stand' })`) === 'stand');
-
-  // ตาราง accessories ไม่มีคอลัมน์ type -> ต้องอ่านจาก category
-  ok('category=Stand (ไม่มี type) -> Stand', T(`itemTypeLabel({ category: 'Stand', name: 'x' })`) === 'Stand');
-  ok('category=C-Stand (ไม่มี type) -> Stand', T(`itemTypeLabel({ category: 'C-Stand', name: 'x' })`) === 'Stand');
-  ok('category=ขาตั้งไฟ (ไม่มี type) -> Stand', T(`itemTypeLabel({ category: 'ขาตั้งไฟ', name: 'x' })`) === 'Stand');
-  ok('category=Grip (ไม่มี type) -> Grip', T(`itemTypeLabel({ category: 'Grip', name: 'x' })`) === 'Grip');
-  ok('category=อุปกรณ์กริป (ไม่มี type) -> Grip', T(`itemTypeLabel({ category: 'อุปกรณ์กริป', name: 'x' })`) === 'Grip');
-
-  // ข้อมูลเดิมต้องได้ป้ายเดิมทุกแถว
-  ok('type=fixture -> ป้าย Fixture เหมือนเดิม', T(`itemTypeLabel({ type: 'fixture' })`) === 'Fixture');
-  ok('type=controller -> Controller เหมือนเดิม', T(`itemTypeLabel({ type: 'controller' })`) === 'Controller');
-  ok('type=power -> Power เหมือนเดิม', T(`itemTypeLabel({ type: 'power' })`) === 'Power');
-  ok('category=Accessory -> Accessory เหมือนเดิม', T(`itemTypeLabel({ category: 'Accessory', name: 'x' })`) === 'Accessory');
-  ok('category=Lantern -> Accessory เหมือนเดิม', T(`itemTypeLabel({ category: 'Lantern', name: 'x' })`) === 'Accessory');
-  ok('category=Accessory - Dimmer -> Accessory เหมือนเดิม', T(`itemTypeLabel({ category: 'Accessory - Dimmer', name: 'x' })`) === 'Accessory');
-  ok('brand=DMX Control -> Controller เหมือนเดิม', T(`itemTypeLabel({ brand: 'DMX Control', category: 'x' })`) === 'Controller');
-  ok('category=Battery -> Power เหมือนเดิม', T(`itemTypeLabel({ category: 'Battery', brand: 'Battery' })`) === 'Power');
-
-  // ขาตั้ง/กริปขึ้นชุดเดียวกับไฟได้ (กองถ่ายยกไปเป็นชุดเดียวกัน)
-  ok('ขาตั้งเพิ่มเข้าชุดได้', T(`isSetAddableItem({ type: 'stand' })`) === true);
-  ok('กริปเพิ่มเข้าชุดได้', T(`isSetAddableItem({ type: 'grip' })`) === true);
-  ok('ไฟยังเพิ่มเข้าชุดได้เหมือนเดิม', T(`isSetAddableItem({ type: 'fixture' })`) === true);
-
-  // ตัวกรอง type=stand บนหน้าคลังต้องได้แต่ขาตั้ง ไม่ปนกับไฟ
-  const rows = [
-    { id: 1, brand: 'Aputure', model: 'LS 600d', type: 'fixture', category: 'COB', stockCount: 6 },
-    { id: 2, brand: 'Manfrotto', model: '5005B', type: 'stand', category: 'Stand', stockCount: 6 },
-    { id: 3, brand: 'Matthews', model: 'Grip Kit', type: 'grip', category: 'Grip', stockCount: 2 },
+  const DB_ROWS = [
+    { id: 1, key: 'light', label_th: 'ไฟ', label_en: 'Lights', sort_order: 10 },
+    { id: 2, key: 'support', label_th: 'ขาตั้งและอุปกรณ์ไฟ', label_en: 'Stands & Lighting Support', sort_order: 20 },
+    { id: 3, key: 'grip', label_th: 'กริป', label_en: 'Grip', sort_order: 30 },
+    { id: 4, key: 'sound', label_th: 'เสียง', label_en: 'Sound', sort_order: 40 },
+    // จงใจไม่มี 'other' และไม่มี 'rig'/'camera' — ทดสอบว่าระบบเติม 'other' กลับเอง
   ];
-  const filtered = T(`JSON.stringify(filterFixtures(${JSON.stringify(rows)}, { type: 'stand' }).map((f) => f.id))`);
-  ok('กรอง type=stand ได้แต่ขาตั้ง', filtered === '[2]', filtered);
-  const filteredGrip = T(`JSON.stringify(filterFixtures(${JSON.stringify(rows)}, { type: 'grip' }).map((f) => f.id))`);
-  ok('กรอง type=grip ได้แต่กริป', filteredGrip === '[3]', filteredGrip);
-  const filteredLight = T(`JSON.stringify(filterFixtures(${JSON.stringify(rows)}, { type: 'fixture' }).map((f) => f.id))`);
-  ok('กรอง type=fixture ได้แต่ไฟ — ไม่มีขาตั้ง/กริปปน', filteredLight === '[1]', filteredLight);
 
-  // หน้าคลังต้องมีตัวเลือกให้กรองขาตั้ง/กริปได้จริง
-  const eqHtml = fs.readFileSync(path.join(ROOT, 'equipment.html'), 'utf8');
-  ok('equipment.html มีตัวเลือกกรองขาตั้งไฟ', eqHtml.includes('<option value="stand">'));
-  ok('equipment.html มีตัวเลือกกรองอุปกรณ์กริป', eqHtml.includes('<option value="grip">'));
+  function catSandbox({ rows = DB_ROWS, error = null, role = 'admin', calls } = {}) {
+    const win = {};
+    win.window = win;
+    const log = calls || [];
+    const builder = (op) => {
+      const b = {
+        select: () => b, eq: () => b, order: () => b, single: () => b,
+        then: (res) => res(op === 'select'
+          ? { data: error ? null : rows.map((r) => ({ ...r })), error }
+          : { data: op === 'insert' ? [{ ...b._row }] : [], error }),
+      };
+      return b;
+    };
+    const from = (table) => {
+      const api = {
+        select: (cols) => { log.push({ table, op: 'select', cols }); const b = builder({}); b._err = error;
+          return { then: (res) => res({ data: error ? null : rows.map((r) => ({ ...r })), error }) }; },
+        insert: (row) => { log.push({ table, op: 'insert', row }); return { select: () => ({ then: (res) => res(error ? { data: null, error } : { data: [{ ...row }], error }) }) }; },
+        update: (patch) => { log.push({ table, op: 'update', patch });
+          return { eq: (col, val) => { log.push({ table, op: 'eq', col, val }); return { then: (res) => res({ data: [], error }) }; } }; },
+        delete: () => { log.push({ table, op: 'delete' });
+          return { eq: (col, val) => { log.push({ table, op: 'eq', col, val }); return { then: (res) => res({ data: [], error }) }; } }; },
+      };
+      return api;
+    };
+    win.sb = { from };
+    win.SUPABASE_TABLES = { itemCategories: 'item_categories' };
+    win.AdminAuth = { getRole: () => role, isLoggedIn: () => true };
+    const ctx = vm.createContext(win);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/item-groups.js'), 'utf8'), ctx, { filename: 'item-groups.js' });
+    return { win, G: win.ItemGroups, log };
+  }
 
-  // ฟอร์มแก้ fixture ต้องมีช่อง Type ให้ตั้ง stand/grip จากหน้าเว็บได้
-  // (เดิมฟอร์มนี้ไม่มีช่อง type เลย จึงตั้งได้แค่จาก Supabase Dashboard)
-  const edSrc = fs.readFileSync(path.join(ROOT, 'js/inline-fixture-editor.js'), 'utf8');
-  ok('ฟอร์มแก้ fixture มีช่องเลือก Type', /name="type"/.test(edSrc));
-  ok('ช่อง Type สร้างตัวเลือกจาก js/item-groups.js', edSrc.includes('ItemGroups') && edSrc.includes('fixtureTypeOptionsHtml'));
-  ok('บันทึก type ลง patch (ลงคอลัมน์ fixtures.type)', /type: form\.elements\.type\.value\.trim\(\)\.toLowerCase\(\)/.test(edSrc));
-  ok('type ถูกบันทึกเป็นตัวพิมพ์เล็กเสมอ (search.js เทียบด้วยคำตัวพิมพ์เล็ก)', edSrc.includes('.toLowerCase()'));
+  // ---- อ่านจากฐานข้อมูล ----
+  const A = catSandbox();
+  ok('ก่อนโหลดใช้หมวดตั้งต้น', A.G.list().length === 6 && A.G.loaded() === false);
+  await A.G.load();
+  ok('โหลดแล้วใช้หมวดจากฐานข้อมูล', A.G.loaded() === true);
+  ok('อ่านจากตารางที่ตั้งไว้ใน SUPABASE_TABLES', A.log.some((c) => c.table === 'item_categories' && c.op === 'select'),
+    JSON.stringify(A.log.slice(0, 2)));
+  ok('หมวดที่ admin เพิ่มเองโผล่ด้วย (sound)', A.G.isKnown('sound'), JSON.stringify(A.G.list().map((c) => c.key)));
+  ok('เรียงตาม sort_order ของฐานข้อมูล', eq(A.G.list().map((c) => c.key), ['light', 'support', 'grip', 'sound', 'other']),
+    JSON.stringify(A.G.list().map((c) => c.key)));
+  ok('ชื่อที่ admin แก้เองต้องชนะค่าตั้งต้น (support = "ขาตั้งและอุปกรณ์ไฟ")',
+    A.G.label('support', 'th') === 'ขาตั้งและอุปกรณ์ไฟ', A.G.label('support', 'th'));
+  ok('ฐานข้อมูลไม่มี "อื่น ๆ" -> ระบบเติมกลับเอง (ไม่งั้นของที่จับหมวดไม่ได้จะไปกองในหมวดไฟ)',
+    A.G.isKnown('other'), JSON.stringify(A.G.list().map((c) => c.key)));
+  ok('หมวดที่ถูก admin ลบไป (rig/camera) ไม่มีผลกับของ — ของถอยกลับไปใช้คำพ้อง',
+    A.G.categoryOf('fixture', 'truss') === 'light', A.G.categoryOf('fixture', 'truss'));
+  ok('ready() เรียกซ้ำต้องไม่ยิงฐานข้อมูลซ้ำ', (async () => {
+    const n = A.log.filter((c) => c.op === 'select').length;
+    await A.G.ready(); await A.G.ready();
+    return A.log.filter((c) => c.op === 'select').length === n;
+  })() instanceof Promise);
+  const nSelect = A.log.filter((c) => c.op === 'select').length;
+  await A.G.ready();
+  await A.G.ready();
+  ok('ready() สองครั้งไม่โหลดซ้ำ', A.log.filter((c) => c.op === 'select').length === nSelect,
+    String(A.log.filter((c) => c.op === 'select').length));
 
-  // view v_item_stock ต้องส่ง sub_type ออกมาให้เว็บอ่าน (ไม่งั้นจัดกลุ่มไม่ได้เลย)
-  const mig = fs.readFileSync(path.join(ROOT, 'supabase/migration-2026-12-03f-item-subtype.sql'), 'utf8');
-  ok('migration มี sub_type จาก fixtures.type', /nullif\(btrim\(lower\(f\.type\)\)[\s\S]{0,80}as sub_type/.test(mig));
-  ok('migration มี sub_type จาก accessories.category', /nullif\(btrim\(lower\(a\.category\)\)[\s\S]{0,80}as sub_type/.test(mig));
-  ok('migration คง item_type สองค่าเดิม (ไม่แตะ CHECK constraint)', !/alter table[\s\S]*booking_items/i.test(mig));
+  // ---- อ่านไม่ได้ต้องไม่พัง ----
+  const B = catSandbox({ rows: [], error: { message: 'relation "public.item_categories" does not exist' } });
+  let threw = false;
+  try { await B.G.ready(); } catch (e) { threw = true; }
+  ok('ตารางยังไม่ถูกสร้าง: ready() ไม่ throw', threw === false);
+  ok('ตารางยังไม่ถูกสร้าง: ยังใช้หมวดตั้งต้นได้ (เว็บไม่พัง)', B.G.list().length === 6 && B.G.loaded() === false);
+  ok('แต่จำเหตุผลไว้ให้ admin เห็น', /does not exist/.test(B.G.lastError() || ''), B.G.lastError());
+
+  // ---- สิทธิ์: ไม่ใช่ admin ต้องเขียนไม่ได้ ----
+  const C = catSandbox({ role: 'crew' });
+  await C.G.load();
+  ok('crew เห็น canManage = false', C.G.canManage() === false);
+  const denied = await C.G.create({ labelTh: 'หมวดลับ', labelEn: 'Secret' });
+  ok('crew เพิ่มหมวดไม่ได้', denied.ok === false, JSON.stringify(denied));
+  ok('และบอกตรง ๆ ว่าต้องเป็น admin', /admin/.test(denied.error.short), JSON.stringify(denied.error));
+  ok('crew เพิ่มหมวดไม่ได้ = ไม่ยิงฐานข้อมูลเลย', !C.log.some((c) => c.op === 'insert'), JSON.stringify(C.log.filter((c) => c.op !== 'select')));
+  const deniedDel = await C.G.remove('grip');
+  ok('crew ลบหมวดไม่ได้ และไม่ยิง delete', deniedDel.ok === false && !C.log.some((c) => c.op === 'delete'));
+
+  // ---- admin เพิ่มหมวด ----
+  const D = catSandbox();
+  await D.G.load();
+  ok('admin เห็น canManage = true', D.G.canManage() === true);
+  const created = await D.G.create({ labelTh: 'ริก', labelEn: 'Rigging' });
+  ok('admin เพิ่มหมวดได้', created.ok === true, JSON.stringify(created));
+  ok('key ถูกสร้างจากชื่ออังกฤษอัตโนมัติ', created.category && created.category.key === 'rigging', JSON.stringify(created.category));
+  ok('insert ลงตารางหมวดจริง', D.log.some((c) => c.op === 'insert' && c.row && c.row.label_th === 'ริก'), JSON.stringify(D.log.filter((c) => c.op === 'insert')));
+  ok('เพิ่มแล้วเห็นทันทีโดยไม่ต้องรีโหลดหน้า', D.G.isKnown('rigging') && D.G.label('rigging', 'th') === 'ริก');
+  ok('หมวดใหม่อยู่ก่อน "อื่น ๆ"', D.G.list().map((c) => c.key).indexOf('rigging') < D.G.list().map((c) => c.key).indexOf('other'),
+    JSON.stringify(D.G.list().map((c) => c.key)));
+  const dup = await D.G.create({ labelTh: 'Rigging', labelEn: 'Rigging' });
+  ok('เพิ่มหมวดซ้ำ key เดิมไม่ได้ และบอกเหตุผล', dup.ok === false && /มีหมวดนี้แล้ว/.test(dup.error.short), JSON.stringify(dup));
+  ok('เพิ่มซ้ำ = ไม่ยิง insert ครั้งที่สอง', D.log.filter((c) => c.op === 'insert').length === 1);
+  const noName = await D.G.create({ labelTh: '   ' });
+  ok('ไม่ยอมให้เพิ่มหมวดที่ไม่มีชื่อ', noName.ok === false, JSON.stringify(noName));
+  const thaiOnly = await D.G.create({ labelTh: 'เสียง' });
+  ok('ชื่อไทยล้วนตั้ง key อัตโนมัติไม่ได้ -> ขอให้ admin กรอกชื่ออังกฤษ', thaiOnly.ok === false && /key/i.test(thaiOnly.error.short + thaiOnly.error.hint),
+    JSON.stringify(thaiOnly));
+
+  // ---- admin แก้ชื่อ / เลื่อนลำดับ / ลบ ----
+  const renamed = await D.G.rename('grip', { labelTh: 'กริปและแฟลก', labelEn: 'Grip & Flags' });
+  ok('admin แก้ชื่อหมวดได้', renamed.ok === true && D.G.label('grip', 'th') === 'กริปและแฟลก', JSON.stringify(renamed));
+  ok('แก้ชื่อ = update ไม่ใช่ insert (key เดิม ของที่ผูกไว้ไม่หลุด)', D.log.some((c) => c.op === 'update' && c.patch && c.patch.label_th === 'กริปและแฟลก')
+    && D.log.filter((c) => c.op === 'insert').length === 1);
+  ok('แก้ชื่อด้วย key เดิม จึงต้อง eq ด้วย key นั้น', D.log.some((c) => c.op === 'eq' && c.col === 'key' && c.val === 'grip'));
+  const noLabel = await D.G.rename('grip', { labelTh: '  ' });
+  ok('ไม่ยอมให้แก้ชื่อเป็นค่าว่าง', noLabel.ok === false);
+  const renamedMissing = await D.G.rename('ไม่มีหมวดนี้', { labelTh: 'x' });
+  ok('แก้หมวดที่ไม่มีอยู่ -> บอกตรง ๆ ว่าไม่พบ', renamedMissing.ok === false && /ไม่พบหมวด/.test(renamedMissing.error.short));
+
+  const beforeOrder = D.G.list().map((c) => c.key);
+  const up = await D.G.reorder('grip', 'up');
+  ok('เลื่อนหมวดขึ้นได้', up.ok === true, JSON.stringify(up));
+  ok('ลำดับเปลี่ยนจริง', JSON.stringify(D.G.list().map((c) => c.key)) !== JSON.stringify(beforeOrder),
+    `${beforeOrder.join(',')} -> ${D.G.list().map((c) => c.key).join(',')}`);
+  const edge = await D.G.reorder(D.G.list()[0].key, 'up');
+  ok('เลื่อนเกินปลายรายการ -> บอกว่าสุดแล้ว ไม่พัง', edge.ok === false, JSON.stringify(edge));
+
+  const removed = await D.G.remove('rigging');
+  ok('admin ลบหมวดที่ตัวเองเพิ่มได้', removed.ok === true && !D.G.isKnown('rigging'), JSON.stringify(removed));
+  ok('ลบ = ยิง delete ด้วย key นั้น', D.log.some((c) => c.op === 'delete') && D.log.some((c) => c.op === 'eq' && c.col === 'key' && c.val === 'rigging'));
+  const keepOther = await D.G.remove('other');
+  ok('ลบหมวด "อื่น ๆ" ไม่ได้ (เป็นที่รองของที่จับหมวดไม่ได้)', keepOther.ok === false && /อื่น ๆ/.test(keepOther.error.short),
+    JSON.stringify(keepOther));
+  ok('ของที่อยู่ในหมวดที่ถูกลบไม่หาย — ถอยกลับไปใช้คำพ้อง',
+    D.G.categoryOf('fixture', 'grip', 'rigging') === 'grip', D.G.categoryOf('fixture', 'grip', 'rigging'));
+
+  // ---- ไฟล์ SQL ต้องมีทุกอย่างที่โค้ดอ้างถึง ----
+  const mig = fs.readFileSync(path.join(ROOT, 'supabase/migration-2026-12-03g-item-categories.sql'), 'utf8');
+  ok('migration สร้างตาราง item_categories', /create table if not exists public\.item_categories/.test(mig));
+  ok('migration เปิด RLS', /alter table public\.item_categories enable row level security/.test(mig));
+  ok('migration ให้ใครก็อ่านหมวดได้ (หน้าคลังเป็นหน้าสาธารณะ)', /for select[\s\S]{0,80}to anon, authenticated/.test(mig));
+  ok('migration ให้เฉพาะ admin เขียนหมวดได้', /admin write categories[\s\S]{0,120}public\.is_admin\(\)/.test(mig));
+  ['light', 'support', 'grip', 'rig', 'camera', 'other'].forEach((k) => {
+    ok(`migration ใส่หมวดตั้งต้น "${k}" ไว้ให้`, new RegExp(`'${k}'`).test(mig));
+  });
+  ok('migration เพิ่มคอลัมน์ category_key ให้ตาราง fixtures', /alter table public\.fixtures\s+add column if not exists category_key text/.test(mig));
+  ok('migration เพิ่มคอลัมน์ category_key ให้ตาราง accessories', /alter table public\.accessories\s+add column if not exists category_key text/.test(mig));
+  ok('view ส่ง category_key ออกมาให้เว็บอ่าน', /nullif\(btrim\(f\.category_key\)[\s\S]{0,60}as category_key/.test(mig));
+  ok('migration ไม่แตะ CHECK constraint ของ booking_items', !/alter table[\s\S]{0,40}booking_items/i.test(mig));
+  ok('migration เป็น idempotent (รันซ้ำไม่พัง)', /if not exists/.test(mig) && /on conflict \(key\) do nothing/.test(mig));
+  const cfg = fs.readFileSync(path.join(ROOT, 'js/supabase-config.js'), 'utf8');
+  ok('supabase-config.js ตั้งชื่อตารางหมวดไว้ที่เดียวเหมือนตารางอื่น', /itemCategories: 'item_categories'/.test(cfg));
   const liveSrc = fs.readFileSync(path.join(ROOT, 'js/booking-live.js'), 'utf8');
-  ok('booking-live.js ขอคอลัมน์ sub_type จาก view', liveSrc.includes('item_type,item_id,item_name,stock,sub_type'));
-  ok('booking-live.js ส่ง subType ต่อให้ฟอร์ม', /subType:\s*r\.sub_type/.test(liveSrc));
-  const demoSrc = fs.readFileSync(path.join(ROOT, 'js/booking-demo.js'), 'utf8');
-  ok('โหมดตัวอย่างก็ใส่ subType ให้ด้วย (ไม่งั้นดูตัวอย่างไม่ได้ว่าแยกยังไง)',
-    /subType: String\(row\.type/.test(demoSrc) && /subType: String\(row\.category/.test(demoSrc));
+  ok('booking-live.js ขอ category_key จาก view', liveSrc.includes('category_key'));
+  const storeSrc = fs.readFileSync(path.join(ROOT, 'js/booking-store.js'), 'utf8');
+  ok('booking-store.js รับ category_key มาให้แผง admin ใช้', /categoryKey: row\.category_key/.test(storeSrc));
+  const dbSrc = fs.readFileSync(path.join(ROOT, 'js/database.js'), 'utf8');
+  ok('database.js บันทึก category_key ลงตาราง fixtures ได้', dbSrc.includes("['categoryKey', 'category_key']"));
+  const acSrc = fs.readFileSync(path.join(ROOT, 'js/accessory-store.js'), 'utf8');
+  ok('accessory-store.js บันทึก category_key ลงตาราง accessories ได้', acSrc.includes("['categoryKey', 'category_key']"));
 }
 
 // ===========================================================================

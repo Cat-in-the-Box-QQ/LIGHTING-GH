@@ -57,7 +57,7 @@ const BookingDemoProvider = (() => {
     { itemType: 'accessory', itemId: 7, itemName: '200W Dimmer Unit', stock: null },
   ];
 
-  let itemPool = null;          // [{itemType,itemId,itemName,stock}]
+  let itemPool = null;          // [{itemType,itemId,itemName,stock,subType,categoryKey}]
   let poolPromise = null;
 
   // ---- ตัวสุ่มแบบ deterministic (mulberry32) --------------------------------
@@ -145,6 +145,9 @@ const BookingDemoProvider = (() => {
               stock: stock === null ? null : stock,
               // data/fixtures.json เก็บ type ไว้เหมือนคอลัมน์ fixtures.type ในฐานข้อมูลจริง
               subType: String(row.type || '').toLowerCase(),
+              // หมวดที่ admin ย้ายให้รายชิ้น — ตอนนี้ทั้ง 66 แถวยังเป็น null (ให้ระบบเดาเอง)
+              // แต่ต้องส่งต่อไว้ เพราะโหมดตัวอย่างต้องเห็นผลทันทีที่ admin ย้ายหมวดจริง
+              categoryKey: row.categoryKey || row.category_key || null,
             });
           });
           (Array.isArray(accessories) ? accessories : []).forEach((row) => {
@@ -157,6 +160,7 @@ const BookingDemoProvider = (() => {
               stock: firstNumber(row.stock),
               // ตาราง accessories ไม่มีคอลัมน์ type จึงใช้ category (เหมือนฐานข้อมูลจริง)
               subType: String(row.category || '').toLowerCase(),
+              categoryKey: row.categoryKey || row.category_key || null,
             });
           });
           itemPool = pool.length ? pool : FALLBACK_ITEMS;

@@ -640,14 +640,41 @@ const I18N = (() => {
     "window.sb ไม่มีอยู่ — js/supabase-client.js ยังไม่ได้โหลด หรือยังไม่ได้กรอก URL/key": "window.sb is missing — js/supabase-client.js is not loaded, or the URL/key has not been filled in",
 
     // ---- รอบ 9: กลุ่มของในคลัง (แยกขาตั้งไฟ/อุปกรณ์กริปออกจากรายการไฟ) ----
-    // ป้ายกลุ่มมาจาก GROUPS ใน js/item-groups.js — เพิ่มกลุ่มใหม่ตรงนั้นแล้ว
-    // ต้องเพิ่มคำแปลตรงนี้ด้วย ไม่งั้นโหมด ENG จะเหลือภาษาไทยค้างบนแท็บ
+    // รอบ 12 ยกเลิก "กลุ่ม" เขียนตายตัวแล้ว — ตอนนี้ "หมวดหมู่" เป็นข้อมูลในตาราง
+    // public.item_categories ที่ admin เพิ่ม/แก้ชื่อ/ลบได้เองจากการ์ด
+    // ป้ายหมวดจึงต้องมาจาก ItemGroups.label(key) ที่เลือกภาษาให้เอง (label_th / label_en)
+    // "ห้าม" เอาชื่อหมวดมาใส่พจนานุกรมนี้เด็ดขาด เพราะ admin ตั้งชื่อใหม่ได้ตลอดเวลา
+    // โค้ดจะตามไม่ทัน และโหมด ENG จะได้คำแปลเก่าที่เลิกใช้แล้ว
+    // สองคำข้างล่างนี้ยังต้องเก็บไว้ เพราะยังเป็นตัวเลือกในช่อง "ชนิดข้อมูล" ของหน้าคลัง
     "ไฟ": "Lights",
     "ขาตั้งไฟ": "Stands",
     "อุปกรณ์กริป": "Grip",
-    "ตัวควบคุม": "Controllers",
-    "แบตเตอรี่": "Power / Battery",
     "เลือก Stand หรือ Grip เพื่อแยกของชิ้นนี้ออกจากกลุ่มไฟ — ใบจองจะขึ้นเป็นแท็บของตัวเอง ไม่ปนกับรายการไฟ": "Pick Stand or Grip to keep this item out of the lights — the booking sheet gives it its own tab instead of mixing it with the lighting list",
+
+    // ---- รอบ 12: หมวดหมู่ใหญ่ (ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง · อื่น ๆ) ----
+    // เฉพาะ "คำของหน้าเว็บ" เท่านั้น — ชื่อหมวดจริง ๆ แปลโดย ItemGroups.label()
+    "กลุ่มข้อมูล": "Data group",
+    "สรุปตามกลุ่มข้อมูล": "Summary by data group",
+    "หมวดหมู่": "Category",
+    "ชนิดข้อมูล": "Data type",
+    "สรุปตามหมวดหมู่": "Summary by category",
+    "จัดการหมวดหมู่": "Manage categories",
+    "+ − จัดการหมวด": "+ − Manage categories",
+    "+ เพิ่มหมวด": "+ Add category",
+    "เพิ่ม / แก้ชื่อ / เลื่อนลำดับ / ลบหมวดหมู่": "Add / rename / reorder / delete categories",
+    "เพิ่ม แก้ชื่อ เลื่อนลำดับ และลบได้เอง — มีผลทั้งเว็บทันที ไม่ต้องแก้โค้ด": "Add, rename, reorder and delete them yourself — it takes effect across the whole site immediately, with no code changes",
+    "อัตโนมัติ (ระบบเดาจากชนิดให้)": "Automatic (inferred from the item type)",
+    "หมวดที่แสดงในใบจองและบนการ์ด — เลือก \"อัตโนมัติ\" ระบบจะเดาจากชนิดให้": "The category shown on booking sheets and cards — pick \"Automatic\" to let the system infer it from the item type",
+    "ชื่อหมวดภาษาไทย": "Category name in Thai",
+    "ชื่อหมวดภาษาอังกฤษ": "Category name in English",
+    "ชื่อหมวดใหม่ ภาษาไทย": "New category name in Thai",
+    "ชื่อหมวดใหม่ ภาษาอังกฤษ": "New category name in English",
+    "ชื่อหมวดใหม่ (ไทย) เช่น เสียง": "New category name (Thai), e.g. Sound",
+    "English name เช่น Sound": "English name, e.g. Sound",
+    "เลื่อนขึ้น": "Move up",
+    "เลื่อนลง": "Move down",
+    "ลบหมวด (ของในหมวดนี้ไม่หาย แค่กลับไปใช้หมวดที่ระบบเดาให้)": "Delete category (items in it are not lost — they fall back to the category the system infers)",
+    "หมวด \"อื่น ๆ\" ลบไม่ได้ เพราะเป็นที่รองของที่จับหมวดไม่ได้ — ถ้าลบ ของที่ไม่รู้จักจะไปกองรวมในหมวดไฟ": "The \"Other\" category cannot be deleted because it catches items that match nothing — without it, unrecognised items would pile up under Lights",
   };
 
   // ---- พจนานุกรม: ข้อความที่มีค่าเปลี่ยนได้ --------------------------------

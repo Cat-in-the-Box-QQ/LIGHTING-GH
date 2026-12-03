@@ -296,6 +296,108 @@ console.log('\n[3] ประตูหมุนในเบราว์เซอ�
   dom.window.close();
 }
 
+// ---------------------------------------------------------------------------
+// [4] หมวดหมู่ใหญ่บนหน้าเว็บจริง — ต้องรันสคริปต์ที่ฝังในหน้าด้วย (runBoot: true)
+//
+// ทำไมต้องตรวจในเบราว์เซอร์จำลองทั้งที่มี check-item-categories.mjs อยู่แล้ว:
+//   ตัวกรองหมวดและป้ายบนการ์ดอยู่ใน <script> ที่ฝังใน equipment.html ซึ่งชุดตรวจอื่น
+//   แตะไม่ถึง (smoke-browser ตัดสคริปต์ฝังในหน้าทิ้งโดยปกติ) และจุดนี้เคยพังแบบ
+//   "ไม่ error แต่ผิด" มาแล้ว คือวาดการ์ดก่อนที่ ItemGroups จะโหลดหมวดเสร็จ
+//   -> ได้หมวดตั้งต้นค้างอยู่บนจอทั้งที่ admin ตั้งชื่อใหม่ไว้แล้ว
+// ---------------------------------------------------------------------------
+console.log('\n[4] หมวดหมู่ใหญ่บนหน้าคลังจริง (equipment.html + index.html)');
+{
+  // โหมด EN จงใจ: ชื่อหมวด "ริก" / "อุปกรณ์ไฟ" / "กล้อง" ไม่มีในพจนานุกรม i18n
+  // ถ้าป้ายไม่ได้มาจาก label_en ในฐานข้อมูล (หรือลืมใส่ data-i18n-skip) จะเห็นภาษาไทย
+  // ค้างอยู่ในตัวเลือกทันที — เป็นหลักฐานว่าชื่อหมวดไม่ได้ถูกแปลโดยโค้ด
+  const { dom, errs } = loadPage('equipment.html', { runBoot: true, lang: 'en' });
+  await settle(1600);
+  const w = dom.window;
+  const d = w.document;
+  ok('equipment.html: สคริปต์ฝังในหน้าไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
+
+  const sel = d.getElementById('fCategoryKey');
+  ok('มีช่องกรอง "หมวดหมู่" จริงในหน้า', !!sel);
+  // stub Supabase คืนแถวว่าง -> ItemGroups ถอยไปใช้หมวดตั้งต้น 6 หมวด (ไม่ใช่ 0)
+  ok('ตัวเลือกถูกเติมจากหมวด (ไม่ใช่เหลือแค่ "ทั้งหมด")',
+    !!sel && sel.options.length === 7, sel ? String(sel.options.length) : 'ไม่มีช่อง');
+  ok('ตัวเลือกแรกยังเป็น "ทั้งหมด" value ว่าง (ตัวแปล i18n ผูกกับ option ตัวนี้)',
+    !!sel && sel.options[0].value === '' && /All|ทั้งหมด/.test(sel.options[0].textContent),
+    sel ? sel.options[0].textContent : '');
+  ok('★ ชื่อหมวดในตัวเลือกเป็นอังกฤษครบทุกหมวด (มาจาก label_en ไม่ใช่พจนานุกรม)',
+    !!sel && JSON.stringify([...sel.options].map((o) => o.textContent))
+      === JSON.stringify(['All', 'Lights', 'Stands & Lighting Support', 'Grip', 'Rigging', 'Camera', 'Other']),
+    sel ? [...sel.options].map((o) => o.textContent).join('/') : '');
+  ok('★ ไม่มีชื่อไทยค้างในตัวเลือกหมวด (ริก/อุปกรณ์ไฟ ไม่มีในพจนานุกรม — ต้องมาจากฐานข้อมูล)',
+    !!sel && ![...sel.options].some((o) => THAI_RE.test(o.textContent)),
+    sel ? [...sel.options].filter((o) => THAI_RE.test(o.textContent)).map((o) => o.textContent).join('/') : '');
+  ok('★ ชื่อหมวดมี data-i18n-skip ทุกตัว (กันพจนานุกรมแปลทับชื่อที่ admin ตั้งเอง)',
+    !!sel && [...sel.options].filter((o) => o.value).every((o) => o.hasAttribute('data-i18n-skip')));
+
+  // resultCount คือจำนวนจริงทั้งชุด — .col-6 นับได้แค่หน้าแรกของ pagination (12 ใบ)
+  const rc = () => Number((d.getElementById('resultCount').textContent.match(/(\d+)/) || [0, 0])[1]);
+  const total = rc();
+  ok('การ์ดวาดขึ้นจริงจาก data/*.json', total > 50, String(total));
+
+  // ป้ายหมวดอยู่บนการ์ดใน <div class="small mb-2"><div><strong>…</strong></div>
+  const catLabels = () => [...d.querySelectorAll('.fixture-card .card-body > div.small > div > strong')]
+    .map((e) => e.textContent.trim());
+  ok('★ ป้ายบนการ์ดเป็นชื่อหมวด (ภาษาอังกฤษ) ไม่ใช่ "Fixture" แบบเดิม',
+    catLabels().length > 0 && catLabels().includes('Lights') && !catLabels().includes('Fixture')
+      && !catLabels().some((t) => THAI_RE.test(t)),
+    [...new Set(catLabels())].slice(0, 6).join('/'));
+
+  // กรองจริง — เปลี่ยนค่าแล้วต้องยิง event change เอง (jsdom ไม่ทำให้)
+  sel.value = 'rig';
+  sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+  await settle(500);
+  ok('เลือกหมวด "ริก" (ยังไม่มีของในข้อมูลตัวอย่าง) → 0 รายการ ไม่ใช่ค้างของเดิม',
+    rc() === 0, String(rc()));
+  ok('และขึ้นข้อความบอก ไม่ปล่อยหน้าขาว', /No items match|ไม่พบข้อมูล/.test(d.body.textContent));
+  ok('ข้อความนั้นแปลเป็นอังกฤษแล้ว', /No items match/.test(d.body.textContent),
+    d.body.textContent.match(/ไม่พบข้อมูล[^\n]{0,30}/) ? 'ยังมีภาษาไทย' : '');
+
+  sel.value = 'light';
+  sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+  await settle(500);
+  ok('เลือกหมวด "ไฟ" → ได้ของกลับคืนมา', rc() > 0 && rc() < total, `${rc()} / ${total}`);
+
+  const reset = d.getElementById('fReset');
+  reset.click();
+  await settle(500);
+  ok('ล้างตัวกรองแล้วช่องหมวดกลับเป็นค่าว่าง', sel.value === '', sel.value);
+  ok('และรายการกลับมาครบเท่าเดิม', rc() === total, `${rc()} / ${total}`);
+  dom.window.close();
+}
+
+{
+  // หน้าแรก: สรุปตามหมวดหมู่ + ลิงก์ ?cat= ที่ต้องต่อเข้ากับตัวกรองข้างบนได้จริง
+  const { dom, errs } = loadPage('index.html', { runBoot: true, lang: 'en' });
+  await settle(1400);
+  const w = dom.window;
+  const d = w.document;
+  ok('index.html: สคริปต์ฝังในหน้าไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
+  // ต้องอ่านจาก <h5> ตรง ๆ — d.body.textContent รวมข้อความใน <script> ที่ฝังไว้ด้วย
+  // (พจนานุกรม i18n ยังมีคำแปลเก่า "Summary by data group" ค้างอยู่ จึงเจอของปลอม)
+  const heads = [...d.querySelectorAll('h5')].map((h) => h.textContent.trim());
+  ok('หัวข้อเปลี่ยนเป็น "Summary by category" (เดิม "Summary by data group")',
+    heads.includes('Summary by category') && !heads.includes('Summary by data group'), heads.join('/'));
+  const items = [...d.getElementById('typeBreakdown').children];
+  ok('มีแถวสรุป', items.length > 0, String(items.length));
+  const names = items.map((li) => (li.querySelector('strong') || {}).textContent || '');
+  ok('★ สรุปเป็นชื่อหมวด ไม่ใช่ Fixture/Controller/Power',
+    names.includes('Lights') && !names.includes('Fixture') && !names.some((n) => THAI_RE.test(n)),
+    names.join('/'));
+  ok('★ เรียงตาม sort_order — Lights มาก่อน Stands & Lighting Support',
+    names.indexOf('Lights') < names.indexOf('Stands & Lighting Support'), names.join('/'));
+  const hrefs = items.map((li) => (li.querySelector('a') || {}).getAttribute?.('href') || '');
+  ok('★ ลิงก์ไป equipment.html?cat=<key> (ไม่ใช่ ?type= แบบเดิม)',
+    hrefs.length > 0 && hrefs.every((h) => /^equipment\.html\?cat=[a-z]+$/.test(h)), hrefs.join('/'));
+  ok('ป้ายหมวดมี data-i18n-skip (ชื่อมาจากฐานข้อมูล)',
+    items.every((li) => { const st = li.querySelector('strong'); return st && st.hasAttribute('data-i18n-skip'); }));
+  dom.window.close();
+}
+
 console.log('');
 if (fail) {
   console.log(`สรุป: ผ่าน ${pass} / ไม่ผ่าน ${fail}`);

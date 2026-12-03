@@ -34,7 +34,16 @@
         <h6 class="mb-3">ค้นหา / กรอง</h6>
         <input type="text" id="fSearch" class="form-control mb-2" placeholder="ค้นหา id / ยี่ห้อ / รุ่น / ชื่ออุปกรณ์เสริม...">
 
-        <label class="form-label small mb-0">กลุ่มข้อมูล</label>
+        <!-- เดิมช่องนี้ชื่อ "กลุ่มข้อมูล" และเขียนตายตัวเป็น Fixture / ขาตั้งไฟ / อุปกรณ์กริป ...
+             ผู้ใช้ขอเปลี่ยนคำให้เป็น "หมวดหมู่" (หมวดหมู่ใหญ่: ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง)
+             และให้ admin เพิ่ม/แก้/ลบหมวดเองได้จากรูปแบบแก้ไขบนการ์ด (ดู js/category-picker.js)
+             ตัวเลือกจึงถูกเติมตอนโหลดหน้าจากตาราง public.item_categories -->
+        <label class="form-label small mb-0">หมวดหมู่</label>
+        <select id="fCategoryKey" class="form-select form-select-sm mb-2" data-catpick-filter>
+          <option value="">ทั้งหมด</option>
+        </select>
+
+        <label class="form-label small mb-0">ชนิดข้อมูล</label>
         <select id="fType" class="form-select form-select-sm mb-2">
           <option value="">ทั้งหมด</option>
           <option value="fixture">Fixture</option>
@@ -173,6 +182,7 @@
 <script src="js/supabase-client.js"></script>
 <script src="js/database.js"></script>
 <script src="js/item-groups.js"></script>
+<script src="js/category-picker.js"></script>
 <script src="js/search.js"></script>
 <script src="js/setbuilder-helper.js"></script>
 <script src="js/accessory-store.js"></script>
@@ -238,6 +248,8 @@ function buildAccessoryItems(accessories) {
       model: item.name || '',
       category: item.category || 'Accessory',
       type: 'accessory',
+      // หมวดที่ admin ย้ายให้รายชิ้น (ว่าง = ให้ระบบเดาจาก category ข้างบน)
+      categoryKey: item.categoryKey || null,
       power: null,
       powerRaw: null,
       weight: null,
@@ -286,6 +298,7 @@ function getFilters() {
   return {
     q: document.getElementById('fSearch').value.trim(),
     type: document.getElementById('fType').value,
+    categoryKey: document.getElementById('fCategoryKey').value,
     brand: document.getElementById('fBrand').value,
     category: document.getElementById('fCategory').value,
     ip: document.getElementById('fIp').value,
@@ -538,9 +551,14 @@ function showDetail(key) {
 function render() {
   const filters = getFilters();
   filters.includeHidden = isAdminUnlocked();
-  const sourceItems = filters.type === 'accessory'
-    ? visibleItems(allAccessoryItems, isAdminUnlocked())
-    : visibleItems(allFixtures, isAdminUnlocked());
+  // เลือก "หมวดหมู่" ไว้ = ค้นทั้งสองตาราง เพราะหมวดหนึ่งมีของได้ทั้งสองที่
+  // (เช่น อุปกรณ์ไฟ = ขาตั้งจาก fixtures + สาย/ดิเมอร์จาก accessories)
+  // ไม่ได้เลือกหมวด = คงพฤติกรรมเดิม (ชนิด accessory ดูตาราง accessories อย่างเดียว)
+  const sourceItems = filters.categoryKey
+    ? [...visibleItems(allFixtures, isAdminUnlocked()), ...visibleItems(allAccessoryItems, isAdminUnlocked())]
+    : (filters.type === 'accessory'
+      ? visibleItems(allAccessoryItems, isAdminUnlocked())
+      : visibleItems(allFixtures, isAdminUnlocked()));
   filtered = sortFixtures(filterFixtures(sourceItems, filters), document.getElementById('fSort').value);
   document.getElementById('resultCount').textContent = `พบ ${filtered.length} รายการ`;
 
@@ -560,7 +578,9 @@ function render() {
   }
 
   pageItems.forEach((item) => {
-    const typeLabel = itemTypeLabel(item);
+    // ป้ายบนการ์ดเป็น "หมวดหมู่ใหญ่" (ไฟ / อุปกรณ์ไฟ / กริป / ริก / กล้อง / อื่น ๆ)
+    // ตามที่ผู้ใช้ขอ — ชนิดละเอียด (Fixture/Controller/Power) ยังกรองได้จากช่อง "ประเภท"
+    const typeLabel = itemCategoryLabel(item);
     const colorLabel = item.color || (isBiColorFixture(item) ? 'Bi-Color' : (isRgbFixture(item) ? 'RGB' : '-'));
     const colorBadgeClass = colorTagClass(item);
     const col = document.createElement('div');
@@ -684,12 +704,42 @@ function render() {
   renderPagination(totalPages);
 }
 
+// เติมตัวเลือก "หมวดหมู่" จากตาราง item_categories (admin เพิ่ม/แก้/ลบเองได้)
+// ต้องเก็บ <option value=""> ทั้งหมด ไว้เสมอ เพราะ i18n แปลข้อความนั้นไปแล้ว
+// ถ้าวาดทั้งก้อนใหม่ในโหมด ENG จะได้ภาษาไทยกลับมาค้างบนจอ
+function fillCategoryFilter() {
+  const sel = document.getElementById('fCategoryKey');
+  if (!sel) return;
+  const ig = window.ItemGroups;
+  const list = ig ? ig.list() : [];
+  const cur = sel.value;
+  const all = sel.querySelector('option[value=""]');
+  sel.innerHTML = '';
+  if (all) sel.appendChild(all);
+  list.forEach((c) => {
+    const o = document.createElement('option');
+    o.value = c.key;
+    o.textContent = ig.label(c.key);          // ตามภาษาที่กำลังแสดงอยู่
+    o.setAttribute('data-i18n-skip', '');     // ชื่อหมวดมาจากฐานข้อมูล ไม่ให้พจนานุกรมแปลทับ
+    sel.appendChild(o);
+  });
+  sel.value = list.some((c) => c.key === cur) ? cur : '';
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   // BookingStore.load() ไม่ throw (จับ error ไว้ใน status()) จึงใส่ใน Promise.all ได้
   // และถ้าอ่าน view ไม่ได้ การ์ดจะหน้าตาเหมือนเดิมทุกอย่าง แค่ไม่มีบรรทัดยอดจอง
-  const [fixtures, accessories] = await Promise.all([DB.load(), AccessoryStore.load(), VerificationStore.load(), AdminAuth.ready, BookingStore.load()]);
+  // ItemGroups.ready() ต้องอยู่ในก้อนเดียวกัน — ป้ายหมวดบนการ์ดและตัวเลือกตัวกรอง
+  // อ่านจากตาราง item_categories ที่ admin ตั้งไว้ ถ้าไม่รอจะได้ค่าตั้งต้นแล้วไม่ยอมเปลี่ยน
+  // (ready() ไม่ reject เด็ดขาด อ่านไม่ได้ก็ใช้หมวดตั้งต้น หน้าเว็บไม่พัง)
+  const [fixtures, accessories] = await Promise.all([DB.load(), AccessoryStore.load(), VerificationStore.load(), AdminAuth.ready, BookingStore.load(),
+    (window.ItemGroups ? window.ItemGroups.ready() : Promise.resolve(null))]);
   allFixtures = buildFixtureItems(fixtures.filter((item) => inferItemType(item) !== 'accessory'));
   allAccessoryItems = buildAccessoryItems(accessories);
+  fillCategoryFilter();
+
+  // admin เพิ่ม/แก้ชื่อ/ลบหมวดจากฟอร์มบนการ์ด -> วาดตัวเลือกและการ์ดใหม่ให้ตรงกันทันที
+  window.addEventListener('itemgroups:changed', () => { fillCategoryFilter(); render(); });
 
   const mobileFilterToggle = document.getElementById('mobileFilterToggle');
   const mobileFilterPanel = document.getElementById('equipmentFiltersPanel');
@@ -724,7 +774,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     ipSel.appendChild(o);
   });
 
-  ['fSearch','fType','fBrand','fCategory','fIp','fWireless','fColor','fBattery','fInStock','fMaxWeight','fMaxPower','fSort','fPageSize']
+  ['fSearch','fType','fCategoryKey','fBrand','fCategory','fIp','fWireless','fColor','fBattery','fInStock','fMaxWeight','fMaxPower','fSort','fPageSize']
     .forEach((id) => {
       const el = document.getElementById(id);
       el.addEventListener('input', () => { page = 1; render(); });
@@ -733,7 +783,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('fReset').addEventListener('click', () => {
     document.getElementById('fSearch').value = '';
-    ['fType','fBrand','fCategory','fIp','fWireless','fColor','fBattery','fInStock'].forEach((id) => document.getElementById(id).value = '');
+    ['fType','fCategoryKey','fBrand','fCategory','fIp','fWireless','fColor','fBattery','fInStock'].forEach((id) => document.getElementById(id).value = '');
     document.getElementById('fMaxWeight').value = '';
     document.getElementById('fMaxPower').value = '';
     page = 1;
@@ -764,6 +814,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const params = new URLSearchParams(location.search);
   if (params.get('brand')) document.getElementById('fBrand').value = params.get('brand');
   if (params.get('type')) document.getElementById('fType').value = params.get('type');
+  // ลิงก์แบบ ?cat=light ใช้กรองตามหมวดหมู่ใหญ่ (ป้ายบนการ์ดก็เป็นหมวดนี้)
+  if (params.get('cat')) document.getElementById('fCategoryKey').value = params.get('cat');
   if (params.get('q')) document.getElementById('fSearch').value = params.get('q');
 
   render();

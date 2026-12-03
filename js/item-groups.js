@@ -1,72 +1,92 @@
 // js/item-groups.js
 // ---------------------------------------------------------------------------
-// "กลุ่มของ" ในคลัง — ตัวกลางที่ทำให้ ขาตั้งไฟ / อุปกรณ์กริป ไม่ไปปนกับรายการไฟ
+// "หมวดหมู่" ของในคลัง — admin เพิ่ม / แก้ชื่อ / ลบ ได้เองจากหน้าเว็บ
+//
+// หมวดตั้งต้น: ไฟ · อุปกรณ์ไฟ (Stands & Lighting Support) · กริป · ริก · กล้อง · อื่น ๆ
 //
 // หลักที่ต้องเข้าใจก่อน (สำคัญมาก):
-//   กลุ่มเหล่านี้เป็นแค่ "ป้ายจัดกลุ่มบนหน้าจอ" ไม่ใช่ชนิดของในฐานข้อมูล
+//   หมวดหมู่เป็นแค่ "ป้ายจัดกลุ่มบนหน้าจอ" ไม่ใช่ชนิดของในฐานข้อมูล
 //   ตาราง booking_items มี CHECK constraint รับ item_type ได้แค่ 'fixture' | 'accessory'
 //   และความหมายของมันคือ "แถวนี้มาจากตารางไหน" —
 //     'fixture'   = แถวจากตาราง public.fixtures
 //     'accessory' = แถวจากตาราง public.accessories
+//   ดังนั้นของทุกหมวด (รวมทั้งขาตั้ง กริป ริก กล้อง) ยังจองด้วย item_type เดิม
+//   → ไม่ต้องแก้ constraint / trigger / policy / ฟังก์ชันนับจำนวนคงเหลือเลยสักตัว
 //
-//   ดังนั้นขาตั้งไฟกับอุปกรณ์กริปจึงเก็บในตาราง fixtures ตามเดิม
-//   เพียงแต่ใส่คอลัมน์ type = 'stand' หรือ 'grip' (คอลัมน์นี้ไม่มี CHECK จึงเพิ่มค่าได้เลย)
-//   ตอนจองก็ยังส่ง item_type = 'fixture' → ไม่ต้องแก้ constraint / trigger / policy / view
-//   ที่ใช้คำนวณจำนวนคงเหลือเลยสักอย่างเดียว
+// การจัดหมวดมี 3 ชั้น ชั้นบนชนะชั้นล่าง:
+//   1) category_key  — admin ย้ายหมวดให้รายชิ้นจากการ์ด (คอลัมน์ใน fixtures/accessories)
+//   2) คำพ้อง        — เดาจาก fixtures.type หรือ accessories.category (ALIASES ข้างล่าง)
+//   3) ค่าตั้งต้น    — ของจากตาราง fixtures = "ไฟ" · ของจากตาราง accessories = "อุปกรณ์ไฟ"
 //
-// ข้อมูลที่ใช้จัดกลุ่มมาจากคอลัมน์เดียว:
-//   ตาราง fixtures    → type      (fixture / controller / power / accessory / stand / grip)
-//   ตาราง accessories → category  (ตารางนี้ไม่มีคอลัมน์ type)
-// ทั้งสองถูกส่งออกมาเป็น v_item_stock.sub_type ให้หน้าเว็บอ่าน
+// เพราะมีชั้นที่ 2 กับ 3 รองรับ ข้อมูลเดิมทั้ง 138 แถวจึงจัดหมวดได้ถูกโดยไม่ต้องแก้สักแถว
+// และ "ลบหมวด" ไม่มีทางทำของหาย — ถ้า category_key ชี้ไปหมวดที่ไม่มีแล้ว
+// ระบบถือว่าไม่มี override แล้วถอยลงไปใช้ชั้นที่ 2
+//
+// ดู schema ได้ที่ supabase/migration-2026-12-03g-item-categories.sql
 // ---------------------------------------------------------------------------
 window.ItemGroups = (function () {
   'use strict';
 
-  // ลำดับในอาเรย์นี้ = ลำดับแท็บซ้ายไปขวา (กลุ่มที่ใช้บ่อยขึ้นก่อน)
-  // th/en ใช้เป็นป้ายบนแท็บใบจองและบนการ์ดในหน้าคลัง
-  const GROUPS = [
-    { key: 'fixture',    th: 'ไฟ',           en: 'Lights',     badge: 'Fixture' },
-    { key: 'stand',      th: 'ขาตั้งไฟ',     en: 'Stands',     badge: 'Stand' },
-    { key: 'grip',       th: 'อุปกรณ์กริป',  en: 'Grip',       badge: 'Grip' },
-    { key: 'controller', th: 'ตัวควบคุม',    en: 'Controllers', badge: 'Controller' },
-    { key: 'power',      th: 'แบตเตอรี่',    en: 'Power',      badge: 'Power' },
-    { key: 'accessory',  th: 'อุปกรณ์เสริม', en: 'Accessories', badge: 'Accessory' },
+  // หมวดตั้งต้น — ใช้ตอนยังไม่ได้โหลดจากฐานข้อมูล (ออฟไลน์ / โหมดตัวอย่าง /
+  // ตาราง item_categories ยังไม่ถูกสร้าง) และใช้ตั้งต้นตอนสร้างตารางครั้งแรก
+  // ต้องมี labelEn ครบทุกหมวด ไม่งั้นโหมด ENG จะเหลือภาษาไทยค้างบนจอ
+  const FALLBACK = [
+    { key: 'light',   labelTh: 'ไฟ',        labelEn: 'Lights',                    sortOrder: 10 },
+    { key: 'support', labelTh: 'อุปกรณ์ไฟ', labelEn: 'Stands & Lighting Support', sortOrder: 20 },
+    { key: 'grip',    labelTh: 'กริป',      labelEn: 'Grip',                      sortOrder: 30 },
+    { key: 'rig',     labelTh: 'ริก',       labelEn: 'Rigging',                   sortOrder: 40 },
+    { key: 'camera',  labelTh: 'กล้อง',     labelEn: 'Camera',                    sortOrder: 50 },
+    // 'other' ต้องมีเสมอ — เป็นที่รองของที่จับหมวดไม่ได้
+    { key: 'other',   labelTh: 'อื่น ๆ',    labelEn: 'Other',                     sortOrder: 900 },
   ];
 
-  // คำที่ยอมรับว่าหมายถึงกลุ่มเดียวกัน — จะพิมพ์ไทยหรืออังกฤษ ตัวพิมพ์ใหญ่เล็ก
-  // เว้นวรรคเกิน หรือมีขีดคั่น ก็จับเข้ากลุ่มเดียวกันได้หมด
-  // (เพิ่มคำใหม่ตรงนี้ที่เดียว ทั้งใบจองและหน้าคลังจะตามกันทัน)
+  // คำที่ยอมรับว่าหมายถึงหมวดเดียวกัน — พิมพ์ไทยหรืออังกฤษ ตัวพิมพ์ใหญ่เล็ก
+  // เว้นวรรคเกิน หรือมีขีดคั่น ก็จับเข้าหมวดเดียวกันได้หมด
+  // admin เพิ่มหมวดใหม่ได้เองจากหน้าเว็บ ถ้าอยากให้มีคำพ้องของตัวเองด้วย
+  // ให้พิมพ์คำนั้นเป็น "ชนิด" (type/category) ของของชิ้นนั้น แล้วเพิ่มคำไว้ตรงนี้
   const ALIASES = {
-    stand: [
+    light: [
+      'fixture', 'fixtures', 'light', 'lights', 'lamp', 'head', 'ไฟ', 'หัวไฟ', 'โคม',
+      'cob', 'panel', 'fresnel', 'tube', 'par', 'ellipsoidal', 'bulb', 'pocket light',
+      'battery par', 'battery panel', 'fresnel/cob',
+    ],
+    support: [
+      // ขาตั้ง + อุปกรณ์ประคองไฟ (Stands & Lighting Support)
       'stand', 'stands', 'light stand', 'lighting stand', 'lamp stand', 'ขาตั้ง', 'ขาตั้งไฟ',
       'tripod', 'c-stand', 'c stand', 'cstand', 'century stand', 'crank', 'crank stand',
       'crank-up', 'wind up', 'wind-up', 'baby stand', 'combo stand', 'riser',
+      // ตัวควบคุมสัญญาณ
+      'controller', 'controllers', 'dmx control', 'dmx', 'transmitter', 'ตัวควบคุม',
+      'เครื่องควบคุม', 'wireless control', 'wireless dmx transmitter', 'console',
+      // ไฟเลี้ยง / แบตเตอรี่
+      'battery', 'batteries', 'power', 'power station', 'v mount', 'v-mount', 'vlock',
+      'แบต', 'แบตเตอรี่', 'ไฟสำรอง',
+      // อุปกรณ์เสริมของไฟ
+      'accessory', 'accessories', 'accessory - dimmer', 'dimmer', 'lantern', 'softbox',
+      'light dome', 'dome', 'reflector', 'cable', 'adapter', 'ballast',
+      'อุปกรณ์เสริม', 'อุปกรณ์ไฟ',
     ],
     grip: [
       'grip', 'grips', 'grip gear', 'grip equipment', 'กริป', 'อุปกรณ์กริป', 'ของกริป',
       'flag', 'flags', 'cutter', 'floppy', 'sandbag', 'sand bag', 'sandbags',
       'clamp', 'clamps', 'grip arm', 'boom arm', 'magic arm', 'cardellini',
-      'diffusion frame', 'frame set', 'rig', 'rigging',
+      'diffusion frame', 'frame set', 'blackout', 'black out',
     ],
-    controller: [
-      'controller', 'controllers', 'dmx control', 'dmx', 'transmitter',
-      'wireless control', 'wireless dmx transmitter', 'ตัวควบคุม', 'เครื่องควบคุม',
+    rig: [
+      'rig', 'rigs', 'rigging', 'ริก', 'ขาแขวน', 'ราว', 'ทรัส', 'truss', 'sling',
+      'safety', 'safety chain', 'motor', 'hook', 'coupler', 'spigot', 'bracket',
+      'pipe', 'drop pole', 'wall spreader',
     ],
-    power: [
-      'battery', 'batteries', 'power', 'power station', 'v mount', 'v-mount', 'vlock',
-      'แบต', 'แบตเตอรี่', 'ไฟสำรอง',
+    camera: [
+      'camera', 'cameras', 'cam', 'cine camera', 'dslr', 'mirrorless', 'lens', 'lenses',
+      'กล้อง', 'เลนส์', 'monitor', 'recorder', 'matte box', 'follow focus', 'media',
+      'card reader', 'v-mount plate',
     ],
-    accessory: [
-      'accessory', 'accessories', 'accessory - dimmer', 'dimmer', 'lantern', 'softbox',
-      'light dome', 'dome', 'reflector', 'อุปกรณ์เสริม',
-    ],
-    // 'fixture' จงใจไม่มี alias — มันเป็น "ค่าตั้งต้น" ของตาราง fixtures อยู่แล้ว
-    // ถ้าใส่ alias เช่น 'ไฟ' จะไปดึงของอย่างอื่นเข้ากลุ่มไฟโดยไม่ตั้งใจ
+    // 'other' จงใจไม่มีคำพ้อง — เป็นที่รองเมื่อ admin เลือกให้เองเท่านั้น
   };
 
   const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-  // ตัดช่องว่างซ้ำ + ตัวพิมพ์เล็ก เพื่อเทียบคำแบบไม่เรื่องมาก
   function norm(value) {
     return String(value === null || value === undefined ? '' : value)
       .toLowerCase()
@@ -74,92 +94,359 @@ window.ItemGroups = (function () {
       .trim();
   }
 
-  // คืน key ของกลุ่มที่ข้อความนี้หมายถึง หรือ null ถ้าไม่เข้ากลุ่มไหนเลย
-  //   1) ตรงตัวเป๊ะ ๆ ก่อน ('ขาตั้งไฟ' → stand)
-  //   2) ถ้าไม่ตรง ให้หา alias ที่โผล่เป็น "คำหนึ่งคำ" ในข้อความ ('Grip / Flag Set' → grip)
-  //      ที่ต้องเป็นคำเต็มเพราะกันคำสั้น ๆ ไปโผล่กลางคำอื่นแล้วจัดกลุ่มผิด
-  function groupFromText(text) {
+  // ---- สถานะ ----------------------------------------------------------------
+  let cats = FALLBACK.map((c) => ({ ...c, fromDb: false }));
+  let loaded = false;
+  let loading = null;
+  let lastError = null;
+
+  function tableName() {
+    return (typeof window !== 'undefined' && window.SUPABASE_TABLES
+      && window.SUPABASE_TABLES.itemCategories) || 'item_categories';
+  }
+
+  function isKnown(key) {
+    const k = norm(key);
+    return !!k && cats.some((c) => c.key === k);
+  }
+
+  function list() {
+    return cats.map((c) => ({ ...c }));
+  }
+
+  function byKey(key) {
+    const k = norm(key);
+    return cats.find((c) => c.key === k) || null;
+  }
+
+  function sortByOrder(rows) {
+    return rows.slice().sort((a, b) => (Number(a.sortOrder) - Number(b.sortOrder))
+      || String(a.key).localeCompare(String(b.key)));
+  }
+
+  function normalizeRow(r) {
+    const key = norm(r.key);
+    if (!key) return null;
+    return {
+      key,
+      labelTh: String(r.label_th === null || r.label_th === undefined ? '' : r.label_th).trim() || key,
+      labelEn: String(r.label_en === null || r.label_en === undefined ? '' : r.label_en).trim(),
+      sortOrder: Number.isFinite(Number(r.sort_order)) ? Number(r.sort_order) : 100,
+      fromDb: true,
+    };
+  }
+
+  // โหลดหมวดจากฐานข้อมูล — ห้าม reject เด็ดขาด
+  // ถ้าอ่านไม่ได้ (ออฟไลน์ / ยังไม่ได้รัน SQL / โหมดตัวอย่าง) ก็ใช้หมวดตั้งต้นต่อ
+  // เว็บต้องไม่พังเพราะเรื่องป้ายจัดกลุ่ม
+  async function load(force) {
+    if (loaded && !force) return cats;
+    if (loading && !force) return loading;
+    const sb = (typeof window !== 'undefined') ? window.sb : null;
+    if (!sb || typeof sb.from !== 'function') { lastError = 'window.sb ไม่พร้อมใช้งาน'; return cats; }
+
+    loading = (async () => {
+      try {
+        const { data, error } = await sb.from(tableName()).select('*');
+        if (error) throw error;
+        const rows = (Array.isArray(data) ? data : []).map(normalizeRow).filter(Boolean);
+        if (!rows.length) throw new Error('ตารางหมวดว่างเปล่า');
+        // 'other' ต้องมีอยู่เสมอ ถ้าในฐานข้อมูลไม่มี (admin ลบไป) ให้เติมกลับเอง
+        // เพราะเป็นที่รองของที่จับหมวดไม่ได้ — ถ้าขาด ของจะไปกองรวมใน "ไฟ" ซึ่งเป็นปัญหาเดิม
+        if (!rows.some((r) => r.key === 'other')) {
+          const fb = FALLBACK.find((c) => c.key === 'other');
+          rows.push({ ...fb, fromDb: false });
+        }
+        cats = sortByOrder(rows);
+        loaded = true;
+        lastError = null;
+      } catch (err) {
+        // คงหมวดตั้งต้นไว้ แล้วจำเหตุผลไว้ให้หน้า admin โชว์
+        lastError = (err && err.message) || String(err || 'โหลดหมวดไม่สำเร็จ');
+        loaded = false;
+      } finally {
+        loading = null;
+      }
+      return cats;
+    })();
+    return loading;
+  }
+
+  let readyPromise = null;
+  // await ตัวนี้ก่อนเรนเดอร์รายการของ — จะได้ป้ายหมวดที่ admin ตั้งไว้ ไม่ใช่ค่าตั้งต้น
+  function ready() {
+    if (!readyPromise) {
+      readyPromise = load().then(() => cats).catch(() => cats);
+    }
+    return readyPromise;
+  }
+
+  // เรียกหลังเพิ่ม/แก้/ลบหมวด เพื่อให้ครั้งต่อไปโหลดใหม่
+  function invalidate() {
+    loaded = false;
+    readyPromise = null;
+  }
+
+  // ---- จัดหมวด --------------------------------------------------------------
+  // คืน key ของหมวดที่ข้อความนี้หมายถึง หรือ null ถ้าไม่เข้าคำพ้องไหนเลย
+  //   1) ตรงตัวเป๊ะ ๆ ก่อน ('ขาตั้งไฟ' → support)
+  //   2) ถ้าไม่ตรง ให้หาคำพ้องที่โผล่เป็น "คำหนึ่งคำ" ('Grip / Flag Set' → grip)
+  //      ที่ต้องเป็นคำเต็มเพราะกันคำสั้น ๆ ไปโผล่กลางคำอื่นแล้วจัดหมวดผิด
+  //      เช่น "standard" ต้องไม่กลายเป็นขาตั้ง และ "gripping tape" ต้องไม่กลายเป็นกริป
+  function categoryFromText(text) {
     const t = norm(text);
     if (!t) return null;
-
-    for (const g of GROUPS) {
-      if ((ALIASES[g.key] || []).includes(t)) return g.key;
+    for (const c of cats) {
+      if ((ALIASES[c.key] || []).includes(t)) return c.key;
     }
-    for (const g of GROUPS) {
-      const hit = (ALIASES[g.key] || []).some((a) => {
+    for (const c of cats) {
+      const hit = (ALIASES[c.key] || []).some((a) => {
         const re = new RegExp(`(^|[^a-z0-9ก-๙])${escapeRe(a)}([^a-z0-9ก-๙]|$)`);
         return re.test(t);
       });
-      if (hit) return g.key;
+      if (hit) return c.key;
     }
     return null;
   }
 
-  function isKnown(key) {
-    return GROUPS.some((g) => g.key === key);
+  // ค่าตั้งต้นตามตารางที่ของชิ้นนั้นอยู่ (item_type = ชื่อตาราง ไม่ใช่ชนิดของ)
+  function baseCategory(itemType) {
+    return norm(itemType) === 'accessory' ? 'support' : 'light';
   }
 
-  // กลุ่มตั้งต้นจาก item_type ของฐานข้อมูล (= ชื่อตารางที่ของแถวนั้นอยู่)
-  function baseGroup(itemType) {
-    return norm(itemType) === 'accessory' ? 'accessory' : 'fixture';
+  // ฟังก์ชันหลัก: ของหนึ่งชิ้นอยู่หมวดไหน
+  //   categoryKey = คอลัมน์ที่ admin ย้ายให้รายชิ้น (ชนะเสมอ ถ้าหมวดนั้นยังมีอยู่)
+  //   subType     = fixtures.type หรือ accessories.category (ใช้เดาผ่านคำพ้อง)
+  //   itemType    = 'fixture' | 'accessory' (= แถวมาจากตารางไหน) ใช้เป็นค่าตั้งต้น
+  function categoryOf(itemType, subType, categoryKey) {
+    const ck = norm(categoryKey);
+    if (ck && isKnown(ck)) return ck;      // 1) admin กำหนดเอง
+    const guessed = categoryFromText(subType);
+    if (guessed) return guessed;           // 2) เดาจากชนิด/หมวดเดิม
+    return baseCategory(itemType);         // 3) ค่าตั้งต้นของตารางนั้น
   }
 
-  // ฟังก์ชันหลัก: ของหนึ่งชิ้นอยู่กลุ่มไหน
-  //   itemType = 'fixture' | 'accessory'  (มาจาก v_item_stock.item_type — ชื่อตาราง)
-  //   subType  = fixtures.type หรือ accessories.category (มาจาก v_item_stock.sub_type)
-  // ถ้า sub_type ว่างหรือไม่รู้จักคำ ก็กลับไปอยู่กลุ่มตั้งต้นของตารางนั้น
-  // → ข้อมูลเดิมทั้ง 138 แถวจึงยังจัดกลุ่มเหมือนเดิมทุกประการ ไม่มีอะไรหลุดไปแท็บอื่นโดยไม่ตั้งใจ
-  function groupOf(itemType, subType) {
-    return groupFromText(subType) || baseGroup(itemType);
+  // รับของเป็นก้อนเดียว — อ่านได้ทั้งชื่อฟิลด์ของเว็บ (camelCase) และของฐานข้อมูล (snake_case)
+  function categoryOfItem(item) {
+    if (!item) return 'light';
+    return categoryOf(
+      item.itemType || item.item_type,
+      item.subType || item.sub_type || item.type || item.category,
+      item.categoryKey || item.category_key,
+    );
   }
 
-  // รับของเป็นก้อนเดียว สะดกสำหรับเรียกจากโค้ดที่มี object อยู่แล้ว
-  function groupOfItem(item) {
-    if (!item) return 'fixture';
-    return groupOf(item.itemType || item.item_type, item.subType || item.sub_type || item.type || item.category);
-  }
-
-  function group(key) {
-    return GROUPS.find((g) => g.key === key) || null;
+  // ภาษาที่กำลังแสดงอยู่ — ป้ายหมวดแปลตรงนี้เลย ไม่ต้องพึ่งพจนานุกรม i18n
+  // เพราะ admin เพิ่มหมวดใหม่ได้เองตลอดเวลา (พจนานุกรมตามไม่ทันอยู่แล้ว)
+  function currentLang() {
+    const I = (typeof window !== 'undefined') ? window.I18N : null;
+    try { if (I && typeof I.isEn === 'function') return I.isEn() ? 'en' : 'th'; } catch (e) { /* ใช้ไทย */ }
+    return 'th';
   }
 
   function label(key, lang) {
-    const g = group(key);
-    if (!g) return String(key || '');
-    return lang === 'en' ? g.en : g.th;
+    const c = byKey(key);
+    const want = lang || currentLang();
+    if (!c) return String(key || '');
+    if (want === 'en') return c.labelEn || c.labelTh;
+    return c.labelTh || c.labelEn || c.key;
   }
 
-  // ป้ายสั้น ๆ ที่ติดบนการ์ดในหน้าคลัง (ใช้ภาษาอังกฤษเหมือนป้ายเดิม Fixture/Controller)
+  // ป้ายภาษาอังกฤษสั้น ๆ (ใช้ตอนต้องแสดงเป็นโค้ด เช่นใน export)
   function badge(key) {
-    const g = group(key);
-    return g ? g.badge : 'Fixture';
+    const c = byKey(key);
+    return c ? (c.labelEn || c.labelTh) : String(key || '');
   }
 
-  // แบ่งรายการทั้งคลังออกเป็นกลุ่ม ๆ ตามลำดับ GROUPS — กลุ่มที่ว่างเปล่าจะไม่ถูกส่งคืน
-  // ใบจองใช้ตัวนี้สร้างแท็บ จึงไม่มีแท็บเปล่า ๆ ให้กดแล้วเจอ "ไม่พบรายการ"
+  // แบ่งรายการทั้งคลังออกเป็นหมวด ๆ ตามลำดับที่กำหนด
+  // หมวดที่ไม่มีของสักชิ้นจะไม่ถูกส่งคืน → ไม่มีแท็บเปล่าให้กดแล้วเจอ "ไม่พบรายการ"
   function groupCatalogue(items) {
     const src = Array.isArray(items) ? items : [];
     const out = [];
-    GROUPS.forEach((g) => {
-      const rows = src.filter((it) => groupOfItem(it) === g.key);
+    cats.forEach((c) => {
+      const rows = src.filter((it) => categoryOfItem(it) === c.key);
       if (!rows.length) return;
-      out.push({ key: g.key, th: g.th, en: g.en, badge: g.badge, count: rows.length, items: rows });
+      out.push({ key: c.key, th: c.labelTh, en: c.labelEn || c.labelTh, count: rows.length, items: rows });
+    });
+    // ของที่หลุดไปอยู่หมวดนอกรายการ (ไม่ควรเกิด) ก็ต่อท้ายไว้ให้ไม่หายไปจากจอ
+    const seen = new Set(out.map((o) => o.key));
+    src.forEach((it) => {
+      const k = categoryOfItem(it);
+      if (seen.has(k)) return;
+      seen.add(k);
+      const rows = src.filter((x) => categoryOfItem(x) === k);
+      out.push({ key: k, th: k, en: k, count: rows.length, items: rows });
     });
     return out;
   }
 
+  // ---- admin จัดการหมวด (+ / − / แก้ชื่อ / ย้ายลำดับ) -------------------------
+  function canManage() {
+    const A = (typeof window !== 'undefined') ? window.AdminAuth : null;
+    try { return !!(A && typeof A.getRole === 'function' && A.getRole() === 'admin'); } catch (e) { return false; }
+  }
+
+  // ทำ key ให้ปลอดภัย: ตัวพิมพ์เล็ก อังกฤษ/ตัวเลข/ขีดเท่านั้น (เพราะ key ถูกใช้เป็น
+  // data-tab ใน DOM และเป็นค่าในคอลัมน์ category_key ของหลายตาราง)
+  function slugify(text) {
+    const s = norm(text).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return s.slice(0, 40);
+  }
+
+  function fail(short, detail, hint) {
+    return { ok: false, error: { short, detail: detail || '', hint: hint || '' } };
+  }
+
+  async function write(run) {
+    const sb = (typeof window !== 'undefined') ? window.sb : null;
+    if (!sb || typeof sb.from !== 'function') return fail('ยังเชื่อมต่อ Supabase ไม่ได้', 'window.sb ไม่มี', 'ตรวจ js/supabase-config.js');
+    if (!canManage()) return fail('ต้องเป็น admin', 'บัญชีนี้ไม่มีสิทธิ์จัดการหมวด', 'เข้าระบบด้วยบัญชี admin แล้วลองใหม่');
+    try {
+      return await run(sb);
+    } catch (err) {
+      const msg = (err && err.message) || String(err || '');
+      if (/row-level security|42501|permission denied/i.test(msg)) {
+        return fail('ฐานข้อมูลไม่อนุญาตให้เขียน', msg, 'ตรวจ policy "admin write categories" ใน migration-2026-12-03g');
+      }
+      if (/does not exist|42P01/i.test(msg)) {
+        return fail('ยังไม่มีตารางหมวดหมู่ในฐานข้อมูล', msg, 'รัน supabase/migration-2026-12-03g-item-categories.sql ก่อน');
+      }
+      return fail('บันทึกไม่สำเร็จ', msg);
+    }
+  }
+
+  // เพิ่มหมวดใหม่ — ต้องมีชื่อไทย ส่วนชื่ออังกฤษถ้าเว้นไว้จะเอาชื่อไทยไปแสดงในโหมด ENG
+  async function create(input) {
+    const labelTh = String((input && input.labelTh) || '').trim();
+    const labelEn = String((input && (input.labelEn || input.label_en)) || '').trim();
+    if (!labelTh) return fail('ต้องใส่ชื่อหมวดภาษาไทย', '', 'เช่น "เสียง" หรือ "ขาตั้งไฟ"');
+    const key = norm(input && input.key) || slugify(labelEn || labelTh);
+    if (!key) return fail('ตั้ง key อัตโนมัติไม่ได้', `จากชื่อ "${labelTh}"`, 'กรอก key เป็นภาษาอังกฤษเอง เช่น sound');
+    if (isKnown(key)) return fail('มีหมวดนี้แล้ว', `key "${key}" ถูกใช้อยู่`, 'ใช้ชื่ออื่น หรือแก้หมวดเดิม');
+
+    return write(async (sb) => {
+      const maxOrder = cats.reduce((m, c) => Math.max(m, Number(c.sortOrder) || 0), 0);
+      const order = Number.isFinite(Number(input && input.sortOrder))
+        ? Number(input.sortOrder)
+        // หมวดใหม่ไปต่อท้าย แต่ต้องอยู่ก่อน "อื่น ๆ" เสมอ (อื่น ๆ เป็นที่รอง ไม่ใช่ที่แสดงหลัก)
+        : Math.min(maxOrder + 10, 890);
+      const row = { key, label_th: labelTh, label_en: labelEn || labelTh, sort_order: order };
+      const { data, error } = await sb.from(tableName()).insert(row).select();
+      if (error) throw error;
+      const added = normalizeRow((Array.isArray(data) ? data[0] : null) || row);
+      if (added) cats = sortByOrder(cats.concat([added]));
+      loaded = true;
+      return { ok: true, category: added };
+    });
+  }
+
+  // แก้ชื่อ / ลำดับ — key ไม่เปลี่ยน เพราะของหลายชิ้นจำ key นี้อยู่
+  async function rename(key, input) {
+    const k = norm(key);
+    if (!isKnown(k)) return fail('ไม่พบหมวดนี้', `key "${key}"`, 'โหลดใหม่แล้วลองอีกครั้ง');
+    const labelTh = String((input && input.labelTh) || '').trim();
+    const labelEn = String((input && (input.labelEn || input.label_en)) || '').trim();
+    if (!labelTh) return fail('ต้องใส่ชื่อหมวดภาษาไทย', '', 'ถ้าไม่อยากเปลี่ยนชื่อ ให้กดปิดแทน');
+
+    return write(async (sb) => {
+      const patch = { label_th: labelTh, updated_at: new Date().toISOString() };
+      if (labelEn) patch.label_en = labelEn;
+      if (Number.isFinite(Number(input && input.sortOrder))) patch.sort_order = Number(input.sortOrder);
+      const { error } = await sb.from(tableName()).update(patch).eq('key', k);
+      if (error) throw error;
+      const cur = byKey(k) || { key: k, fromDb: true };
+      cur.labelTh = labelTh;
+      if (labelEn) cur.labelEn = labelEn;
+      if (patch.sort_order !== undefined) cur.sortOrder = patch.sort_order;
+      cats = sortByOrder(cats.map((c) => (c.key === k ? { ...c, ...cur } : c)));
+      return { ok: true, category: byKey(k) };
+    });
+  }
+
+  // ลบหมวด — ของที่อยู่ในหมวดนี้ "ไม่หาย" แค่ถอยกลับไปใช้หมวดที่ระบบเดาให้
+  // (ดูคำอธิบายเรื่อง 3 ชั้นข้างบนสุดของไฟล์)
+  async function remove(key) {
+    const k = norm(key);
+    if (!isKnown(k)) return fail('ไม่พบหมวดนี้', `key "${key}"`, '');
+    if (k === 'other') {
+      return fail('ลบหมวด "อื่น ๆ" ไม่ได้', 'เป็นที่รองของที่จับหมวดไม่ได้', 'ถ้าลบ ของที่ไม่รู้จักจะไปกองรวมในหมวดไฟ ซึ่งเป็นปัญหาเดิม');
+    }
+    return write(async (sb) => {
+      const { error } = await sb.from(tableName()).delete().eq('key', k);
+      if (error) throw error;
+      cats = cats.filter((c) => c.key !== k);
+      return { ok: true, removed: k };
+    });
+  }
+
+  // เลื่อนลำดับ (ขึ้น/ลง) — ใช้จัดเรียงแท็บในใบจอง
+  async function reorder(key, direction) {
+    const k = norm(key);
+    const idx = cats.findIndex((c) => c.key === k);
+    if (idx < 0) return fail('ไม่พบหมวดนี้', `key "${key}"`, '');
+    const swap = direction === 'up' ? idx - 1 : idx + 1;
+    if (swap < 0 || swap >= cats.length) return fail('เลื่อนต่อไม่ได้', 'สุดปลายรายการแล้ว', '');
+    return write(async (sb) => {
+      const a = cats[idx];
+      const b = cats[swap];
+      // สลับค่า sort_order ของสองแถว ถ้าเท่ากันอยู่ก่อนให้เว้นห่างกัน 10
+      const oa = Number(a.sortOrder) || 0;
+      const ob = Number(b.sortOrder) || 0;
+      const na = oa === ob ? ob + (direction === 'up' ? -10 : 10) : ob;
+      const nb = oa === ob ? oa + (direction === 'up' ? 10 : -10) : oa;
+      const { error } = await sb.from(tableName()).update({ sort_order: na }).eq('key', a.key);
+      if (error) throw error;
+      const r2 = await sb.from(tableName()).update({ sort_order: nb }).eq('key', b.key);
+      if (r2.error) throw r2.error;
+      cats = sortByOrder(cats.map((c) => {
+        if (c.key === a.key) return { ...c, sortOrder: na };
+        if (c.key === b.key) return { ...c, sortOrder: nb };
+        return c;
+      }));
+      return { ok: true, order: cats.map((c) => c.key) };
+    });
+  }
+
   return {
-    GROUPS,
+    // ค่าคงที่
+    FALLBACK,
     ALIASES,
+    // อ่านสถานะ
+    list,
+    byKey,
+    isKnown,
+    loaded: () => loaded,
+    lastError: () => lastError,
+    canManage,
+    // โหลด
+    load,
+    ready,
+    invalidate,
+    tableName,
+    // จัดหมวด
     norm,
-    groupFromText,
-    groupOf,
-    groupOfItem,
-    group,
+    slugify,
+    categoryFromText,
+    categoryOf,
+    categoryOfItem,
+    baseCategory,
     label,
     badge,
-    isKnown,
-    baseGroup,
+    currentLang,
     groupCatalogue,
+    // admin จัดการหมวด
+    create,
+    rename,
+    remove,
+    reorder,
+    // ชื่อเดิมที่ยังมีโค้ด/ชุดตรวจเรียกอยู่ — ชี้ไปฟังก์ชันใหม่ให้หมด
+    groupFromText: categoryFromText,
+    groupOf: categoryOf,
+    groupOfItem: categoryOfItem,
+    baseGroup: baseCategory,
+    group: byKey,
+    get GROUPS() { return cats.map((c) => ({ key: c.key, th: c.labelTh, en: c.labelEn || c.labelTh, badge: c.labelEn || c.labelTh })); },
+    // ภายใน — เปิดให้ชุดตรวจ (ต้องเป็น getter เพราะ cats ถูกแทนที่ทั้งก้อนตอนโหลด/แก้)
+    get _state() { return { cats: cats.map((c) => ({ ...c })), loaded, lastError }; },
   };
 })();

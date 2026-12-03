@@ -101,6 +101,8 @@ const BookingStore = (() => {
       // view รุ่นเก่าที่ยังไม่มีคอลัมน์นี้จะได้ค่าว่าง ซึ่ง item-groups.js จัดเป็น
       // กลุ่มตั้งต้นของตารางนั้นให้ จึงไม่พัง
       subType: row.sub_type === null || row.sub_type === undefined ? '' : String(row.sub_type),
+      // category_key = หมวดที่ admin ย้ายให้รายชิ้น (ว่าง = ให้ระบบเดาจาก sub_type)
+      categoryKey: row.category_key === null || row.category_key === undefined ? '' : String(row.category_key),
     };
   }
 

@@ -610,13 +610,16 @@ console.log('\n[15] แผงแก้ใบจองต้องบอก "ช�
   // และย้าย id ไปไว้ใน title ให้ยังเอาไปค้นต่อได้
   const W15 = makeSandbox({}, { storeSubType: { 'fixture:12': 'stand', 'fixture:13': 'grip', 'accessory:3': '' } });
   const I = W15.BookingAdmin._internals;
-  ok('ขาตั้งไฟได้ป้าย "ขาตั้งไฟ"', I.itemGroupLabel({ itemType: 'fixture', itemId: 12 }) === 'ขาตั้งไฟ',
+  // ป้ายเป็น "หมวดหมู่" ที่ admin ตั้งไว้ในตาราง item_categories ไม่ใช่ชนิดของ
+  // ขาตั้งไฟอยู่ในหมวด "อุปกรณ์ไฟ" (Stands & Lighting Support) ตามที่ผู้ใช้ขอ
+  ok('ขาตั้งไฟได้ป้ายหมวด "อุปกรณ์ไฟ"', I.itemGroupLabel({ itemType: 'fixture', itemId: 12 }) === 'อุปกรณ์ไฟ',
     I.itemGroupLabel({ itemType: 'fixture', itemId: 12 }));
-  ok('กริปได้ป้าย "อุปกรณ์กริป"', I.itemGroupLabel({ itemType: 'fixture', itemId: 13 }) === 'อุปกรณ์กริป',
+  ok('กริปได้ป้ายหมวด "กริป"', I.itemGroupLabel({ itemType: 'fixture', itemId: 13 }) === 'กริป',
     I.itemGroupLabel({ itemType: 'fixture', itemId: 13 }));
-  ok('ไฟธรรมดาได้ป้าย "ไฟ"', I.itemGroupLabel({ itemType: 'fixture', itemId: 1 }) === 'ไฟ',
+  ok('ไฟธรรมดาได้ป้ายหมวด "ไฟ"', I.itemGroupLabel({ itemType: 'fixture', itemId: 1 }) === 'ไฟ',
     I.itemGroupLabel({ itemType: 'fixture', itemId: 1 }));
-  ok('แถวตาราง accessories ได้ป้าย "อุปกรณ์เสริม"', I.itemGroupLabel({ itemType: 'accessory', itemId: 3 }) === 'อุปกรณ์เสริม',
+  ok('แถวตาราง accessories ได้ป้ายหมวดตั้งต้นของมัน = "อุปกรณ์ไฟ"',
+    I.itemGroupLabel({ itemType: 'accessory', itemId: 3 }) === 'อุปกรณ์ไฟ',
     I.itemGroupLabel({ itemType: 'accessory', itemId: 3 }));
   ok('ของที่ไม่รู้จักก็ไม่พัง (กลับกลุ่มตั้งต้น)', I.itemGroupLabel({ itemType: 'fixture', itemId: 'x' }) === 'ไฟ');
 

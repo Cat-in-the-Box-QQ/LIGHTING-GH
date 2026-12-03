@@ -94,7 +94,7 @@ const BookingLiveProvider = (() => {
       // ใช้จัดกลุ่มบนหน้าจอเท่านั้น — item_type ที่ส่งลงฐานข้อมูลยังเป็น fixture/accessory
       const { data, error } = await sb
         .from(STOCK_VIEW)
-        .select('item_type,item_id,item_name,stock,sub_type');
+        .select('item_type,item_id,item_name,stock,sub_type,category_key');
       if (error) throw error;
 
       catalogueCache = (Array.isArray(data) ? data : []).map((r) => ({
@@ -103,6 +103,7 @@ const BookingLiveProvider = (() => {
         itemName: r.item_name || `${r.item_type} id ${r.item_id}`,
         stock: r.stock === null || r.stock === undefined ? null : Number(r.stock),
         subType: r.sub_type === null || r.sub_type === undefined ? '' : String(r.sub_type),
+        categoryKey: r.category_key === null || r.category_key === undefined ? '' : String(r.category_key),
       }));
       return catalogueCache;
     })();
