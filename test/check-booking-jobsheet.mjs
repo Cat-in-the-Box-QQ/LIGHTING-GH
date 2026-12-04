@@ -163,13 +163,18 @@ click(w, card); await settle(250);
 ok('กดการ์ดแล้วแผ่นรายการเปิด', !!sheet(d) && C._jobSheet.current().id === String(target.id));
 ok('มีเพียง 2 คอลัมน์: ชื่อของที่จอง และจำนวน',
   [...body(d).querySelectorAll('thead th')].map((x) => x.textContent.trim()).join('|') === 'รายการ|จำนวนที่จอง');
-ok('ไม่มีรายละเอียดส่วนเกินหรือคอลัมน์อื่น', !body(d).querySelector('.cal-js-meta, .cal-js-top, .cal-js-total, .cal-js-days')
-  && [...body(d).querySelectorAll('thead th')].length === 2);
+ok('หัวใบจองกลับมาแล้ว (ชื่องาน / วันที่ / ผู้จอง / สถานะ / รหัสใบจอง)',
+  !!body(d).querySelector('.cal-js-jobname') && ['วันที่', 'ผู้จอง', 'สถานะ', 'รหัสใบจอง'].every((x) =>
+    [...body(d).querySelectorAll('.cal-js-meta dt')].some((dt) => dt.textContent.trim() === x)));
+ok('รายละเอียดรายการยังมีแค่ 2 คอลัมน์ และจำนวนจัดวางกึ่งกลางอย่างสมดุล',
+  [...body(d).querySelectorAll('thead th')].length === 2
+    && body(d).querySelector('.cal-js-qty-head').classList.contains('cal-js-qty-head')
+    && body(d).querySelector('.cal-js-qty-col').getAttribute('style') === null);
 ok('ชื่อรายการครบและเรียงตรงกับใบจอง', rows(d).map((r) => r.querySelector('.cal-js-name').textContent.trim()).join('|')
   === target.items.map((x) => x.itemName || `${x.itemType} id ${x.itemId}`).join('|'));
 ok('จำนวนแต่ละรายการตรงกับใบจอง', rows(d).map((r) => Number(r.querySelector('.cal-js-num').textContent.trim())).join('|')
   === target.items.map((x) => Math.max(Number(x.quantity || 0), 0)).join('|'));
-ok('ไม่มีจำนวนคืน/คงคลัง/สถานะปะปนในรายละเอียด', !/คืนแล้ว|ยังไม่คืน|มีในคลัง|ติดจอง|เหลือวันนี้|สถานะ/.test(body(d).textContent));
+ok('ตารางรายการไม่มีจำนวนคืน/คงคลัง/สถานะปะปน', !/คืนแล้ว|ยังไม่คืน|มีในคลัง|ติดจอง|เหลือวันนี้|สถานะ/.test(body(d).querySelector('.cal-js-table').textContent));
 click(w, sheet(d).querySelector('.bk-foot [data-job-close]')); await settle(150);
 ok('ปิดแผ่นแล้วปลดล็อกฉากหลัง', !sheet(d) && !d.body.classList.contains('bk-open'));
 ok('เปิดลิงก์ตรงแล้วกลับไปยังใบงานเดียวกัน', (() => {

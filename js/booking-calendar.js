@@ -861,17 +861,41 @@ const BookingCalendar = (() => {
   }
 
   function jobDetailHtml(b, iso) {
+    const person = personById(b.personId);
     const lines = b.items || [];
     const rows = lines.map((it) => `<tr>
       <td class="cal-js-name"><span data-i18n-skip>${escapeHtml(it.itemName || `${it.itemType} id ${it.itemId}`)}</span></td>
       <td class="cal-js-num">${Math.max(Number(it.quantity || 0), 0)}</td>
     </tr>`).join('');
+    const days = jobDaysOf(b.id);
+    const daysHtml = days.length > 1
+      ? `<div class="cal-js-days">
+           <span class="cal-js-days-label">ใบงานนี้ยังทับวันอื่นอีก</span>
+           ${days.map((d) => `<button type="button" class="cal-js-day-chip${d === iso ? ' is-on' : ''}"
+             data-job-day="${escapeHtml(d)}" title="${escapeHtml(thDateLong(d))}" data-i18n-skip>${escapeHtml(thDateShort(d))}</button>`).join('')}
+         </div>`
+      : '';
 
     return `
+      <div class="cal-js-top" style="--pc:${escapeHtml(colorOfPerson(person))};--pc-soft:${escapeHtml(softColorOfPerson(person))};--pc-ink:${escapeHtml(inkColorOfPerson(person))}">
+        <div class="cal-js-jobname" data-i18n-skip>${escapeHtml(b.jobName || 'ไม่ระบุชื่องาน')}</div>
+        <dl class="cal-js-meta">
+          <div><dt>วันที่</dt><dd>${escapeHtml(thDateLong(iso))}</dd></div>
+          <div><dt>ผู้จอง</dt><dd><i class="cal-js-dot" style="background:${escapeHtml(colorOfPerson(person))}"></i>
+            <span data-i18n-skip>${escapeHtml(b.personName || person.name || 'ไม่ระบุชื่อ')}</span>
+            ${b.personCode ? `<span class="cal-js-code" data-i18n-skip>${escapeHtml(b.personCode)}</span>` : ''}</dd></div>
+          <div><dt>สถานะ</dt><dd><span class="cal-status cal-status-${escapeHtml(String(b.status || 'reserved'))}">${escapeHtml(STATUS_LABEL[b.status] || b.status || 'จองไว้')}</span></dd></div>
+          ${b.jobLocation ? `<div><dt>สถานที่</dt><dd data-i18n-skip>${escapeHtml(b.jobLocation)}</dd></div>` : ''}
+          <div><dt>รหัสใบจอง</dt><dd class="cal-js-code" data-i18n-skip>${escapeHtml(String(b.id || ''))}</dd></div>
+          ${b.note ? `<div class="cal-js-meta-wide"><dt>หมายเหตุ</dt><dd data-i18n-skip>${escapeHtml(b.note)}</dd></div>` : ''}
+        </dl>
+        ${daysHtml}
+      </div>
       <div class="cal-js-list-title">รายการในใบงานนี้</div>
       <div class="table-responsive">
         <table class="table table-sm cal-js-table">
-          <thead><tr><th>รายการ</th><th class="text-end">จำนวนที่จอง</th></tr></thead>
+          <colgroup><col><col class="cal-js-qty-col"></colgroup>
+          <thead><tr><th>รายการ</th><th class="cal-js-qty-head">จำนวนที่จอง</th></tr></thead>
           <tbody>${rows || '<tr><td colspan="2" class="cal-empty-line">ไม่มีรายการในใบนี้</td></tr>'}</tbody>
         </table>
       </div>`;

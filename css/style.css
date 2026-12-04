@@ -2810,9 +2810,13 @@ body.bk-open { overflow: hidden; }
 .cal-js-day-chip:focus-visible { outline: 2px solid var(--brand-dark); outline-offset: 2px; }
 
 .cal-js-list-title { margin: 13px 0 4px; font-size: .82rem; font-weight: 800; }
-.cal-js-table { font-size: .84rem; margin-bottom: 0; }
+.cal-js-table { font-size: .84rem; margin-bottom: 0; table-layout: fixed; width: 100%; }
 .cal-js-table th { font-size: .74rem; color: var(--muted); white-space: nowrap; }
 .cal-js-table td { vertical-align: middle; }
+.cal-js-qty-col { width: 34%; }
+.cal-js-qty-head, .cal-js-table td.cal-js-num { text-align: center; }
+.cal-js-table td.cal-js-name { overflow-wrap: anywhere; }
+.cal-js-table th, .cal-js-table td { padding-left: .8rem; padding-right: .8rem; }
 .cal-js-table tr.row-returned td { color: var(--muted); }
 .cal-js-idx { width: 1%; color: var(--muted); }
 .cal-js-name { font-weight: 700; min-width: 170px; }
