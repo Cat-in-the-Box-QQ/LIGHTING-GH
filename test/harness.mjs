@@ -1265,7 +1265,7 @@ console.log('\n=== MemberStore (ทีมงานและสิทธิ์) =
 const sbMemberRow = (over = {}) => ({
   id: 'aaaa-1111', auth_uid: uidFor('admin@test.com'), code: 'ADMIN01',
   full_name: 'ผู้ดูแล ระบบ', email: 'admin@test.com', phone: null,
-  role: 'admin', active: true, note: null, ...over,
+  role: 'admin', active: true, note: null, color_hue: 137, ...over,
 });
 
 await test('load() อ่านตาราง members และแปลง snake_case -> camelCase ครบ', async () => {
@@ -1285,6 +1285,7 @@ await test('load() อ่านตาราง members และแปลง sna
   assert.strictEqual(a.fullName, 'ผู้ดูแล ระบบ', 'full_name ต้องถูก map เป็น fullName');
   assert.strictEqual(a.authUid, uidFor('admin@test.com'), 'auth_uid ต้องถูก map เป็น authUid');
   assert.strictEqual(a.active, true);
+  assert.strictEqual(a.color_hue, 137, 'color_hue ต้องอ่านจาก Supabase เพื่อให้สีคงเดิมหลังเปลี่ยนหน้า');
   assert.strictEqual(b.role, 'crew');
   assert.strictEqual(b.active, false);
 });
@@ -1305,13 +1306,14 @@ await test('toRow() ห้ามส่ง auth_uid และ email กลับ�
   // พยายามเขียนทับทั้งสองฟิลด์ที่ห้ามเขียน พร้อมแก้สิทธิ์ไปด้วยในคำขอเดียว
   await sandbox.MemberStore.update('aaaa-1111', {
     code: 'ADMIN02', role: 'crew', active: false,
-    authUid: 'someone-else-uid', email: 'hacker@evil.com',
+    authUid: 'someone-else-uid', email: 'hacker@evil.com', color_hue: 0,
   });
   const calls = mockSb._calls.filter((c) => c.table === 'members' && c.kind === 'update');
   assert.ok(calls.length >= 1, 'ต้องมีการ update');
   const payload = calls[calls.length - 1].payload;
   assert.ok(!('auth_uid' in payload), 'ห้ามส่ง auth_uid: ' + JSON.stringify(payload));
   assert.ok(!('email' in payload), 'ห้ามส่ง email: ' + JSON.stringify(payload));
+  assert.ok(!('color_hue' in payload), 'ห้ามเขียนสีตรงผ่าน MemberStore.update');
   assert.strictEqual(payload.code, 'ADMIN02');
   assert.strictEqual(payload.role, 'crew');
   assert.strictEqual(payload.active, false);

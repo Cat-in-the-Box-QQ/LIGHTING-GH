@@ -387,7 +387,7 @@ ok('ช่องวันไม่ถูกถมสีทั้งช่อง�
 ok('ช่องที่มีคนจองมีจุดสีประทับอยู่', /<i class="cal-dot" style="background:hsl/.test(trackHtml));
 ok('วันที่หลายคนจองมีหลายจุด + is-multi', trackHtml.includes('is-multi'));
 ok('จุดเป็นวงกลม (border-radius 50%)', /\.cal-dot\s*\{[\s\S]*?border-radius:\s*50%/.test(cssSrc));
-ok('ช่องวันขนาดปกติ ไม่บังคับเป็นสี่เหลี่ยมจัตุรัส', !/\.cal-day\s*\{[\s\S]*?aspect-ratio/.test(cssSrc));
+ok('ช่องวันขนาดปกติ ไม่บังคับเป็นสี่เหลี่ยมจัตุรัส', !/\.cal-day\s*\{[^}]*aspect-ratio/.test(cssSrc));
 ok('ช่องวันใหญ่พออ่านชัดแต่ไม่ใหญ่เกิน (min-height 44-56px)', /\.cal-day\s*\{[\s\S]*?min-height:\s*(4[4-9]|5[0-6])px/.test(cssSrc));
 ok('แผงเดือนกว้างขึ้นแต่ไม่เกินกรอบ (min(88%, 640px))', /\.cal-pane\s*\{[\s\S]*?min\(8[0-9]%,\s*6\d\dpx\)/.test(cssSrc), 'ดูกว้างใน CSS');
 
@@ -410,6 +410,14 @@ const detail = document.getElementById('calDetail').innerHTML;
 ok('แผงใบงานถูกเปิด', document.getElementById('calDetail').hidden === false);
 ok('แสดงวันที่แบบไทยเต็ม', detail.includes(H.thDateLong(busyISO || TODAY)));
 ok('ใบงานถูกเรนเดอร์เป็นการ์ด (cal-job)', detail.includes('cal-job') && detail.includes('cal-job-grid'));
+{
+  const cardSample = { ...(busy?.bookings?.[0] || {}), jobName: 'งานทดสอบการ์ด', clientName: 'ลูกค้าทดสอบ' };
+  const cardHtml = H.jobCardHtml(cardSample, busyISO || TODAY);
+  const fullHtml = H.jobDetailHtml(cardSample, busyISO || TODAY);
+  ok('การ์ดแสดงชื่องานและชื่อลูกค้าใต้ชื่อผู้จอง', cardHtml.includes('งานทดสอบการ์ด') && cardHtml.includes('ลูกค้าทดสอบ'));
+  ok('ใบงานเต็มแสดงชื่องานและชื่อลูกค้า', fullHtml.includes('งานทดสอบการ์ด') && fullHtml.includes('ลูกค้าทดสอบ'));
+  ok('ข้อมูลจริงโหลดชื่อลูกค้าจาก view ปฏิทิน', fs.readFileSync(path.join(ROOT, 'js/booking-live.js'), 'utf8').includes("'client_name'") && fs.readFileSync(path.join(ROOT, 'js/booking-live.js'), 'utf8').includes('clientName: r.client_name ||'));
+}
 ok('มีตารางรวมทั้งวัน', detail.includes('cal-total-table'));
 ok('บอกชัดว่าหักยอดทุกใบแล้ว', detail.includes('รวมทุกใบจองของวันนั้น'));
 ok('ตารางรวมมีคอลัมน์ "ใครจอง"', detail.includes('cal-who-dot'));
@@ -418,6 +426,7 @@ ok('ยังไม่ได้เข้าสู่ระบบ → ปุ่�
   detail.includes('href="admin.html"') && detail.includes('ต้องเข้าสู่ระบบ'), detail.slice(0, 200));
 ok('ไม่เหลือปุ่ม "เร็ว ๆ นี้" ที่กดไม่ได้', !detail.includes('เร็ว ๆ นี้'));
 ok('ไม่มี undefined/NaN ในแผงใบงาน', !detail.includes('undefined') && !detail.includes('NaN'));
+ok('แถบล่างวางปุ่ม (แก้ไข) ติดกับปุ่มปิดด้านขวา', calSrc.includes("const footer = jobSheetEl.querySelector('.bk-foot')") && calSrc.includes("button.textContent = '(แก้ไข)'"));
 if (busyISO) {
   const cards = (detail.match(/class="cal-job /g) || []).length + (detail.match(/class="cal-job"/g) || []).length;
   ok(`การ์ดใบงานครบ ${busy.bookingCount} ใบ`, cards >= busy.bookingCount, `ได้ ${cards}`);
@@ -425,6 +434,23 @@ if (busyISO) {
   ok('การ์ดใบงานบอกชื่อคนจอง', names.every((n) => detail.includes(n)), names.join(','));
 }
 ok('บอกว่ามีรายการที่ยังไม่ระบุจำนวนกี่รายการ', detail.includes('ยังไม่ระบุจำนวนในสต็อก'), String(y1.unknownStockCount));
+{
+  const originalAuth = sandbox.AdminAuth;
+  const sample = { ...(busy?.bookings?.[0] || {}), status: 'reserved', personId: 'owner-id', items: [] };
+  Cal._state.provider = { id: 'live', isLive: true };
+  sandbox.AdminAuth = { isLoggedIn: () => true, getRole: () => 'crew', getMember: () => ({ id: 'owner-id' }) };
+  const ownerHtml = H.jobDetailHtml(sample, TODAY);
+  ok('ปุ่มแก้ไขถูกย้ายออกจากเนื้อหารายละเอียด', !ownerHtml.includes('data-cal-action="edit-job"'));
+  sandbox.AdminAuth.getMember = () => ({ id: 'someone-else' });
+  ok('สมาชิกคนอื่นไม่เห็นปุ่มแก้ไขใบจองนี้', !H.jobDetailHtml(sample, TODAY).includes('data-cal-action="edit-job"'));
+  sandbox.AdminAuth.getRole = () => 'admin';
+  ok('admin ผ่านเงื่อนไขสิทธิ์แก้ไขใบจองของสมาชิก', H.canEditBooking(sample, TODAY));
+  Cal._state.provider = { id: 'demo', isLive: false };
+  ok('ข้อมูลตัวอย่างไม่เปิดปุ่มแก้ไขข้อมูลจริง', !H.jobDetailHtml(sample, TODAY).includes('data-cal-action="edit-job"'));
+  sandbox.AdminAuth = originalAuth;
+}
+const bookingHtmlSource = fs.readFileSync(path.join(ROOT, 'booking.html'), 'utf8');
+ok('หน้า booking ใช้ข้อมูลจริงเป็นค่าเริ่มต้น; demo ต้องเลือกเอง', /if \(sourceParam === 'demo'\)[\s\S]*?else opts\.provider = window\.BookingLiveProvider/.test(bookingHtmlSource));
 
 console.log('\n[12] ปิดแผง → กลับเป็นภาพรวมของช่วงที่ดู');
 Cal.closeDetail();
@@ -855,10 +881,9 @@ ok('ช่องวันในแผงข้างกดไม่ได้ (�
 // ---- ตัวโค้ด: เลิกใช้การเลื่อนรางแบบเดิม ----
 ok('โค้ดไม่เลื่อนรางด้วย scrollLeft อีกแล้ว', !/scrollLeft/.test(calSrc.replace(/^\s*\/\/.*$/gm, '')));
 ok('โค้ดไม่เรียก scrollTo() เพื่อเลื่อนเดือน', !/\.scrollTo\(/.test(calSrc.replace(/^\s*\/\/.*$/gm, '')));
-ok('ลากด้วยนิ้ว/เมาส์เปลี่ยนเดือนได้ (pointermove → step)', /pointermove[\s\S]{0,1600}?step\(/.test(calCode));
-ok('ลากแนวตั้งไม่กลายเป็นเปลี่ยนเดือน (เทียบ dx กับ dy)', /Math\.abs\(dx\)\s*>\s*Math\.abs\(dy\)/.test(calSrc));
-ok('รับ touch ด้วย (ไม่กรองเฉพาะเมาส์เหมือนโค้ดเดิม)', !/pointerType\s*!==\s*'mouse'/.test(calCode));
-ok('หมุนล้อเมาส์เปลี่ยนเดือน + กันหน้าเลื่อนตาม', /wheel[\s\S]{0,900}?step\(/.test(calSrc) && /event\.preventDefault\(\)/.test(calSrc));
+ok('ไม่เปลี่ยนเดือนตามการลากเมาส์หรือนิ้ว', !/pointermove|pointerdown/.test(calSrc));
+ok('ไม่เปลี่ยนเดือนตามการหมุนล้อเมาส์', !/addEventListener\(['"]wheel['"]/.test(calSrc));
+ok('มีปุ่มซ้ายและขวาสำหรับเปลี่ยนเดือนด้วยการคลิก', calSrc.includes("getElementById('calPrevMonth')") && calSrc.includes("getElementById('calNextMonth')") && calSrc.includes("on('calPrevMonth', 'click', () => step(-1))") && calSrc.includes("on('calNextMonth', 'click', () => step(1))"));
 ok('มีตัวช่วยประตูหมุนให้เรียกตรวจได้', ['renderCarousel', 'sizeStage', 'settleCarousel'].every((k) => typeof H[k] === 'function'));
 ok('จำนวนแผงที่เรนเดอร์มาจากค่ากลางตัวเดียว (CAROUSEL_SPAN)', H.CAROUSEL_SPAN === 2 && st.tags.length === H.CAROUSEL_SPAN * 2 + 1);
 ok('มี step() ใน API ให้ปุ่ม/คีย์บอร์ด/การลากเรียกตรง ๆ', typeof Cal.step === 'function');

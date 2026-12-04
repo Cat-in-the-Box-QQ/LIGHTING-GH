@@ -1,4 +1,4 @@
-# 💡 LIGHTING-GH
+# 💡 Gear Head
 
 เว็บคลังอุปกรณ์ไฟ (Lighting inventory) สำหรับทีมถ่ายทำ — ค้นหา กรอง ดูสเปก จัดชุดอุปกรณ์
 และติดตามสต็อก เป็น static site ล้วน ไม่มี build step

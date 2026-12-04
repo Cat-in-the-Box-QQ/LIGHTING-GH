@@ -2,18 +2,16 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<title>จัดชุดอุปกรณ์ - Lighting GH</title>
+<title>จัดชุดอุปกรณ์ - Gear Head</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link href="css/style.css" rel="stylesheet">
 </head>
 <body>
-<!-- ปุ่มสลับภาษา ไทย <-> อังกฤษ (ขวาสุดของจอ) — js/i18n.js เติมธงและรหัสภาษาให้
-     hidden ไว้ก่อน เพื่อไม่ให้โผล่เป็นกล่องว่างตอนสคริปต์ยังไม่รัน -->
-<button id="langToggle" class="lang-toggle" type="button" data-i18n-skip hidden></button>
+
 <nav class="navbar navbar-dark bg-dark mb-4 print-hidden">
   <div class="container">
-    <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
+    <a class="navbar-brand" href="index.html">💡 Gear Head</a>
     <div class="d-flex gap-3 flex-wrap">
       <a class="nav-link text-light" href="index.html">แดชบอร์ด</a>
       <a class="nav-link text-light" href="equipment.html">อุปกรณ์</a>
@@ -22,6 +20,7 @@
       <a class="nav-link text-light" href="inventory.html">สถานะสต็อก</a>
       <a class="nav-link text-light" href="booking.html">จองอุปกรณ์</a>
       <a class="nav-link text-light" href="admin.html">เข้าสู่ระบบ</a>
+      <button id="langToggle" class="lang-toggle" type="button" data-i18n-skip hidden aria-label="เปลี่ยนภาษา"></button>
     </div>
   </div>
 </nav>
@@ -29,7 +28,7 @@
 <div class="container pb-5 setbuilder-page">
   <div class="print-header mb-3" style="display:none;">
     <h2>รายการอุปกรณ์ในชุดงาน</h2>
-    <div class="small text-muted">Lighting GH</div>
+    <div class="small text-muted">Gear Head</div>
   </div>
   <div id="printSummaryBox" class="print-only filter-panel mb-3"></div>
   <div id="printListTable" class="print-only filter-panel mb-3"></div>

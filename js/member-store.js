@@ -33,6 +33,8 @@ const MemberStore = (() => {
     ['email', 'email', false],
     // เขียนทับ auth_uid ผิดตัว = ยกสิทธิ์ให้คนผิดทั้งระบบ จึงอ่านอย่างเดียว
     ['authUid', 'auth_uid', false],
+    // สีประจำตัวอ่านจากฐานข้อมูลเท่านั้น; การเขียนทำผ่าน RPC admin_set_member_color
+    ['color_hue', 'color_hue', false],
   ];
 
   let members = [];

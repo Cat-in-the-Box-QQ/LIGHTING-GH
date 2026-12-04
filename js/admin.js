@@ -198,6 +198,112 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ---------------- ทีมงานและสิทธิ์ ----------------
+  const MEMBER_COLOR_PRESETS = [0, 28, 48, 85, 125, 170, 205, 228, 270, 315, 345];
+  const memberText = (text) => window.I18N?.translate ? window.I18N.translate(text) : text;
+  function hueToHex(value) {
+    const h = ((Math.round(Number(value) || 0) % 360) + 360) % 360;
+    const c = (1 - Math.abs(2 * .45 - 1)) * .62;
+    const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    const m = .45 - c / 2;
+    const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+      : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return `#${rgb.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('')}`;
+  }
+  function hexToHue(hex) {
+    const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!match) return 210;
+    const [r, g, b] = match[1].match(/../g).map((v) => parseInt(v, 16) / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+    let h = delta === 0 ? 0 : max === r ? 60 * (((g - b) / delta) % 6)
+      : max === g ? 60 * ((b - r) / delta + 2) : 60 * ((r - g) / delta + 4);
+    return (Math.round(h) + 360) % 360;
+  }
+  async function saveMemberColor(memberId, hue, button, statusEl, colorDot, onSaved) {
+    const colorHue = Number(hue);
+    if (!Number.isInteger(colorHue) || colorHue < 0 || colorHue > 359 || !window.sb?.rpc) {
+      if (statusEl) statusEl.textContent = memberText('บันทึกสีไม่ได้ — ตรวจสอบการเชื่อมต่อ');
+      return;
+    }
+    if (button) button.disabled = true;
+    if (statusEl) statusEl.textContent = memberText('กำลังบันทึกสี…');
+    try {
+      const { error } = await window.sb.rpc('admin_set_member_color', {
+        p_member_id: String(memberId), p_color_hue: colorHue,
+      });
+      if (error) throw error;
+      await MemberStore.load();
+      try { window.BookingLiveProvider?.resetCache?.(); } catch (_) {}
+      try { window.BookingCalendar?.refresh?.(); } catch (_) {}
+      if (colorDot) colorDot.style.backgroundColor = hueToHex(colorHue);
+      if (statusEl?.isConnected) statusEl.textContent = memberText('บันทึกสีประจำตัวแล้ว');
+      if (typeof onSaved === 'function') onSaved();
+    } catch (err) {
+      if (statusEl) statusEl.textContent = memberText(`บันทึกสีไม่สำเร็จ: ${String(err?.message || err || '')}`);
+    } finally {
+      if (button?.isConnected) button.disabled = false;
+    }
+  }
+
+  function memberColorControl(member, hue) {
+    const wrap = document.createElement('span');
+    wrap.className = 'member-color-control';
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'member-color-dot';
+    dot.style.backgroundColor = hueToHex(hue);
+    dot.title = memberText('กำหนดสีประจำตัว');
+    dot.setAttribute('aria-label', `${memberText('กำหนดสีให้')} ${member.fullName || member.code || ''}`);
+    const palette = document.createElement('div');
+    palette.className = 'member-color-popover';
+    palette.hidden = true;
+    dot.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation?.();
+      palette.hidden = !palette.hidden;
+    });
+    const heading = document.createElement('strong');
+    heading.className = 'member-color-popover-title';
+    heading.textContent = `${memberText('สีประจำตัว')} · ${member.fullName || member.code || ''}`;
+    const customRow = document.createElement('div');
+    customRow.className = 'member-color-custom';
+    const input = document.createElement('input');
+    input.type = 'color';
+    input.className = 'member-color-input';
+    input.value = hueToHex(hue);
+    input.setAttribute('aria-label', memberText('เลือกสีประจำตัว'));
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'btn btn-outline-dark btn-sm';
+    save.textContent = memberText('บันทึกสี');
+    const status = document.createElement('span');
+    status.className = 'member-color-status small text-muted';
+    input.addEventListener('input', () => { dot.style.backgroundColor = input.value; });
+    save.addEventListener('click', () => {
+      const nextHue = hexToHue(input.value);
+      input.value = hueToHex(nextHue);
+      saveMemberColor(member.id, nextHue, save, status, dot, () => { palette.hidden = true; });
+    });
+    customRow.append(input, save);
+    const presets = document.createElement('div');
+    presets.className = 'member-color-presets';
+    MEMBER_COLOR_PRESETS.forEach((presetHue) => {
+      const swatch = document.createElement('button');
+      swatch.type = 'button';
+      swatch.className = 'member-color-swatch';
+      swatch.style.backgroundColor = hueToHex(presetHue);
+      swatch.title = `${presetHue}°`;
+      swatch.setAttribute('aria-label', `${memberText('สีสำเร็จรูป')} ${presetHue}°`);
+      swatch.addEventListener('click', () => {
+        input.value = hueToHex(presetHue);
+        saveMemberColor(member.id, presetHue, swatch, status, dot, () => { palette.hidden = true; });
+      });
+      presets.appendChild(swatch);
+    });
+    palette.append(heading, customRow, presets, status);
+    wrap.append(dot, palette);
+    return wrap;
+  }
+
   // ทุกค่าในตารางนี้มาจากฐานข้อมูล จึงใช้ createElement/textContent ทั้งหมด
   // ไม่ร้อย innerHTML ตรง ๆ — ชื่อ/หมายเหตุเป็นข้อความที่คนอื่นพิมพ์ได้
   // ถ้าร้อยตรง ๆ จะเปิดช่อง XSS ให้คนที่ถูกเพิ่มเข้ามาในตาราง members
@@ -300,7 +406,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <th>อีเมล</th>
             <th>สิทธิ์</th>
             ${viewerIsAdmin ? '<th>สถานะ</th>' : ''}
-            <th>จอง</th>
+            <th class="text-center">จอง</th>
             ${viewerIsAdmin ? '<th class="text-end">จัดการ</th>' : ''}
           </tr>
         </thead>
@@ -330,6 +436,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const isSelf = isSelfRow(m);
       if (isSelf) tr.className = 'table-light';
 
+      const storedHue = m.color_hue;
+      const colorHue = storedHue !== null && storedHue !== undefined && storedHue !== '' && Number.isInteger(Number(storedHue))
+        ? Math.max(0, Math.min(359, Number(storedHue))) : 210;
       const cells = [
         m.code || '(ไม่มีรหัส)',
         (m.fullName || '-') + (isSelf ? '  ← คุณ' : ''),
@@ -338,15 +447,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       cells.forEach((text, index) => {
         const td = document.createElement('td');
         td.className = 'small';
-        if (index === 1 && isSelf) {
-          td.textContent = text;
-          const ownBookings = document.createElement('div');
-          ownBookings.className = 'my-bookings-host';
-          td.appendChild(ownBookings);
-          if (window.MyBookings && m.id) window.MyBookings.mount(ownBookings, String(m.id));
-        } else {
-          td.textContent = text;
-        }
+        if (index === 1) {
+          const nameLine = document.createElement('span');
+          nameLine.className = 'member-name-line';
+          if (viewerIsAdmin && m.id) nameLine.appendChild(memberColorControl(m, colorHue));
+          else {
+            const dot = document.createElement('span');
+            dot.className = 'member-color-dot is-static';
+            dot.style.backgroundColor = hueToHex(colorHue);
+            dot.setAttribute('aria-hidden', 'true');
+            nameLine.appendChild(dot);
+          }
+          const name = document.createElement('span');
+          name.textContent = text;
+          nameLine.appendChild(name);
+          td.appendChild(nameLine);
+        } else td.textContent = text;
         tr.appendChild(td);
       });
 
@@ -376,7 +492,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       // พาไปหน้าปฏิทินจอง (booking.html) ซึ่งเป็นที่เดียวที่ใช้สร้างใบจอง
       // ฝั่งโน้นจะเปิดโหมดข้อมูลจริงให้อัตโนมัติเพราะบัญชีนี้ sign in อยู่แล้ว
       const tdBook = document.createElement('td');
-      tdBook.className = 'text-end';
+      tdBook.className = 'text-center';
       if (isSelf) {
         const bookBtn = document.createElement('a');
         bookBtn.className = 'btn btn-outline-dark btn-sm';
@@ -385,18 +501,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         bookBtn.title = 'ไปที่ปฏิทินจอง — กดวันที่ แล้วกด "จองของวันนี้" เพื่อสร้างใบจองในชื่อของคุณ';
         tdBook.appendChild(bookBtn);
 
-        // admin มีลิงก์ที่สองไว้ดูหน้าจอง "อย่างที่สมาชิกเห็น"
-        // (ธง as=member ทำให้ js/booking-form.js ตัดสิทธิ์จองย้อนหลังของ admin ออก
-        //  จึงเห็นทั้งหน้าจอและกติกาตรงกับที่ crew เจอจริง — ใช้ตรวจงานได้โดยไม่หลุดสิทธิ์)
-        // crew ไม่ต้องมีลิงก์นี้ เพราะหน้าจองที่เขาเห็นเป็นแบบสมาชิกอยู่แล้ว
-        if (viewerIsAdmin) {
-          const asMemberBtn = document.createElement('a');
-          asMemberBtn.className = 'btn btn-outline-secondary btn-sm';
-          asMemberBtn.href = 'booking.html?source=live&as=member';
-          asMemberBtn.textContent = 'ดูแบบสมาชิก';
-          asMemberBtn.title = 'เปิดหน้าจองอย่างที่สิทธิ์ crew เห็น — รวมการจองย้อนหลังที่ถูกปิดไว้';
-          tdBook.appendChild(asMemberBtn);
-        }
       } else {
         // แถวของคนอื่นไม่ใช่ของที่จะกดจองแทน
         tdBook.textContent = '—';
@@ -454,6 +558,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       tbody.appendChild(tr);
+
+      // แสดงใบจองเต็มแถวใต้แถวเจ้าของ แทนการยัดไว้ในช่องชื่อ
+      if (isSelf && m.id) {
+        const bookingsRow = document.createElement('tr');
+        bookingsRow.className = 'my-bookings-row';
+        const bookingsCell = document.createElement('td');
+        bookingsCell.colSpan = colCount;
+        const ownBookings = document.createElement('div');
+        ownBookings.className = 'my-bookings-host';
+        bookingsCell.appendChild(ownBookings);
+        bookingsRow.appendChild(bookingsCell);
+        tbody.appendChild(bookingsRow);
+        if (window.MyBookings) window.MyBookings.mount(ownBookings, String(m.id));
+      }
     });
   }
 
@@ -616,8 +734,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     setVisible('verifyPanel', isAdminViewer);
     setVisible('tipsPanel', isAdminViewer);
     setVisible('dataPanel', isAdminViewer);
-    // แผงจัดการใบจองเป็นงานเขียนล้วน ๆ (รับของ / ปักค้างคืน / ยกเลิก) ของ admin เท่านั้น
-    setVisible('bookingAdminPanel', isAdminViewer);
+    // ใบจองจัดการในประวัติร่วมกัน; ปุ่มเขียนจะแสดงเฉพาะแอดมินตาม RLS
+    setVisible('bookingHistoryPanel', true);
     // ในแผงทีมงาน: วิธีเพิ่มคน + ปุ่มตรวจซ้ำ เป็นของ admin
     setVisible('memberAdminHint', isAdminViewer);
     setVisible('refreshMembersBtn', isAdminViewer);
@@ -634,6 +752,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (lockScreen) lockScreen.style.display = 'none';
     if (app) app.style.display = 'block';
+
 
     const who = document.getElementById('adminUserEmail');
     if (who) who.textContent = AdminAuth.getEmail() || '';
@@ -677,6 +796,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     // และ RLS ให้ crew อ่านได้แค่แถวของตัวเอง จึงไม่เสีย query ฟรีตอนยังไม่ login
     // crew ก็ต้องโหลด เพราะนี่คือแผงเดียวที่ crew เห็น
     await refreshMembers();
+
+    // ส่วนประวัติของ crew เป็นมุมอ่านอย่างเดียวจากตารางเดียวกับประวัติย้อนหลังของ admin
+    if (!isAdminViewer && window.BookingHistory && typeof window.BookingHistory.init === 'function') {
+      try { await window.BookingHistory.init(); }
+      catch (e) { console.error('[booking-history] init failed', e); }
+    }
 
     // งานของ admin ล้วน ๆ — crew ข้ามไปเลย ไม่ต้องยิง query ที่เขาไม่มีสิทธิ์แก้
     // (แผงพวกนี้ถูกซ่อนไว้ใน applyRoleVisibility แล้ว)

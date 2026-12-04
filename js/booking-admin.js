@@ -1,8 +1,8 @@
 // js/booking-admin.js
 // ---------------------------------------------------------------------------
-// แผงจัดการใบจองสำหรับ admin (อยู่ในหน้า admin.html)
+// เครื่องมือจัดการใบจองของ admin ที่ฝังอยู่ในส่วนประวัติใบจองร่วมกัน (หน้า admin.html)
 //
-// งานที่แผงนี้ทำให้เสร็จได้จากหน้าเว็บ (เดิมต้องทำผ่าน SQL Editor เท่านั้น)
+// งานที่แอดมินจัดการได้จากรายการประวัติ:
 //   1. คิว "ต้องตรวจของคืน"  — ใบที่เลยวันจองแล้วยังไม่ถูกปักว่าค้างคืน
 //   2. รับของออกจากคลัง      — reserved  -> checked_out
 //   3. ปักค้างคืน            — ของไม่กลับคลังจริง -> overdue (จะกินสต็อกทุกวัน)
@@ -10,11 +10,9 @@
 //                              แล้วปลด overdue -> ของกลับเข้าคลัง
 //   5. ยกเลิกใบจอง           — -> cancelled (ไม่นับสต็อกอีก)
 //   6. แก้วัน/ชื่องาน/สถานที่/หมายเหตุ และแก้จำนวนต่อรายการ
-//   7. นับรายการที่ยังไม่ระบุจำนวนในสต็อก (= จองไม่ได้) พร้อมทางไปแก้
 //
-// ความปลอดภัย: แพงนี้ "ซ่อน" จาก crew เท่านั้น ไม่ใช่กำแพงจริง — กำแพงจริงคือ RLS
-// และ trigger ฝั่งฐานข้อมูล (crew อ่านใบจองของคนอื่นไม่เห็น แก้ returned_quantity
-// ไม่ได้ และเรียก settle_booking() ไม่ผ่าน)
+// ความปลอดภัย: ปุ่มจัดการแสดงเฉพาะ admin และ RLS/trigger ในฐานข้อมูลเป็นกำแพงจริง
+// (crew อ่านใบจองของคนอื่นไม่เห็น แก้ returned_quantity ไม่ได้ และเรียก settle_booking() ไม่ผ่าน)
 //
 // เว็บไม่คำนวณยอดคงเหลือเองเลย — อ่านจาก view/ฟังก์ชันก้อนเดียวกับที่ trigger
 // ใช้ตัดสิน จึงไม่มีทางที่หน้าจอจะบอกอย่างหนึ่งแล้วฐานข้อมูลทำอีกอย่าง
@@ -51,7 +49,6 @@ const BookingAdmin = (() => {
     ahead: [],
     todayISO: '',
     counts: { overdue: 0, stale: 0, todayItems: 0, todayQty: 0 },
-    unknown: [],
     filter: { status: '', scope: 'upcoming' },
     editing: null,
   };
@@ -151,7 +148,7 @@ const BookingAdmin = (() => {
       // ถ้ากรองตามวันอย่างเดียว admin จะมองไม่เห็นของที่ยังไม่กลับคลัง
       // ซึ่งเป็นรายการเดียวที่ต้องจัดการทุกวัน (คิว v_booking_stale ครอบเฉพาะ reserved/checked_out)
       let bookingsQuery = sb.from('bookings')
-        .select('id,member_id,job_name,job_location,booking_date,status,group_ref,note,created_at,updated_at');
+        .select('id,member_id,job_name,client_name,job_location,booking_date,status,group_ref,note,created_at,updated_at');
       bookingsQuery = scopeUpcoming
         ? (todayKey
           ? bookingsQuery.or(`booking_date.gte.${todayKey},status.eq.overdue`)
@@ -210,9 +207,6 @@ const BookingAdmin = (() => {
         todayQty: 0,
       };
 
-      // รายการที่ยังไม่ระบุจำนวน = จองไม่ได้ ต้องให้ admin เติม
-      st.unknown = await unknownStockItems();
-
       st.ready = true;
       st.softError = softError ? describeError(softError) : null;
     } catch (err) {
@@ -222,31 +216,6 @@ const BookingAdmin = (() => {
       st.loading = false;
       render();
     }
-  }
-
-  // อ่านรายการที่ยังไม่ระบุจำนวนจากแหล่งเดียวกับการ์ดอุปกรณ์ (BookingStore)
-  // ถ้า BookingStore ยังไม่พร้อมก็ถอยไปอ่าน v_item_stock ตรง ๆ
-  async function unknownStockItems() {
-    try {
-      const S = typeof window !== 'undefined' ? window.BookingStore : null;
-      if (S && typeof S.unknownStockItems === 'function' && S.isReady && S.isReady()) {
-        return S.unknownStockItems().map((r) => ({
-          itemType: r.itemType, itemId: r.itemId, itemName: r.itemName,
-        }));
-      }
-    } catch (e) { /* ถอยไปอ่านตรง */ }
-
-    const sb = client();
-    if (!sb) return [];
-    const { data, error } = await sb.from('v_item_stock')
-      .select('item_type,item_id,item_name')
-      .is('stock', null);
-    if (error) return [];
-    return (Array.isArray(data) ? data : []).map((r) => ({
-      itemType: r.item_type === 'accessory' ? 'accessory' : 'fixture',
-      itemId: num(r.item_id),
-      itemName: r.item_name || `${r.item_type} id ${r.item_id}`,
-    }));
   }
 
   // ---- การกระทำ ------------------------------------------------------------
@@ -264,10 +233,11 @@ const BookingAdmin = (() => {
       if (!really) return false;
     }
     return run('update', async (sb) => {
-      const { data, error } = await sb.from('bookings')
-        .update({ status })
-        .eq('id', bookingId)
-        .select('id,status');
+      const booking = st.bookings.find((row) => String(row.id) === String(bookingId));
+      const groupRef = booking?.group_ref ? String(booking.group_ref) : '';
+      let query = sb.from('bookings').update({ status });
+      query = groupRef ? query.eq('group_ref', groupRef) : query.eq('id', bookingId);
+      const { data, error } = await query.select('id,status');
       if (error) throw error;
       return `${labels[status] || status} แล้ว`;
     });
@@ -275,7 +245,9 @@ const BookingAdmin = (() => {
 
   async function settle(bookingId) {
     return run('settle', async (sb) => {
-      const { data, error } = await sb.rpc('settle_booking', { p_booking_id: bookingId });
+      const booking = st.bookings.find((row) => String(row.id) === String(bookingId));
+      const rpc = booking?.group_ref ? 'settle_booking_group' : 'settle_booking';
+      const { data, error } = await sb.rpc(rpc, { p_booking_id: bookingId });
       if (error) throw error;
       const n = num(data, 0);
       return n > 0
@@ -459,27 +431,58 @@ const BookingAdmin = (() => {
     return found || '';
   }
 
+  function groupedDateLabel(rows) {
+    const dates = [...new Set(rows.map((b) => String(b.booking_date || '').slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
+    const groups = [];
+    let start = 0;
+    const day = (d) => Number(d.slice(8, 10));
+    const nextDay = (a, b) => Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`) === 86400000;
+    while (start < dates.length) {
+      let end = start;
+      while (end + 1 < dates.length && nextDay(dates[end], dates[end + 1])) end++;
+      const from = dates[start], to = dates[end];
+      const toLabel = thDateShort(to).split(' ');
+      groups.push(end > start && from.slice(0, 7) === to.slice(0, 7)
+        ? `${day(from)}–${day(to)} ${toLabel.slice(1).join(' ')}`
+        : from === to ? thDateShort(from) : `${thDateShort(from)}–${thDateShort(to)}`);
+      start = end + 1;
+    }
+    return groups.join(', ');
+  }
+
   function bookingsHtml() {
-    const list = st.bookings.filter((b) => !st.filter.status || b.status === st.filter.status);
+    const filtered = st.bookings.filter((b) => !st.filter.status || b.status === st.filter.status);
+    const groups = new Map();
+    filtered.forEach((b) => {
+      const key = String(b.group_ref || b.id);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(b);
+    });
+    const list = [...groups.values()].map((rows) => rows.slice().sort((a, b) => String(a.booking_date).localeCompare(String(b.booking_date))));
     if (!list.length) {
       return `<div class="bkad-empty">${st.bookings.length
         ? 'ไม่มีใบจองตรงตัวกรองที่เลือก'
         : 'ยังไม่มีใบจองในช่วงนี้ — ทีมงานสร้างใบจองได้ที่หน้าปฏิทินจอง'}</div>`;
     }
-    const rows = list.map((b) => {
+    const rows = list.map((group) => {
+      const b = group[0];
       const iso = String(b.booking_date || '').slice(0, 10);
-      return `<tr class="${iso === st.todayISO ? 'is-today' : ''}">
-        <td class="bkad-nowrap">${esc(thDateShort(iso))}${iso === st.todayISO ? ' <span class="bkad-today">วันนี้</span>' : ''}</td>
+      const dates = groupedDateLabel(group);
+      const daysNote = group.length > 1 ? `<div class="bkad-sub">ใบงานเดียว · ${group.length} วัน</div>` : '';
+      return `<tr class="${group.some((x) => String(x.booking_date).slice(0, 10) === st.todayISO) ? 'is-today' : ''}">
+        <td class="bkad-nowrap">${esc(dates)}${group.some((x) => String(x.booking_date).slice(0, 10) === st.todayISO) ? ' <span class="bkad-today">วันนี้</span>' : ''}${daysNote}</td>
         <td>${personDot(b.member_id)}</td>
-        <td>${esc(b.job_name || '(ไม่ระบุชื่องาน)')}${b.job_location ? `<div class="bkad-sub">${esc(b.job_location)}</div>` : ''}${b.note ? `<div class="bkad-sub">📝 ${esc(b.note)}</div>` : ''}</td>
-        <td class="bkad-nowrap">${linesSummaryHtml(b.id)}</td>
+        <td>${esc(b.job_name || '(ไม่ระบุชื่องาน)')}${b.client_name ? `<div class="bkad-sub">ลูกค้า: ${esc(b.client_name)}</div>` : ''}${b.job_location ? `<div class="bkad-sub">${esc(b.job_location)}</div>` : ''}${b.note ? `<div class="bkad-sub">📝 ${esc(b.note)}</div>` : ''}</td>
+        <td class="bkad-nowrap">${linesSummaryHtml(b.id)}${group.length > 1 ? `<div class="bkad-sub">รายการต่อวัน</div>` : ''}</td>
         <td class="bkad-nowrap"><span class="bkad-status ${STATUS_CLASS[b.status] || ''}">${esc(statusTh(b.status))}</span></td>
-        <td class="bkad-actions">${actionsHtml(b)}</td>
+        <td class="bkad-actions">${actionsHtml(b)}${st.filter.scope === 'past' || group.some((x) => x.status === 'cancelled')
+          ? `<button type="button" class="bkad-btn is-danger" data-bkad="delete-history" data-id="${esc(b.id)}" ${st.saving ? 'disabled' : ''} title="ลบประวัติใบจองนี้ถาวร">ลบประวัติ</button>`
+          : ''}</td>
       </tr>`;
     }).join('');
 
     return `<div class="bkad-table-wrap"><table class="bkad-table">
-      <thead><tr><th>วันที่</th><th>ผู้จอง</th><th>งาน / สถานที่</th><th>รายการ</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
+      <thead><tr><th>วันที่ใช้งาน</th><th>ผู้จอง</th><th>งาน / ลูกค้า / สถานที่</th><th>รายการ</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`;
   }
@@ -497,29 +500,6 @@ const BookingAdmin = (() => {
       </div>`;
     }).join('');
     return `<div class="bkad-ahead">${cells}</div>`;
-  }
-
-  function unknownHtml() {
-    if (!st.unknown.length) {
-      return `<div class="bkad-empty">ทุกรายการในคลังระบุจำนวนไว้แล้ว — จองได้ทุกชิ้น ✅</div>`;
-    }
-    const groups = { fixture: [], accessory: [] };
-    st.unknown.forEach((u) => { (groups[u.itemType] || groups.fixture).push(u); });
-    const list = (arr) => arr.slice(0, 40).map((u) => `<li>${esc(u.itemName)} <span class="bkad-sub">id ${esc(u.itemId)}</span></li>`).join('');
-    const more = (arr) => (arr.length > 40 ? `<li class="bkad-sub">…และอีก ${arr.length - 40} รายการ</li>` : '');
-
-    return `<div class="bkad-unknown">
-      <p class="bkad-unknown-lead">รายการเหล่านี้ <strong>จองไม่ได้</strong> จนกว่าจะเติมจำนวน — เว็บจะขึ้น
-        "ยังไม่ระบุจำนวน — จองไม่ได้" ซึ่งต่างจาก "ของหมด" ผู้ใช้จึงไม่เข้าใจผิด</p>
-      ${groups.fixture.length ? `<div class="bkad-unknown-col">
-        <div class="bkad-unknown-head">อุปกรณ์ ${groups.fixture.length} รายการ
-          <a class="bkad-link" href="equipment.html" title="เปิดการ์ดของรายการนั้น แล้วกด แก้ไข เพื่อเติม Stock Count">ไปเติมจำนวน</a></div>
-        <ul>${list(groups.fixture)}${more(groups.fixture)}</ul></div>` : ''}
-      ${groups.accessory.length ? `<div class="bkad-unknown-col">
-        <div class="bkad-unknown-head">อุปกรณ์เสริม ${groups.accessory.length} รายการ
-          <a class="bkad-link" href="accessories.html" title="เปิดการ์ดของรายการนั้น แล้วกด แก้ไข เพื่อเติม Stock">ไปเติมจำนวน</a></div>
-        <ul>${list(groups.accessory)}${more(groups.accessory)}</ul></div>` : ''}
-    </div>`;
   }
 
   // คอลัมน์ "ชนิด" ในแผงแก้ใบจอง — เดิมขึ้นเป็น "อุปกรณ์ id 12" ซึ่งอ่านไม่รู้เรื่อง
@@ -579,7 +559,6 @@ const BookingAdmin = (() => {
       { n: st.counts.stale, label: 'ใบที่เลยวันแล้วยังไม่ได้ตรวจของคืน', cls: st.counts.stale ? 'is-warn' : 'is-good' },
       { n: st.counts.overdue, label: 'ใบที่ถูกปักว่าค้างคืน (กินสต็อกทุกวัน)', cls: st.counts.overdue ? 'is-bad' : 'is-good' },
       { n: st.counts.todayItems, label: `รายการที่ถูกจอง${st.todayISO ? 'วันนี้ (' + thDateShort(st.todayISO) + ')' : 'วันนี้'}`, cls: '' },
-      { n: st.unknown.length, label: 'รายการที่ยังไม่ระบุจำนวน = จองไม่ได้', cls: st.unknown.length ? 'is-warn' : 'is-good' },
     ];
     return `<div class="bkad-stats">${cards.map((c) => `<div class="bkad-stat ${c.cls}">
       <strong>${esc(c.n)}</strong><span>${esc(c.label)}</span></div>`).join('')}</div>`;
@@ -592,31 +571,21 @@ const BookingAdmin = (() => {
   }
 
   function render() {
-    const wrap = typeof document !== 'undefined' ? document.getElementById('bookingAdminBody') : null;
-    if (!wrap) return;
-
-    const summary = document.getElementById('bookingAdminSummary');
-    if (summary) {
-      summary.textContent = st.loading ? 'กำลังโหลดใบจอง…'
-        : (st.error ? 'ยังโหลดข้อมูลไม่ได้'
-          : `โหลดแล้ว ${st.bookings.length} ใบจอง (แสดงสูงสุด ${PAGE_SIZE} ใบตามตัวกรอง)`);
-    }
-
-    if (!st.ready && !st.loading) {
-      wrap.innerHTML = `<div class="bkad-msg bkad-msg-err">${esc(st.error || 'ยังโหลดข้อมูลไม่ได้')}</div>`;
-      return;
-    }
-
+    const historyWrap = typeof document !== 'undefined' ? document.getElementById('bookingHistoryBody') : null;
+    if (!historyWrap) return;
     const scopeBtn = (value, label) => `<button type="button" class="bkad-tab${st.filter.scope === value ? ' is-on' : ''}"
       data-bkad="scope" data-v="${value}">${label}</button>`;
     const statusBtn = (value, label) => `<button type="button" class="bkad-tab${st.filter.status === value ? ' is-on' : ''}"
       data-bkad="status" data-v="${value}">${label}</button>`;
 
-    wrap.innerHTML = `${st.loading ? '<div class="bkad-msg bkad-msg-info">กำลังโหลด…</div>' : ''}
+    if (!st.ready && !st.loading) {
+      historyWrap.innerHTML = `<div class="bkad-msg bkad-msg-err">${esc(st.error || 'ยังโหลดข้อมูลไม่ได้')}</div>`;
+      return;
+    }
+    historyWrap.innerHTML = `${st.loading ? '<div class="bkad-msg bkad-msg-info">กำลังโหลด…</div>' : ''}
       ${messageHtml()}
       ${st.softError && !st.loading ? `<div class="bkad-msg bkad-msg-info">⚠️ บางส่วนโหลดไม่ได้: ${esc(st.softError)}</div>` : ''}
       ${statsHtml()}
-
       <div class="bkad-sec">
         <div class="bkad-sec-head"><h6>คิวต้องตรวจ — ของเลยวันแล้วยังไม่รู้ว่ากลับคลังหรือยัง</h6>
           <span class="bkad-sub">${st.counts.stale} ใบ</span></div>
@@ -624,15 +593,13 @@ const BookingAdmin = (() => {
           ต้องกด <strong>ของไม่กลับ (ปักค้างคืน)</strong> เพื่อกันคนอื่นจองซ้ำ — ใบที่ค้างคืนจะกินสต็อกทุกวันจนกว่าจะกด <strong>คืนครบแล้ว</strong></p>
         ${staleHtml()}
       </div>
-
       <details class="bkad-secondary">
         <summary>ภาพรวมสต็อก ${AHEAD_DAYS} วันข้างหน้า</summary>
         <div class="bkad-secondary-body">${aheadHtml()}</div>
       </details>
-
       <div class="bkad-sec">
         <div class="bkad-sec-head"><h6>ใบจอง</h6>
-          <div class="bkad-tabs">
+          <div class="bkad-tabs booking-history-tabs">
             ${scopeBtn('upcoming', 'วันนี้และล่วงหน้า')}
             ${scopeBtn('past', 'ย้อนหลัง')}
             <span class="bkad-tab-sep"></span>
@@ -646,22 +613,13 @@ const BookingAdmin = (() => {
         </div>
         ${bookingsHtml()}
       </div>
-
-      ${editorHtml()}
-
-      <details class="bkad-secondary">
-        <summary>รายการที่ยังไม่ระบุจำนวนในสต็อก · ${st.unknown.length} รายการ</summary>
-        <div class="bkad-secondary-body">${unknownHtml()}</div>
-      </details>`;
+      ${editorHtml()}`;
   }
 
   // ---- ผูกเหตุการณ์ ---------------------------------------------------------
   function bind() {
-    const root = typeof document !== 'undefined' ? document.getElementById('bookingAdminPanel') : null;
-    if (!root || root.dataset.bkadBound === '1') return;
-    root.dataset.bkadBound = '1';
-
-    root.addEventListener('click', (ev) => {
+    const historyRoot = typeof document !== 'undefined' ? document.getElementById('bookingHistoryPanel') : null;
+    const handleClick = (ev) => {
       const t = ev.target;
       if (!t || typeof t.closest !== 'function') return;
       const btn = t.closest('[data-bkad="refresh"]');
@@ -679,12 +637,24 @@ const BookingAdmin = (() => {
       else if (action === 'cancel') { ev.preventDefault(); setStatus(id, 'cancelled'); }
       else if (action === 'reserved') { ev.preventDefault(); setStatus(id, 'reserved'); }
       else if (action === 'settle') { ev.preventDefault(); settle(id); }
+      else if (action === 'delete-history') {
+        ev.preventDefault();
+        const accepted = window.confirm('ลบใบจองประวัตินี้ใช่หรือไม่? การลบย้อนกลับไม่ได้');
+        if (accepted) run('delete-history', async (sb) => {
+          const { data: deletedRows, error } = await sb.rpc('delete_booking_history', { p_booking_id: id });
+          if (error) throw error;
+          if (!Number(deletedRows || 0)) throw new Error('ไม่พบประวัติที่ลบ หรือไม่มีสิทธิ์ลบ');
+          return 'ลบประวัติใบจองแล้ว';
+        });
+      }
       else if (action === 'edit') { ev.preventDefault(); openEditor(id); }
       else if (action === 'close-editor') { ev.preventDefault(); st.editing = null; st.message = null; render(); }
       else if (action === 'save-editor') { ev.preventDefault(); saveEdit(); }
-    });
+    };
 
-    root.addEventListener('input', (ev) => {
+    if (historyRoot && historyRoot.dataset.bkadInputBound !== '1') {
+      historyRoot.dataset.bkadInputBound = '1';
+      historyRoot.addEventListener('input', (ev) => {
       const t = ev.target;
       if (!t || !st.editing || !t.getAttribute) return;
       const action = t.getAttribute('data-bkad');
@@ -700,6 +670,12 @@ const BookingAdmin = (() => {
         if (action === 'line-qty') line.quantity = Math.min(Math.max(v, 1), 999);
         else line.returned_quantity = Math.min(Math.max(v, 0), num(line.quantity, 0));
       }
+      });
+    }
+    [historyRoot].filter(Boolean).forEach((el) => {
+      if (el.dataset.bkadBound === '1') return;
+      el.dataset.bkadBound = '1';
+      el.addEventListener('click', handleClick);
     });
   }
 
@@ -712,7 +688,7 @@ const BookingAdmin = (() => {
   function status() {
     return {
       ready: st.ready, loading: st.loading, saving: st.saving, error: st.error,
-      bookings: st.bookings.length, stale: st.stale.length, unknown: st.unknown.length,
+      bookings: st.bookings.length, stale: st.stale.length,
       counts: { ...st.counts },
     };
   }
@@ -728,7 +704,7 @@ const BookingAdmin = (() => {
     saveEdit,
     // เปิดให้ชุดตรวจอ่าน/เซ็ตสถานะได้โดยไม่ต้องจำลองการคลิกทั้งแผง
     _state: st,
-    _internals: { esc, num, shiftISO, thDateShort, statusTh, describeError, unknownStockItems, itemNameOf, itemGroupLabel },
+    _internals: { esc, num, shiftISO, thDateShort, statusTh, describeError, itemNameOf, itemGroupLabel },
   };
 })();
 

@@ -12,8 +12,8 @@ for (const spec of ['jsdom', ...(process.env.JSDOM_DIR ? [path.join(process.env.
 if (!JSDOM) { console.log('[my-bookings] ข้าม — ยังไม่ได้ติดตั้ง jsdom'); process.exit(0); }
 
 let bookings = [
-  { id: 'b-1', member_id: 'm-1', group_ref: 'grp-1', booking_date: '2026-11-20', job_name: '<img src=x onerror=alert(1)>', job_location: 'Studio A', status: 'reserved' },
-  { id: 'b-2', member_id: 'm-1', group_ref: 'grp-1', booking_date: '2026-11-22', job_name: '<img src=x onerror=alert(1)>', job_location: 'Studio A', status: 'reserved' },
+  { id: 'b-1', member_id: 'm-1', group_ref: 'grp-1', booking_date: '2026-11-20', job_name: '<img src=x onerror=alert(1)>', client_name: 'Studio Client', job_location: 'Studio A', status: 'reserved' },
+  { id: 'b-2', member_id: 'm-1', group_ref: 'grp-1', booking_date: '2026-11-22', job_name: '<img src=x onerror=alert(1)>', client_name: 'Studio Client', job_location: 'Studio A', status: 'reserved' },
   { id: 'b-other', member_id: 'm-2', group_ref: null, booking_date: '2026-11-21', job_name: 'Other user job', status: 'reserved' },
 ];
 const sourceItems = [
@@ -60,13 +60,14 @@ const ok = (name, condition) => { tests.push([name, !!condition]); console.log(`
 await win.MyBookings.mount(host, 'm-1');
 ok('รวมวันที่เลือกแยกกันเป็นใบงานเดียว', host.querySelectorAll('.my-booking-card').length === 1 && host.textContent.includes('2026-11-20 · 2026-11-22'));
 ok('อ่านและแสดงเฉพาะใบจองของผู้ใช้ปัจจุบัน', !host.textContent.includes('Other user job'));
-ok('แสดงชื่ออุปกรณ์และจำนวน', host.textContent.includes('Aputure 600D × 2'));
+ok('แสดงชื่อลูกค้าในการ์ดใบจองของบัญชีที่เข้าสู่ระบบ', host.innerHTML.includes('ลูกค้า: Studio Client'));
+ok('การ์ดขนาดกะทัดรัดแสดงชื่องานและปุ่มจบงาน', host.querySelector('.my-booking-card strong')?.textContent.includes('<img src=x onerror=alert(1)>') && !!host.querySelector('.my-booking-card [data-my-booking-finish]'));
 ok('มีปุ่มจบงานสำหรับกลุ่มที่ยังไม่จบ', host.querySelector('[data-my-booking-finish]')?.getAttribute('data-my-booking-finish') === 'b-1');
 ok('escape ชื่องานจากฐานข้อมูล ป้องกัน XSS', !host.querySelector('img') && host.textContent.includes('<img src=x onerror=alert(1)>'));
 host.querySelector('[data-my-booking-finish]').click();
 await new Promise((r) => setTimeout(r, 20));
 ok('ปุ่มเรียก finish_booking หนึ่งครั้งสำหรับชุดวัน', rpcCalls.length === 1 && rpcCalls[0].name === 'finish_booking' && rpcCalls[0].args.p_booking_id === 'b-1');
-ok('หลังจบงานขึ้นสถานะเสร็จและซ่อนปุ่มซ้ำ', host.textContent.includes('จบงานแล้ว') && !host.querySelector('[data-my-booking-finish]'));
+ok('หลังจบงานการ์ดหายไปจากรายการ', host.querySelectorAll('.my-booking-card').length === 0 && !host.querySelector('[data-my-booking-finish]'));
 const failed = tests.filter((x) => !x[1]);
 console.log(`ผ่าน ${tests.length - failed.length}/${tests.length}`);
 win.close();

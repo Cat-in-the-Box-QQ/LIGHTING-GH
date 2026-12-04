@@ -182,7 +182,7 @@ function makeSb(opts = {}) {
 
 function makeSandbox(sbOpts = {}, extra = {}) {
   const ids = {};
-  ['bookingAdminPanel', 'bookingAdminBody', 'bookingAdminSummary'].forEach((k) => { ids[k] = new El(k); });
+  ['bookingHistoryPanel', 'bookingHistoryBody'].forEach((k) => { ids[k] = new El(k); });
   const confirmCalls = [];
   const win = {
     sb: sbOpts === null ? undefined : makeSb(sbOpts),
@@ -221,7 +221,7 @@ function makeSandbox(sbOpts = {}, extra = {}) {
   return win;
 }
 
-const bodyOf = (win) => win.__ids.bookingAdminBody.innerHTML;
+const bodyOf = (win) => win.__ids.bookingHistoryBody.innerHTML;
 
 // ===========================================================================
 console.log('\n[1] ตัวช่วยบริสุทธิ์ — วันที่ไทย, ย้ายวัน, ชื่อสถานะ, แปล error');
@@ -255,7 +255,6 @@ await W.BookingAdmin.init();
     /status\.eq\.overdue/.test(String((W.sb.calls.find((c) => c.table === 'bookings' && c.or) || {}).or || '')),
     String((W.sb.calls.find((c) => c.table === 'bookings') || {}).or));
   ok('ได้คิวต้องตรวจ 1 ใบ', stt.stale === 1, String(stt.stale));
-  ok('นับรายการที่ยังไม่ระบุจำนวนได้', stt.unknown === 2, String(stt.unknown));
   ok('นับใบที่ค้างคืนจาก count query', stt.counts.overdue === 1, String(stt.counts.overdue));
   ok('รู้ "วันนี้" จากฐานข้อมูล ไม่ใช่จากนาฬิกาเครื่อง', W.BookingAdmin._state.todayISO === TODAY, W.BookingAdmin._state.todayISO);
 
@@ -276,8 +275,8 @@ await W.BookingAdmin.init();
 console.log('\n[3] เรนเดอร์ — สถิติ คิว และตารางใบจอง');
 {
   const html = bodyOf(W);
-  ok('มีการ์ดสถิติ 4 ใบ', (html.match(/bkad-stat /g) || []).length === 4, String((html.match(/bkad-stat /g) || []).length));
-  ok('ตัวเลขในสถิติมาจากฐานข้อมูล', html.includes('รายการที่ยังไม่ระบุจำนวน = จองไม่ได้'));
+  ok('มีการ์ดสถิติ 3 ใบ', (html.match(/bkad-stat /g) || []).length === 3, String((html.match(/bkad-stat /g) || []).length));
+  ok('ไม่แสดงส่วนรายการที่ยังไม่ระบุจำนวน', !html.includes('รายการที่ยังไม่ระบุจำนวน = จองไม่ได้'));
   ok('มีคิวต้องตรวจ', html.includes('คิวต้องตรวจ'));
   ok('อธิบายว่าทำไมต้องมีคิวนี้', html.includes('ของไม่กลับมาจริง') && html.includes('ระบบไม่มีทางรู้เอง'));
   ok('คิวบอกเลยว่าผ่านมากี่วัน', html.includes('8 วัน'), html.slice(0, 0));
@@ -285,14 +284,32 @@ console.log('\n[3] เรนเดอร์ — สถิติ คิว แล
   ok('มีตารางใบจอง', html.includes('bkad-table'));
   ok('มีแท็บกรองสถานะ', html.includes('data-bkad="status"') && html.includes('ทุกสถานะ'));
   ok('มีแท็บสลับช่วงวันนี้/ย้อนหลัง', html.includes('data-bkad="scope"'));
+  W.BookingAdmin._state.filter.scope = 'past';
+  W.BookingAdmin.render();
+  const historyHtml = bodyOf(W);
+  ok('ในแท็บย้อนหลัง แอดมินลบประวัติจากรายการเดียวกับตารางหลักได้', historyHtml.includes('data-bkad="delete-history"')
+    && historyHtml.includes('ลบประวัติใบจองนี้ถาวร'));
+  W.BookingAdmin._state.filter.scope = 'upcoming';
+  W.BookingAdmin.render();
   ok('แสดงยอด 7 วันข้างหน้าในส่วนพับเก็บได้ (หน้าเริ่มต้นไม่รก)',
     (html.match(/bkad-ahead-cell/g) || []).length === 7 && /<details class="bkad-secondary">\s*<summary>ภาพรวมสต็อก/.test(html),
     String((html.match(/bkad-ahead-cell/g) || []).length));
-  ok('รายการสต็อกที่ยังไม่ระบุจำนวนพับเก็บได้ แต่มีจำนวนแจ้งบนหัวข้อ',
-    /<summary>รายการที่ยังไม่ระบุจำนวนในสต็อก · 2 รายการ<\/summary>/.test(html));
+  ok('ไม่แสดงรายละเอียดรายการสต็อกที่ยังไม่ระบุจำนวน', !html.includes('รายการที่ยังไม่ระบุจำนวนในสต็อก'));
   ok('คิวต้องตรวจและรายการใบจองยังแสดงทันทีเป็นงานหลัก',
-    html.indexOf('คิวต้องตรวจ') < html.indexOf('>ใบจอง<') && html.includes('data-bkad="settle"'));
+    html.indexOf('คิวต้องตรวจ') < html.indexOf('<table class="bkad-table">') && html.includes('data-bkad="settle"'));
   ok('ไม่มี undefined/NaN หลุดออกมา', !html.includes('undefined') && !html.includes('NaN'));
+}
+
+console.log('\n[3b] งานหลายวันต้องแสดงเป็นแถวเดียวในประวัติใบจอง');
+{
+  const grouped = makeSandbox({ bookings: [...BOOKINGS,
+    { id: 'g1a', member_id: 'm2', job_name: 'งานหลายวัน', job_location: '', booking_date: '2026-11-20', status: 'reserved', group_ref: 'series-1', note: '', created_at: '', updated_at: '' },
+    { id: 'g1b', member_id: 'm2', job_name: 'งานหลายวัน', job_location: '', booking_date: '2026-11-22', status: 'reserved', group_ref: 'series-1', note: '', created_at: '', updated_at: '' },
+  ] });
+  await grouped.BookingAdmin.init();
+  const html = bodyOf(grouped);
+  ok('รวมวันที่ไม่ติดกันของ group_ref เดียวเป็นงานเดียว', (html.match(/งานหลายวัน/g) || []).length === 1
+    && html.includes('20 พ.ย. 69, 22 พ.ย. 69') && html.includes('ใบงานเดียว · 2 วัน'), html.slice(html.indexOf('งานหลายวัน') - 80, html.indexOf('งานหลายวัน') + 160));
 }
 
 console.log('\n[4] ปุ่มต้องโผล่ตามสถานะ — ผิดสถานะคือของหายหรือสต็อกเพี้ยน');
@@ -322,6 +339,7 @@ console.log('\n[4] ปุ่มต้องโผล่ตามสถานะ 
   ok('cancelled -> ไม่มีปุ่มเขียนใด ๆ เหลือ', !cancelled.includes('data-bkad="checkout"') && !cancelled.includes('data-bkad="cancel"')
     && !cancelled.includes('data-bkad="settle"') && !cancelled.includes('data-bkad="edit"'));
   ok('cancelled -> บอกว่าของกลับเข้าคลังทั้งหมด', cancelled.includes('ยกเลิกแล้ว'));
+  ok('ใบจองที่ยกเลิกแสดงปุ่มลบประวัติได้แม้อยู่ในช่วงวันนี้/ล่วงหน้า', cancelled.includes('data-bkad="delete-history"'));
   ok('สถานะถูกทำป้ายให้แยกออก', html.includes('bkad-status is-reserved') && html.includes('bkad-status is-overdue'));
 }
 
@@ -499,7 +517,7 @@ console.log('\n[14] แก้จำนวนที่คืน — ต้อง�
   const W14 = makeSandbox();
   await W14.BookingAdmin.init();
   W14.BookingAdmin.openEditor('b1');
-  const root = W14.__ids.bookingAdminPanel;
+  const root = W14.__ids.bookingHistoryPanel;
   root.fire('input', { target: { getAttribute: (k) => ({ 'data-bkad': 'line-ret', 'data-i': '0' }[k] ?? null), value: '99' } });
   ok('คืนเกินจำนวนจอง -> ตีกลับมาที่จำนวนจอง', W14.BookingAdmin._state.editing.lines[0].returned_quantity === 4,
     String(W14.BookingAdmin._state.editing.lines[0].returned_quantity));
@@ -540,19 +558,17 @@ console.log('\n[16] XSS — ชื่อคน ชื่องาน สถา�
   ok('ไม่มี attribute ที่เริ่มด้วย on= ในแท็กที่แผงสร้าง', !onAttr, onAttr ? onAttr.slice(0, 150) : `ตรวจ ${realTags.length} แท็ก`);
 }
 
-console.log('\n[17] รายการที่ยังไม่ระบุจำนวน — ต้องแยกประเภทและชี้ทางไปแก้');
+console.log('\n[17] ซ่อนรายการที่ยังไม่ระบุจำนวนตามคำขอ');
 {
   const html = bodyOf(W);
-  ok('บอกจำนวนรายการที่จองไม่ได้', html.includes('2 รายการ'));
-  ok('อธิบายว่าต่างจาก "ของหมด"', html.includes('ยังไม่ระบุจำนวน — จองไม่ได้') && html.includes('ต่างจาก'));
-  ok('แยกอุปกรณ์ / อุปกรณ์เสริม', html.includes('ไปเติมจำนวน') && html.includes('equipment.html') && html.includes('accessories.html'));
-  ok('โชว์ชื่อรายการที่ขาด', html.includes('Cable ไม่ระบุจำนวน') && html.includes('Old Fresnel'));
+  ok('รายละเอียดรายการที่ยังไม่ระบุจำนวนถูกนำออกจากส่วนประวัติ',
+    !html.includes('รายการที่ยังไม่ระบุจำนวนในสต็อก') && !html.includes('Cable ไม่ระบุจำนวน') && !html.includes('Old Fresnel'));
 }
 
 console.log('\n[18] หน้าเว็บ — แผงต้องอยู่จริง และสคริปต์ต้องโหลดก่อน admin.js');
 {
   const html = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
-  ['bookingAdminPanel', 'bookingAdminBody', 'bookingAdminSummary', 'refreshBookingsBtn'].forEach((id) => {
+  ['bookingHistoryPanel', 'bookingHistoryBody', 'refreshBookingHistoryBtn'].forEach((id) => {
     ok(`admin.html มี id="${id}"`, html.includes(`id="${id}"`));
   });
   const order = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
@@ -561,12 +577,12 @@ console.log('\n[18] หน้าเว็บ — แผงต้องอยู�
     order.indexOf('js/booking-admin.js') < order.indexOf('js/admin.js'), order.join(' | '));
   ok('booking-store.js มาก่อน booking-admin.js (แผงอ่านยอดจากสโตร์)',
     order.indexOf('js/booking-store.js') < order.indexOf('js/booking-admin.js'));
-  ok('แผงมีปุ่มตรวจซ้ำที่ผูก data-bkad="refresh"', /id="refreshBookingsBtn"[^>]*data-bkad="refresh"/.test(html));
-  ok('แผงอธิบายว่าซ่อนจาก crew ไม่ใช่กำแพงความปลอดภัย (RLS ต่างหาก)',
-    html.includes('กำแพงจริงคือ RLS') || html.includes('กำแพงความปลอดภัย'));
+  ok('ส่วนประวัติมีปุ่มตรวจซ้ำที่ผูก data-bkad="refresh"', /id="refreshBookingHistoryBtn"[^>]*data-bkad="refresh"/.test(html));
+  ok('ย้ายแผงจัดการใบจองเดิมออกแล้ว', !html.includes('id="bookingAdminPanel"') && !html.includes('id="bookingAdminBody"'));
+  ok('นำปุ่มเปิดปฏิทินและดูแบบสมาชิกออกจากประวัติ', !html.includes('เปิดปฏิทินจอง') && !html.includes('ดูหน้าจองแบบสมาชิก'));
 
   const adminSrc = fs.readFileSync(path.join(ROOT, 'js/admin.js'), 'utf8');
-  ok('admin.js ซ่อนแผงนี้จาก crew', /setVisible\('bookingAdminPanel', isAdminViewer\)/.test(adminSrc));
+  ok('admin.js แสดง BookingAdmin ในส่วนประวัติสำหรับ admin เท่านั้น', /if \(isAdminViewer\)[\s\S]{0,400}BookingAdmin\.init\(\)/.test(adminSrc));
   ok('admin.js เรียก init เฉพาะ admin', /if \(isAdminViewer\)[\s\S]{0,400}BookingAdmin\.init\(\)/.test(adminSrc));
   ok('init ที่พังต้องไม่ลากหน้า admin พังตาม (มี try/catch)', /try \{\s*await window\.BookingAdmin\.init\(\);[\s\S]{0,200}console\.error/.test(adminSrc));
   ok('เลิกบอกว่าปุ่มจอง "กดได้เร็ว ๆ นี้"', !adminSrc.includes('กดได้เร็ว ๆ นี้'));
@@ -583,7 +599,7 @@ console.log('\n[19] แผงต้องไม่เขียนจำนวน
     [...new Set(tables)].every((t) => ['bookings', 'booking_items', 'members', 'v_booking_stale', 'v_item_stock'].includes(t)),
     [...new Set(tables)].join(','));
   ok('rpc ที่เรียกมีแค่ของฝั่งจอง', [...new Set([...src.matchAll(/rpc\(\s*['"]([a-z_]+)['"]/g)].map((m) => m[1]))]
-    .every((n) => ['settle_booking', 'booking_day_flags_between'].includes(n)));
+    .every((n) => ['settle_booking', 'booking_day_flags_between', 'delete_booking_history'].includes(n)));
   ok('ทุกข้อความจากฐานข้อมูลถูก esc() ก่อนลง innerHTML', (src.match(/esc\(/g) || []).length > 20, String((src.match(/esc\(/g) || []).length));
 }
 
