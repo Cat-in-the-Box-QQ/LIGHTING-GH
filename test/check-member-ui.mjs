@@ -40,7 +40,10 @@ function extract(name) {
 }
 
 const FUNCS = ['applyRoleVisibility', 'renderMembers', 'openMemberModal', 'refreshMembers'];
-const WRAPPED = '(async () => {\n' + FUNCS.map(extract).join('\n\n')
+const COLOR_FUNCS = ['hueToHex', 'hexToHue', 'saveMemberColor', 'memberColorControl'];
+const WRAPPED = '(async () => {\nconst MEMBER_COLOR_PRESETS = [0, 28, 48, 85, 125, 170, 205, 228, 270, 315, 345];\nconst memberText = (text) => text;\n'
+  + COLOR_FUNCS.map(extract).join('\n\n') + '\n'
+  + FUNCS.map(extract).join('\n\n')
   + '\n' + FUNCS.map((f) => `window.${f} = ${f};`).join('\n')
   + ' })()';
 
@@ -61,6 +64,9 @@ function El(tag = 'div', id = '') {
     _html: '',
     _handlers: {},
     appendChild(child) { e.children.push(child); return child; },
+    append(...children) { children.forEach((child) => e.appendChild(child)); },
+    setAttribute(name, value) { (e.attributes ||= {})[name] = String(value); },
+    getAttribute(name) { return (e.attributes || {})[name] ?? null; },
     addEventListener(ev, fn) { e._handlers[ev] = fn; },
     querySelector(sel) {
       if (sel === 'tbody') { e._tbody ||= El('tbody'); return e._tbody; }
@@ -94,6 +100,10 @@ function mockClient(tables, opts = {}) {
   const calls = [];
   return {
     _calls: calls,
+    async rpc(name, args) {
+      calls.push({ kind: 'rpc', name, args });
+      return opts.rpcError ? { data: null, error: { message: opts.rpcError } } : { data: args.p_color_hue, error: null };
+    },
     from(table) {
       const rows = tables[table] || [];
       const q = {
@@ -183,7 +193,8 @@ function build({
 
 // ---------------- ตัวช่วยอ่านตาราง ----------------
 const cells = (tr) => tr.children.filter((c) => c.tagName === 'TD');
-const cellTexts = (tr) => cells(tr).map((c) => c.textContent);
+const nodeText = (node) => `${node.textContent || ''}${(node.children || []).map(nodeText).join('')}`;
+const cellTexts = (tr) => cells(tr).map(nodeText);
 // ปุ่มอยู่ช่องสุดท้ายเท่านั้น — ช่องสิทธิ์/สถานะก็มี <span> เป็นลูก
 // ถ้านับทุกช่องจะได้ badge ปนมาด้วย (เคยทำให้เทสต์วัดผิดตัว)
 const btnTexts = (tr) => cells(tr).at(-1).children.map((b) => b.textContent);
@@ -195,9 +206,9 @@ const tbodyOf = (el) => el._tbody || el;
 // ---------------- ข้อมูลทดสอบ ----------------
 // หน้าตาเหมือนแถวจริงที่ Supabase คืนมา (snake_case, id เป็น uuid)
 const ROWS = [
-  { id: 'u-1', auth_uid: 'a-1', code: 'ADMIN01', full_name: 'คุณเจ้าของ', email: 'zombe.jpm@gmail.com', phone: '0812345678', role: 'admin', active: true, note: null },
-  { id: 'u-2', auth_uid: 'a-2', code: 'TK01', full_name: 'สมชาย ใจดี', email: 'somchai@company.com', phone: null, role: 'crew', active: true, note: 'ทีมไฟ' },
-  { id: 'u-3', auth_uid: 'a-3', code: 'M001', full_name: 'somchai', email: 'newbie@company.com', phone: null, role: 'crew', active: false, note: null },
+  { id: 'u-1', auth_uid: 'a-1', code: 'ADMIN01', full_name: 'คุณเจ้าของ', email: 'zombe.jpm@gmail.com', phone: '0812345678', role: 'admin', active: true, note: null, color_hue: 137 },
+  { id: 'u-2', auth_uid: 'a-2', code: 'TK01', full_name: 'สมชาย ใจดี', email: 'somchai@company.com', phone: null, role: 'crew', active: true, note: 'ทีมไฟ', color_hue: 210 },
+  { id: 'u-3', auth_uid: 'a-3', code: 'M001', full_name: 'somchai', email: 'newbie@company.com', phone: null, role: 'crew', active: false, note: null, color_hue: 85 },
 ];
 const LAST_ADMIN_ERROR = 'ไม่สามารถปิดการใช้งานได้ เพราะจะทำให้ไม่มีผู้ดูแลระบบ (admin) ที่ยังใช้งานเหลืออยู่ — ตั้ง admin คนอื่นก่อน แล้วค่อยลดสิทธิ์รายนี้';
 
@@ -223,7 +234,7 @@ try {
 const st = sb.MemberStore.status();
 chk('ต่อ Supabase ได้', st.isSupabase, 'mode=' + st.mode);
 const tb = tbodyOf(byId.memberList);
-chk('สร้างตาราง 3 แถว', tb.children.length === 3, 'ได้ ' + tb.children.length);
+chk('สร้างสมาชิก 3 แถวและแถวใบจองของเจ้าของ', tb.children.length === 4, 'ได้ ' + tb.children.length);
 chk(
   'summary นับถูก',
   /ผู้ดูแลระบบ \(admin\) ใช้งาน 1 คน.*ทีมงาน \(crew\) ใช้งาน 1 คน.*ปิดใช้งาน 1 คน.*ทั้งหมด 3 แถว/.test(byId.memberSummary.textContent),
@@ -234,11 +245,15 @@ chk('แผงปัญหาซ่อน', byId.memberProblemBox.style.display 
 chk('แถวที่ถูกปิดใช้งานขึ้นเป็นแถวแรก', cellTexts(tb.children[0])[0] === 'M001', tb.children.map((tr) => cellTexts(tr)[0]).join(' → '));
 chk(
   'admin ขึ้นก่อน crew',
-  cellTexts(tb.children[1])[0] === 'ADMIN01' && cellTexts(tb.children[2])[0] === 'TK01',
+  cellTexts(tb.children[1])[0] === 'ADMIN01' && cellTexts(tb.children[3])[0] === 'TK01',
   tb.children.map((tr) => cellTexts(tr)[0]).join(' → '),
 );
 
 const self = rowOf(tb, 'ADMIN01');
+chk('ใบจองอยู่แถวแยกใต้เจ้าของและกินพื้นที่เต็มตาราง',
+  tb.children.indexOf(self) === 1 && tb.children[2].className === 'my-bookings-row'
+    && cells(tb.children[2])[0].colSpan === 7,
+  tb.children.map((tr) => tr.className).join(', '));
 chk(
   'แถวตัวเองถูกไฮไลต์และมี "← คุณ"',
   self.className === 'table-light' && cellTexts(self).some((t) => t.includes('← คุณ')),
@@ -246,6 +261,26 @@ chk(
 );
 chk('แถวตัวเองมีปุ่ม แก้ไข + ปิดใช้งาน', btnTexts(self).join(',') === 'แก้ไข,ปิดใช้งาน', btnTexts(self).join(','));
 chk('badge สถานะตัวเอง = ใช้งาน', badgeTexts(self).includes('ใช้งาน'), badgeTexts(self).join(','));
+const nameCell = cells(self)[1];
+const colorControl = nameCell?.children[0]?.children[0];
+const colorDot = colorControl?.children[0];
+const palette = colorControl?.children[1];
+const customRow = palette?.children[1];
+chk('จุดสีแสดงนำหน้าชื่อและมีป๊อปอัปจานสี', colorDot?.className === 'member-color-dot'
+  && palette?.className === 'member-color-popover' && palette.hidden === true);
+chk('จานสีมีตัวเลือกสีสำเร็จรูปและช่องเลือกสี', customRow?.children[0]?.type === 'color'
+  && palette?.children[2]?.children.length === 11
+  && customRow.children[0].value === colorDot.style.backgroundColor);
+colorDot?._handlers.click?.({ preventDefault() {}, stopPropagation() {} });
+chk('กดจุดสีแล้วเปิดป๊อปอัปจานสี', palette?.hidden === false);
+const selfColorInput = customRow?.children[0];
+selfColorInput.value = '#ff0000';
+await customRow?.children[1]?.click();
+await new Promise((resolve) => setTimeout(resolve, 0));
+const colorRpc = sb.sb._calls.find((call) => call.kind === 'rpc' && call.name === 'admin_set_member_color');
+chk('admin บันทึกสีผ่าน RPC ระบุสมาชิกเป้าหมาย', colorRpc?.args.p_color_hue === 0 && colorRpc?.args.p_member_id === 'u-1', JSON.stringify(colorRpc));
+chk('หลังบันทึก ลูกสีและค่าสีในป๊อปอัปตรงกันตาม hue ที่บันทึก', colorDot.style.backgroundColor === customRow.children[0].value
+  && colorRpc?.args.p_color_hue === 0, `${colorDot.style.backgroundColor} / ${customRow.children[0].value}`);
 
 const pend = rowOf(tb, 'M001');
 chk('แถวที่ถูกปิดใช้งานมีปุ่ม แก้ไข + เปิดใช้งาน', btnTexts(pend).join(',') === 'แก้ไข,เปิดใช้งาน', btnTexts(pend).join(','));
@@ -408,7 +443,11 @@ const sbCrew = build({
 });
 await sbCrew.refreshMembers();
 const tbCrew = tbodyOf(byId.memberList);
-chk('เห็นแถวเดียว', tbCrew.children.length === 1, 'ได้ ' + tbCrew.children.length + ' แถว');
+chk('crew เห็นแถวสมาชิกและแถวใบจองใต้เจ้าของ', tbCrew.children.length === 2, 'ได้ ' + tbCrew.children.length + ' แถว');
+chk('crew เห็นจุดสีแบบไม่กดแก้ได้ และยังเห็นแถวใบจอง', tbCrew.children[1]?.className === 'my-bookings-row'
+  && cells(tbCrew.children[1])[0].colSpan === 5
+  && cells(tbCrew.children[0])[1]?.children[0]?.children[0]?.className === 'member-color-dot is-static',
+  tbCrew.children.map((tr) => tr.className).join(', '));
 chk(
   'แถวนั้นคือของตัวเอง (ไม่ใช่ admin)',
   cellTexts(tbCrew.children[0])[0] === 'TK01' && /← คุณ/.test(cellTexts(tbCrew.children[0]).join('|')),
@@ -452,6 +491,8 @@ chk(
   ADMIN_PANELS.filter((id) => byId[id].style.display !== 'none').join(','),
 );
 chk('crew: โชว์คำอธิบายฝั่ง crew', byId.memberCrewHint.style.display === '');
+chk('crew: ประวัติย้อนหลังแสดงใต้ทีมงานและสิทธิ์',
+  (fakeDocument.getElementById('bookingHistoryPanel').style.display ?? '') === '');
 // memberPanel ไม่ได้ถูก applyRoleVisibility แตะ (ต้องโชว์เสมอสำหรับทุกสิทธิ์)
 // จึงต้องขอ element ผ่าน fakeDocument ก่อน — byId สร้างตอนถูก getElementById เท่านั้น
 chk(
@@ -460,6 +501,8 @@ chk(
   'display=' + fakeDocument.getElementById('memberPanel').style.display,
 );
 sbVis.applyRoleVisibility(true);
+chk('admin: เห็นรายการใบจองเดียวกันในส่วนประวัติใต้ทีมงานและสิทธิ์',
+  (fakeDocument.getElementById('bookingHistoryPanel').style.display ?? '') === '');
 chk(
   'admin: กลับมาเห็นทุกแผง',
   ADMIN_PANELS.every((id) => byId[id].style.display === ''),

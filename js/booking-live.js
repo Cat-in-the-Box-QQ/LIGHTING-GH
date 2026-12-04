@@ -25,7 +25,7 @@ const BookingLiveProvider = (() => {
   const OVERDUE_CARRY_LIMIT = 500;   // กันดึงใบค้างคืนเก่า ๆ มาทั้งตาราง
 
   const DETAIL_COLUMNS = [
-    'day', 'booking_id', 'job_name', 'job_location', 'status', 'note', 'group_ref',
+    'day', 'booking_id', 'job_name', 'job_location', 'status', 'note', 'group_ref', 'client_name',
     'member_id', 'member_name', 'member_code', 'member_hue',
     'booking_item_id', 'item_type', 'item_id', 'item_name', 'item_stock',
     'quantity', 'returned_quantity', 'item_note',
@@ -161,6 +161,7 @@ const BookingLiveProvider = (() => {
           personCode: r.member_code || '',
           hue: r.member_hue === null || r.member_hue === undefined ? null : Number(r.member_hue),
           jobName: r.job_name || '(ไม่ระบุชื่องาน)',
+          clientName: r.client_name || '',
           jobLocation: r.job_location || '',
           status: r.status || 'reserved',
           note: r.note || '',

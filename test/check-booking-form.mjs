@@ -211,6 +211,7 @@ console.log('\n[3] เปิดฟอร์ม — เห็นใครกำ�
 const S3 = makeSandbox();
 await S3.win.BookingForm.open({ date: '2026-11-20' });
 {
+  click(S3, 'calendar-open');
   const body = bodyHtmlOf(S3);
   const foot = footHtmlOf(S3);
   ok('แผงถูกแขวนไว้กับ body', S3.doc.body.children.length === 1);
@@ -222,11 +223,11 @@ await S3.win.BookingForm.open({ date: '2026-11-20' });
   ok('บอกชัดว่าเปลี่ยนผู้จองแทนคนอื่นไม่ได้', body.includes('ผู้จองคือคุณ'));
   ok('มีช่องชื่องาน (จำเป็น)', body.includes('data-bk="job"') && body.includes('ชื่องาน'));
   ok('มีช่องสถานที่', body.includes('data-bk="loc"'));
-  ok('มีช่องวันที่', body.includes('data-bk="date"'));
+  ok('มีปุ่มเลือกวันที่จุดเดียว เปิดปฏิทินเลือกหลายวัน', body.includes('data-bk="calendar-open"') && !body.includes('data-bk="date"'));
+  ok('ปฏิทินมีปุ่มยืนยันวันที่', body.includes('data-bk="calendar-confirm"'));
   ok('มีช่องหมายเหตุ', body.includes('data-bk="note"'));
-  ok('crew ห้ามเลือกวันย้อนหลัง (ใส่ min = วันนี้ของระบบ)', body.includes(`min="${TODAY}"`), TODAY);
-  ok('วันที่ในฟอร์มเป็นวันที่ขอมา', /data-bk="date"[^>]*value="2026-11-20"/.test(body));
-  ok('แสดงวันที่แบบไทย พ.ศ.', body.includes('20 พฤศจิกายน 2569'));
+  ok('crew ห้ามเลือกวันย้อนหลัง (ปิดวันก่อนวันนี้ในปฏิทิน)', body.includes(`data-date="${TODAY.slice(0, 8)}12"`) && /data-date="2026-11-12"[^>]*disabled/.test(body), TODAY);
+  ok('วันที่เริ่มต้นแสดงในปุ่มเลือกวัน', body.includes('20/11') && body.includes('1 วัน'));
   ok('ปุ่มบันทึกกดได้', !/data-bk="submit"[^>]*disabled/.test(foot));
   ok('ยังไม่มีรายการ = บอกว่ายังไม่ได้เลือก', body.includes('ยังไม่ได้เลือกอุปกรณ์'));
   ok('แท็บอุปกรณ์แสดงอุปกรณ์ทั้ง 2 รายการ (ยังไม่รวมอุปกรณ์เสริม)', (body.match(/bk-pick-row/g) || []).length === 2, String((body.match(/bk-pick-row/g) || []).length));
@@ -308,18 +309,11 @@ click(S3, 'submit');
   ok('บอกว่าจะต้องระบุชื่องาน', body.includes('ต้องระบุชื่องาน'), body.slice(-200));
 }
 
-console.log('\n[9] crew จองย้อนหลังไม่ได้ (admin เท่านั้น)');
-S3.doc.body.children[0].fire('input', {
-  target: { getAttribute: (k) => ({ 'data-bk': 'job' }[k] ?? null), value: 'ถ่ายโฆษณา A', tagName: 'INPUT' },
-});
-await (async () => {
-  S3.doc.body.children[0].fire('change', { target: { getAttribute: (k) => (k === 'data-bk' ? 'date' : null), value: '2026-11-01' } });
-  await new Promise((r) => global.setTimeout(r, 5));
-})();
+console.log('\n[9] ห้ามจองย้อนหลังทุกบทบาท');
 {
-  const body = bodyHtmlOf(S3);
-  ok('วันที่ถูกเด้งกลับมาเป็นวันนี้ของระบบ', /data-bk="date"[^>]*value="2026-11-13"/.test(body), body.match(/data-bk="date"[^>]*value="[^"]*"/)?.[0]);
-  ok('บอกเหตุผลเป็นภาษาไทย', body.includes('จองย้อนหลังไม่ได้'), body.slice(-220));
+  const pastDay = `data-date="${TODAY.slice(0, 8)}12"`;
+  ok('วันก่อนวันนี้ถูกปิดในปฏิทิน', bodyHtmlOf(S3).includes(pastDay) && /data-date="2026-11-12"[^>]*disabled/.test(bodyHtmlOf(S3)));
+  ok('วันในอนาคตยังเลือกได้', /data-date="2026-11-20"[^>]*>20<\/button>/.test(bodyHtmlOf(S3)));
 }
 
 console.log('\n[10] บันทึกจริง — payload ที่ส่งเข้า create_booking() ต้องถูกต้อง');
@@ -328,6 +322,7 @@ await new Promise((r) => global.setTimeout(r, 5));
 S3.doc.body.children[0].fire('input', {
   target: { getAttribute: (k) => ({ 'data-bk': 'loc' }[k] ?? null), value: 'สตูดิโอ 2', tagName: 'INPUT' },
 });
+S3.doc.body.children[0].fire('input', { target: { getAttribute: (k) => k === 'data-bk' ? 'job' : null, value: 'ถ่ายโฆษณา A', tagName: 'INPUT' } });
 click(S3, 'submit');
 await new Promise((r) => global.setTimeout(r, 5));
 {
@@ -362,22 +357,46 @@ console.log('\n[10b] เลือกวันเว้นช่วงได้�
   await S10b.win.BookingForm.open({ date: '2026-11-20' });
   S10b.doc.body.children[0].fire('input', { target: { getAttribute: (k) => ({ 'data-bk': 'job' }[k] ?? null), value: 'กองถ่ายหลายวัน', tagName: 'INPUT' } });
   click(S10b, 'add', { 'data-type': 'accessory', 'data-id': '3' });
-  S10b.doc.body.children[0].fire('change', { target: { getAttribute: (k) => k === 'data-bk' ? 'add-date-input' : null, value: '2026-11-22' } });
-  click(S10b, 'add-date');
+  click(S10b, 'calendar-open');
+  click(S10b, 'calendar-day', { 'data-date': '2026-11-22' });
+  click(S10b, 'calendar-confirm');
   await new Promise((r) => global.setTimeout(r, 10));
   const html = bodyHtmlOf(S10b);
-  ok('แสดงวันที่เลือกสองวันแยกกัน โดยไม่จองวันคั่นกลาง', html.includes('20 พฤศจิกายน 2569') && html.includes('22 พฤศจิกายน 2569')
-    && !html.includes('21 พฤศจิกายน 2569'));
+  ok('ปุ่มเดียวแสดงวันเลือก 20 และ 22 โดยไม่รวมวัน 21', html.includes('20/11, 22/11') && html.includes('2 วัน'));
   click(S10b, 'submit');
   await new Promise((r) => global.setTimeout(r, 10));
-  ok('ส่งวันที่เป็นอาร์เรย์เรียงตามวันให้ create_booking_series', S10b.rpcCalls.length === 1
+  ok('ส่งวันที่เลือกเป็นอาร์เรย์เรียงวันให้ create_booking_series', S10b.rpcCalls.length === 1
     && S10b.rpcCalls[0].name === 'create_booking_series'
     && eq(S10b.rpcCalls[0].args.p_booking_dates, ['2026-11-20', '2026-11-22']), JSON.stringify(S10b.rpcCalls));
-  ok('ส่งรายการและจำนวนเดียวกันสำหรับทุกวันที่เลือก', S10b.rpcCalls[0].args.p_items.length === 1
-    && S10b.rpcCalls[0].args.p_items[0].quantity === 1);
-  const removeButtons = (bodyHtmlOf(S10b).match(/data-bk="remove-date"/g) || []).length;
-  ok('มีปุ่มเอาวันออกและคงวันอย่างน้อยหนึ่งวัน', removeButtons === 2
-    && !/data-bk="remove-date"[^>]*disabled/.test(bodyHtmlOf(S10b)));
+}
+
+console.log('\n[10c] แก้ใบจองวันเดียว — เพิ่ม/ลดอุปกรณ์ผ่าน RPC แบบ atomic');
+{
+  const edit = makeSandbox();
+  await edit.win.BookingForm.open({
+    editBookingId: 'existing-booking', date: TODAY, jobName: 'งานเดิม', clientName: 'ลูกค้าเดิม',
+    items: [{ itemType: 'fixture', itemId: 1, itemName: 'Aladdin Bi-Flex 1', quantity: 2 }],
+  });
+  ok('เปิดโหมดแก้ไขพร้อมรายการเดิม', footHtmlOf(edit).includes('บันทึกการแก้ไข')
+    && bodyHtmlOf(edit).includes('data-bk-line="fixture:1"'));
+  ok('โหมดแก้ไขมีช่องชื่อลูกค้าเด่นชัดให้เปลี่ยน', bodyHtmlOf(edit).includes('data-bk="client"')
+    && bodyHtmlOf(edit).includes('bk-client-edit') && bodyHtmlOf(edit).includes('แก้ไขได้'));
+  ok('ฟอร์มระบุว่าชื่อลูกค้าใหม่จะแทนชื่อเดิมทุกวันในใบงาน', bodyHtmlOf(edit).includes('ใช้แทนชื่อเดิมทั้งใบงาน')
+    && bodyHtmlOf(edit).includes('ชื่อลูกค้าจะเปลี่ยนทุกวันในใบงานเดียวกัน'));
+  click(edit, 'dec', { 'data-type': 'fixture', 'data-id': '1' });
+  click(edit, 'add', { 'data-type': 'accessory', 'data-id': '3' });
+  edit.doc.body.children[0].fire('input', { target: { getAttribute: (k) => k === 'data-bk' ? 'job' : null, value: 'แก้ชื่องานแล้ว', tagName: 'INPUT' } });
+  edit.doc.body.children[0].fire('input', { target: { getAttribute: (k) => k === 'data-bk' ? 'client' : null, value: 'ลูกค้าใหม่', tagName: 'INPUT' } });
+  click(edit, 'submit');
+  await new Promise((r) => global.setTimeout(r, 10));
+  const call = edit.rpcCalls.find((c) => c.name === 'edit_booking_sheet');
+  ok('บันทึกเรียก edit_booking_sheet ไม่สร้างใบใหม่', !!call && edit.rpcCalls.length === 1);
+  ok('บันทึกได้เฉพาะ booking ที่เปิดแก้', call?.args.p_booking_id === 'existing-booking');
+  ok('รายการที่ลดจำนวนส่งตามค่าใหม่', call?.args.p_items.some((i) => i.item_type === 'fixture' && i.quantity === 1));
+  ok('รายการที่เพิ่มส่งเข้าใบเดิม', call?.args.p_items.some((i) => i.item_type === 'accessory' && i.item_id === 3));
+  ok('แก้ชื่องานและข้อมูลลูกค้าได้', call?.args.p_job_name === 'แก้ชื่องานแล้ว' && call?.args.p_client_name === 'ลูกค้าใหม่');
+  const groupEditSql = fs.readFileSync(path.join(ROOT, 'supabase/migration-2026-12-04m-edit-booking-group-client-name.sql'), 'utf8');
+  ok('RPC ใช้ group_ref แล้วแทนชื่องานและชื่อลูกค้าให้ทุกวันในกลุ่ม', /where id = any\(v_target_ids\)/i.test(groupEditSql) && /job_name = btrim\(p_job_name\)/i.test(groupEditSql) && /client_name = nullif\(btrim\(coalesce\(p_client_name/i.test(groupEditSql));
 }
 
 console.log('\n[11] ฐานข้อมูลปฏิเสธ -> ต้องโชว์ข้อความของ trigger ตามจริง ไม่แปลเอง');
@@ -484,18 +503,18 @@ console.log('\n[17] XSS — ข้อมูลจากฐานข้อมู�
   ok('& ถูก escape', body.includes('&amp;'), body.slice(0, 240));
 }
 
-console.log('\n[18] admin จองย้อนหลังได้ (ตามกฎฝั่ง SQL)');
+console.log('\n[18] admin ก็จองย้อนหลังไม่ได้');
 {
   const sbx = makeSandbox({ role: 'admin' });
   await sbx.win.BookingForm.open({ date: '2026-11-01', items: [{ itemType: 'accessory', itemId: 3, quantity: 1 }] });
+  click(sbx, 'calendar-open');
   const body = bodyHtmlOf(sbx);
-  ok('ช่องวันที่ไม่ใส่ min ให้ admin', !body.includes(`min="${TODAY}"`), body.match(/data-bk="date"[^>]*/)?.[0]);
-  ok('บอกว่าสิทธิ์ admin จองย้อนหลังได้', body.includes('สิทธิ์ผู้ดูแลระบบ (admin) จองย้อนหลังได้'),
-    (body.match(/bk-who-note[^<]*</) || [body.slice(0, 120)])[0]);
+  ok('ปฏิทินปิดวันย้อนหลังให้ admin ด้วย', /data-date="2026-11-12"[^>]*disabled/.test(body));
+  ok('ฟอร์มไม่คงวันย้อนหลังที่มาจากลิงก์', !body.includes('1/11') && body.includes('data-bk="calendar-open"'));
   sbx.doc.body.children[0].fire('input', { target: { getAttribute: (k) => ({ 'data-bk': 'job' }[k] ?? null), value: 'บันทึกย้อนหลัง', tagName: 'INPUT' } });
   click(sbx, 'submit');
   await new Promise((r) => global.setTimeout(r, 5));
-  ok('admin บันทึกวันในอดีตได้', sbx.rpcCalls.length === 1 && sbx.rpcCalls[0].args.p_booking_date === '2026-11-01', JSON.stringify(sbx.rpcCalls[0] && sbx.rpcCalls[0].args));
+  ok('admin ส่งวันย้อนหลังไม่ได้—ฟอร์มปรับเป็นวันนี้ก่อนยิง RPC', sbx.rpcCalls.length === 1 && sbx.rpcCalls[0].args.p_booking_date === TODAY, JSON.stringify(sbx.rpcCalls));
 }
 
 console.log('\n[19] ฟอร์มห้ามแตะจำนวนสต็อกในคลังเด็ดขาด');
@@ -505,17 +524,18 @@ console.log('\n[19] ฟอร์มห้ามแตะจำนวนสต็
   ok('ไม่มีการ insert เข้าตารางคลัง', !/\.from\(\s*['"](fixtures|accessories)['"]\s*\)[\s\S]{0,120}\.insert\(/.test(src));
   ok('ไม่อ้างคอลัมน์ stock_count แบบเขียนค่า', !/stock_count\s*[:=]/.test(src));
   const writes = (src.match(/sb\.rpc\(\s*['"]([a-z_]+)['"]/g) || []).map((m) => m.replace(/.*['"]([a-z_]+)['"]/g, '$1'));
-  ok('การเขียนผ่าน RPC เท่านั้น (วันเดียวใช้ create_booking; หลายวันใช้ create_booking_series)',
-    [...new Set(writes)].every((name) => ['create_booking', 'create_booking_series'].includes(name))
+  ok('การเขียนผ่าน RPC เท่านั้น (สร้างวันเดียว/ชุดวัน และแก้ใบเดิมด้วย RPC)',
+    [...new Set(writes)].every((name) => ['create_booking', 'create_booking_series', 'edit_booking_sheet'].includes(name))
       && [...new Set(writes)].includes('create_booking') && [...new Set(writes)].includes('create_booking_series'), writes.join(','));
-  ok('ไม่ insert เข้า bookings/booking_items ตรง ๆ (ต้องผ่าน create_booking เพื่อให้ rollback ทั้งก้อน)',
-    !/\.from\(\s*['"]booking(s|_items)['"]\s*\)/.test(src));
+  ok('ไม่ insert เข้า bookings/booking_items ตรง ๆ (ต้องผ่าน RPC เพื่อให้ rollback ทั้งก้อน)',
+    !/\.from\(\s*['"]booking(s|_items)['"]\s*\)[\s\S]{0,120}\.insert\(/.test(src));
+  ok('อัปเดตชื่อลูกค้าเฉพาะหลัง RPC สร้างใบจองสำเร็จ', /\.update\(\{\s*client_name:\s*st\.clientName\.trim\(\)/.test(src));
 }
 
 console.log('\n[20] booking.html ต้องโหลดไฟล์ให้ครบและถูกลำดับ');
 {
   const html = fs.readFileSync(path.join(ROOT, 'booking.html'), 'utf8');
-  const order = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+  const order = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1].split('?')[0]);
   const need = ['js/supabase-config.js', 'js/supabase-client.js', 'js/admin-auth.js', 'js/booking-store.js',
     'js/booking-demo.js', 'js/booking-live.js', 'js/booking-form.js', 'js/booking-calendar.js'];
   ok('มีสคริปต์ที่ต้องใช้ครบ', need.every((f) => order.includes(f)), order.join(' | '));
@@ -616,32 +636,32 @@ console.log('\n[22] หน้า Inventory ต้องบอกว่าตั�
 
 console.log('\n[23] โหมดดูหน้าจองแบบสมาชิก (booking.html?as=member) — admin ต้องเจอกติกาเดียวกับ crew');
 {
-  // ปกติ: admin จองย้อนหลังได้ (§18 ตรวจไว้แล้ว)
-  // โหมดนี้ต้องตัดสิทธิ์นั้นออก เพราะจุดประสงค์คือ "ให้เห็นสิ่งที่สมาชิกเจอจริง"
+  // ทุกบทบาทถูกห้ามจองย้อนหลัง ทั้งในโหมดปกติและโหมดดูแบบสมาชิก
   const sbx = makeSandbox({ role: 'admin' });
   sbx.win.BookingMemberView = true;
   await sbx.win.BookingForm.open({ date: '2026-11-01', items: [{ itemType: 'accessory', itemId: 3, quantity: 1 }] });
   const body = bodyHtmlOf(sbx);
-  ok('โหมดสมาชิก: ช่องวันที่ใส่ min = วันนี้ เหมือนของ crew', body.includes(`min="${TODAY}"`), body.match(/data-bk="date"[^>]*/)?.[0]);
+  ok('โหมดสมาชิก: ปฏิทินใช้ปุ่มเลือกวันเดียว', body.includes('data-bk="calendar-open"') && !body.includes('data-bk="date"'));
   ok('โหมดสมาชิก: ไม่บอกว่า admin จองย้อนหลังได้', !body.includes('สิทธิ์ admin จองย้อนหลังได้'));
   ok('โหมดสมาชิก: บอกผู้ใช้ว่ากำลังดูแบบสมาชิกอยู่', body.includes('โหมดดูแบบสมาชิก'), body.slice(0, 0));
 
   sbx.doc.body.children[0].fire('input', { target: { getAttribute: (k) => ({ 'data-bk': 'job' }[k] ?? null), value: 'งานย้อนหลัง', tagName: 'INPUT' } });
   click(sbx, 'submit');
   await new Promise((r) => global.setTimeout(r, 5));
-  ok('โหมดสมาชิก: admin บันทึกย้อนหลังไม่ได้ (ไม่ยิง rpc เลย)', sbx.rpcCalls.length === 0, JSON.stringify(sbx.rpcCalls.map((c) => c.args)));
-  ok('โหมดสมาชิก: บอกเหตุผลตรง ๆ ว่าวันนี้คือวันไหน', /จองย้อนหลังไม่ได้/.test(bodyHtmlOf(sbx)), bodyHtmlOf(sbx).slice(0, 0));
+  ok('โหมดสมาชิก: admin ส่งย้อนหลังไม่ได้และถูกปรับเป็นวันนี้', sbx.rpcCalls.length === 1 && sbx.rpcCalls[0].args.p_booking_date === TODAY, JSON.stringify(sbx.rpcCalls.map((c) => c.args)));
+  ok('โหมดสมาชิก: แจ้งเตือนเมื่อวันที่ลิงก์ย้อนหลังถูกปรับ', body.includes('จองย้อนหลังไม่ได้'));
 
   // ถอดธงออก -> กลับเป็นสิทธิ์ admin เต็มเหมือนเดิม (ธงต้องไม่ค้าง)
   const sbx2 = makeSandbox({ role: 'admin' });
   await sbx2.win.BookingForm.open({ date: '2026-11-01', items: [{ itemType: 'accessory', itemId: 3, quantity: 1 }] });
-  ok('ไม่มีธง: admin ยังจองย้อนหลังได้ตามเดิม', !bodyHtmlOf(sbx2).includes(`min="${TODAY}"`));
+  ok('ไม่มีธง: admin ก็ถูกปรับวันย้อนหลังเป็นวันนี้', bodyHtmlOf(sbx2).includes('จองย้อนหลังไม่ได้') && bodyHtmlOf(sbx2).includes('13/11'));
 
   // crew ต้องไม่ได้รับผลกระทบจากธงนี้ (เขาเป็นสมาชิกอยู่แล้ว)
   const sbx3 = makeSandbox({ role: 'crew' });
   sbx3.win.BookingMemberView = true;
   await sbx3.win.BookingForm.open({ items: [{ itemType: 'accessory', itemId: 3, quantity: 1 }] });
-  ok('crew ในโหมดสมาชิก: ยังบังคับ min = วันนี้เหมือนเดิม', bodyHtmlOf(sbx3).includes(`min="${TODAY}"`));
+  click(sbx3, 'calendar-open');
+  ok('crew ในโหมดสมาชิก: วันก่อนวันนี้ในปฏิทินถูก disable', /data-date="2026-11-12"[^>]*disabled/.test(bodyHtmlOf(sbx3)));
   ok('crew ในโหมดสมาชิก: ไม่โผล่ข้อความเรื่องสิทธิ์ admin', !bodyHtmlOf(sbx3).includes('สิทธิ์ admin'));
 }
 

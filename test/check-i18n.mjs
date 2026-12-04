@@ -79,7 +79,7 @@ function makeSandbox(opts = {}) {
     },
     document: {
       body,
-      title: opts.title === undefined ? 'ปฏิทินจองอุปกรณ์ - Lighting GH' : opts.title,
+      title: opts.title === undefined ? 'ปฏิทินจองอุปกรณ์ - Gear Head' : opts.title,
       documentElement: htmlEl,
       createElement: (t) => new El(t),
       getElementById: (id) => {
@@ -239,8 +239,8 @@ console.log('\n[5] ข้อความ error จากฐานข้อมู
   W.I18N.set('en', { noReload: true });
   const cases = [
     ['ต้องระบุชื่องาน (job_name) ทุกใบจอง', 'Every booking must have a job name (job_name)'],
-    ['จองย้อนหลังไม่ได้ — เลือกวันนี้หรือวันถัดไป (admin เท่านั้นที่บันทึกย้อนหลังได้)',
-      'Back-dating is not allowed — choose today or a later date (only an admin can record a past date)'],
+    ['จองย้อนหลังไม่ได้ — วันนี้คือ 21 พฤศจิกายน 2569',
+      'Back-dated booking is not allowed — today is 21 พฤศจิกายน 2569'],
     ['ช่วงวันที่กว้างเกิน 92 วัน (ขอมา 401 วัน) — ให้แบ่งโหลดทีละไตรมาส',
       'The date range is wider than 92 days (you asked for 401) — load it one quarter at a time'],
     ['เฉพาะ admin เท่านั้นที่บันทึกการคืนของได้ — crew กดคืนเองจะทำให้สต็อกหลุดโดยไม่มีการตรวจของจริง',
@@ -270,7 +270,7 @@ console.log('\n[6] ตัวเดิน DOM — แปล text node และ a
   ok('แปล alt', img.getAttribute('alt') === 'View equipment list', img.getAttribute('alt'));
   ok('ตั้ง <html lang> เป็น en', W.document.documentElement.getAttribute('lang') === 'en');
   ok('แปลชื่อหน้า (<title>) ด้วย — อยู่นอก body ตัวเดิน DOM จึงมองไม่เห็น',
-    W.document.title === 'Equipment booking calendar - Lighting GH', W.document.title);
+    W.document.title === 'Equipment booking calendar - Gear Head', W.document.title);
 
   // สลับกลับไทยต้องได้ของเดิม
   W.I18N.set('th', { noReload: true });
@@ -279,7 +279,7 @@ console.log('\n[6] ตัวเดิน DOM — แปล text node และ a
   ok('สลับกลับไทย: title คืนค่าเดิม', btn.getAttribute('title') === 'กลับมาเดือนนี้ (T)', btn.getAttribute('title'));
   ok('สลับกลับไทย: placeholder คืนค่าเดิม', inp.getAttribute('placeholder') === 'ค้นหา / กรอง');
   ok('สลับกลับไทย: <html lang> กลับเป็น th', W.document.documentElement.getAttribute('lang') === 'th');
-  ok('สลับกลับไทย: ชื่อหน้าคืนค่าเดิม', W.document.title === 'ปฏิทินจองอุปกรณ์ - Lighting GH', W.document.title);
+  ok('สลับกลับไทย: ชื่อหน้าคืนค่าเดิม', W.document.title === 'ปฏิทินจองอุปกรณ์ - Gear Head', W.document.title);
 }
 
 console.log('\n[7] ตัวเดิน DOM — ต้องไม่แตะ script/style/code/pre/textarea/svg');
@@ -462,7 +462,7 @@ console.log('\n[15] โหมดดูหน้าจองแบบสมาช
   ok('ตั้งธง window.BookingMemberView', bHtml.includes('window.BookingMemberView = true'));
   ok('ธงถูกตั้ง "ก่อน" เปิดฟอร์มจาก ?book=', bHtml.indexOf('window.BookingMemberView = true') < bHtml.indexOf('BookingForm.open('));
   ok('ป้ายมีทางกลับโหมด admin', /href="booking\.html"[^>]*>กลับโหมด admin/.test(bHtml));
-  ok('ป้ายบอกว่าอะไรถูกปิดบ้าง (จองย้อนหลัง)', bHtml.includes('การจองย้อนหลังที่ถูกปิด'));
+  ok('ป้ายบอกกติกาห้ามจองย้อนหลัง', bHtml.includes('ไม่อนุญาตให้จองย้อนหลัง'));
 
   const fSrc = fs.readFileSync(path.join(ROOT, 'js/booking-form.js'), 'utf8');
   ok('ฟอร์มอ่านธงโหมดสมาชิก', fSrc.includes('window.BookingMemberView'));
@@ -472,13 +472,11 @@ console.log('\n[15] โหมดดูหน้าจองแบบสมาช
   ok('ฟอร์มบอกผู้ใช้ว่ากำลังอยู่ในโหมดดูแบบสมาชิก', fSrc.includes('โหมดดูแบบสมาชิก'));
 
   const aHtml = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
-  ok('หน้า admin มีปุ่มไปดูหน้าจองแบบสมาชิก', /href="booking\.html\?as=member"[^>]*>ดูหน้าจองแบบสมาชิก</.test(aHtml));
-  ok('ปุ่มนั้นอธิบายว่าใช้ทำอะไร', /title="[^"]*อย่างที่สิทธิ์ทีมงานเห็น[^"]*"/.test(aHtml));
+  ok('ส่วนประวัติไม่มีปุ่มเปิดหน้าจองแยก', !aHtml.includes('>เปิดปฏิทินจอง</a>'));
+  ok('ส่วนประวัติไม่มีปุ่มดูหน้าจอแบบสมาชิก', !aHtml.includes('href="booking.html?as=member"'));
 
   const aSrc = fs.readFileSync(path.join(ROOT, 'js/admin.js'), 'utf8');
-  ok('แถวของ admin เองในตารางทีมงานมีลิงก์ "ดูแบบสมาชิก"', aSrc.includes("asMemberBtn.href = 'booking.html?source=live&as=member'"));
-  ok('ลิงก์นั้นโผล่เฉพาะ admin (crew เห็นหน้าแบบสมาชิกอยู่แล้ว)',
-    /if \(viewerIsAdmin\) \{[\s\S]{0,400}asMemberBtn/.test(aSrc));
+  ok('ไม่มีลิงก์ให้เปิดโหมดดูแบบสมาชิกจากหน้า admin', !aSrc.includes('asMemberBtn') && !aSrc.includes('source=live&as=member'));
   ok('ลิงก์จองเดิมของ admin ยังอยู่ ไม่ได้ถูกแทนที่', aSrc.includes("bookBtn.href = 'booking.html?source=live';"));
 
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -752,7 +750,6 @@ console.log('\n[22] ข้อความไทยในสตริงธรร
     'Checked out แล้ว',
     'Aladdin ถูกจองเต็มจำนวนแล้วในวันที่ Friday 21 November 2026',
     'Fresnel จองได้สูงสุด 3 ชิ้นในวันที่ Friday 21 November 2026 แล้ว',
-    'จองย้อนหลังไม่ได้ — วันนี้คือ Friday 21 November 2026 (admin เท่านั้นที่บันทึกย้อนหลังได้)',
     'จองย้อนหลังไม่ได้ — วันนี้คือ Friday 21 November 2026',
     'มี 2 รายการที่ไม่พบในคลังตอนนี้ (fixture id 9, accessory id 3) — ถูกลบออกจากระบบแล้ว จึงนำออกจากใบจอง',
     '30 นาที',

@@ -95,11 +95,16 @@ const BookingForm = (() => {
     return {
       date: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) ? String(o.date) : '',
       dates: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) ? [String(o.date)] : [],
-      pendingDate: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) ? String(o.date) : '',
+      draftDates: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) ? [String(o.date)] : [],
+      calendarMonth: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) ? `${String(o.date).slice(0, 7)}-01` : '',
+      calendarOpen: false,
+      editBookingId: o.editBookingId ? String(o.editBookingId) : '',
       jobName: String(o.jobName || ''),
+      clientName: String(o.clientName || ''),
       jobLocation: String(o.jobLocation || ''),
       note: String(o.note || ''),
       lines: new Map(),        // "fixture:12" -> {itemType,itemId,itemName,quantity,note}
+      originalItems: new Map(), // สต็อกที่ใบเดิมถืออยู่ เอามาบวกคืนเป็นเพดานตอนแก้รายการ
       catalogue: [],           // ทั้งคลัง
       byKey: new Map(),
       avail: new Map(),        // "fixture:12" -> {stock,booked,available,stockUnknown}
@@ -148,7 +153,14 @@ const BookingForm = (() => {
       st.today = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : '';
       if (!st.date) st.date = st.today || '';
       if (!st.dates.length && st.date) st.dates = [st.date];
-      if (!st.pendingDate) st.pendingDate = st.date;
+      if (st.today && st.dates.some((d) => d < st.today)) {
+        st.dates = st.dates.filter((d) => d >= st.today);
+        if (!st.dates.length && st.today) st.dates = [st.today];
+        st.date = st.dates[0];
+        st.message = { kind: 'error', text: `จองย้อนหลังไม่ได้ — วันนี้คือ ${thDateLong(st.today)}` };
+      }
+      if (!st.draftDates.length) st.draftDates = [...st.dates];
+      if (!st.calendarMonth && (st.date || st.today)) st.calendarMonth = `${(st.date || st.today).slice(0, 7)}-01`;
 
       // เติม "ชื่อจริง" ให้รายการที่ติดมากับลิงก์จากหน้าอื่น
       // (กด จอง บนการ์ด = booking.html?book=fixture-12 · กด จองชุดนี้ ใน Set Builder)
@@ -259,7 +271,9 @@ const BookingForm = (() => {
     const k = key(itemType, itemId);
     const a = st.avail.get(k);
     const c = st.byKey.get(k);
-    return maxQty(c ? c.stock : null, st.availOk ? a : null, st.availOk);
+    const max = maxQty(c ? c.stock : null, st.availOk ? a : null, st.availOk);
+    if (max === null || !st.editBookingId) return max;
+    return Math.min(max + num(st.originalItems.get(k), 0), MAX_QTY_PER_LINE);
   }
 
   function stockLabelFor(itemType, itemId) {
@@ -333,8 +347,8 @@ const BookingForm = (() => {
     if (!person.id) return 'ไม่พบบัญชีของคุณในตาราง members — ให้ admin เพิ่มรายชื่อก่อน';
     const dates = [...new Set((st.dates || []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
     if (!dates.length) return 'ต้องเลือกวันที่จอง';
-    if (!person.isAdmin && st.today && dates.some((d) => d < st.today)) {
-      return `จองย้อนหลังไม่ได้ — วันนี้คือ ${thDateLong(st.today)} (admin เท่านั้นที่บันทึกย้อนหลังได้)`;
+    if (st.today && dates.some((d) => d < st.today)) {
+      return `จองย้อนหลังไม่ได้ — วันนี้คือ ${thDateLong(st.today)}`;
     }
     if (dates.length > 45) return 'เลือกวันได้ไม่เกิน 45 วันต่อใบงาน';
     if (!st.jobName.trim()) return 'ต้องระบุชื่องาน';
@@ -376,6 +390,26 @@ const BookingForm = (() => {
     }));
 
     try {
+      if (st.editBookingId) {
+        const { data, error } = await sb.rpc('edit_booking_sheet', {
+          p_booking_id: st.editBookingId,
+          p_job_name: st.jobName.trim(),
+          p_client_name: st.clientName.trim() || null,
+          p_job_location: st.jobLocation.trim() || null,
+          p_note: st.note.trim() || null,
+          p_items: payload,
+        });
+        if (error) throw error;
+        st.savedBookingId = st.editBookingId;
+        st.saving = false;
+        st.message = { kind: 'ok', text: 'บันทึกการแก้ไขแล้ว' };
+        render();
+        try { if (live()?.resetCache) live().resetCache(); } catch (_) {}
+        try { window.BookingCalendar?.refresh?.(); } catch (_) {}
+        try { window.BookingStore?.load?.({ force: true }); } catch (_) {}
+        if (st.onSaved) { try { st.onSaved({ id: st.editBookingId, edited: true }); } catch (_) {} }
+        return;
+      }
       const bookingDates = [...new Set(st.dates || [st.date])].sort();
       const { data, error } = bookingDates.length > 1
         ? await sb.rpc('create_booking_series', {
@@ -394,6 +428,13 @@ const BookingForm = (() => {
         });
 
       if (error) throw error;
+      if (st.clientName.trim()) {
+        const targetColumn = bookingDates.length > 1 ? 'group_ref' : 'id';
+        const { error: clientError } = await sb.from('bookings')
+          .update({ client_name: st.clientName.trim() })
+          .eq(targetColumn, String(data));
+        if (clientError) throw clientError;
+      }
 
       st.savedBookingId = data ? String(data) : '';
       st.saving = false;
@@ -522,7 +563,7 @@ const BookingForm = (() => {
       <span class="bk-who-role">${esc(p.role)}</span>
       <span class="bk-who-note">${memberView()
         ? 'โหมดดูแบบสมาชิก — กำลังเห็นสิ่งที่สิทธิ์ทีมงาน (crew) เห็น (จองย้อนหลังไม่ได้)'
-        : 'ผู้จองคือคุณ — เปลี่ยนแทนคนอื่นไม่ได้'}${p.isAdmin ? ' (สิทธิ์ผู้ดูแลระบบ (admin) จองย้อนหลังได้)' : ''}</span>
+        : 'ผู้จองคือคุณ — เปลี่ยนแทนคนอื่นไม่ได้'}</span>
     </div>`;
   }
 
@@ -608,10 +649,65 @@ const BookingForm = (() => {
     return `<div class="bk-msg ${cls}" role="status">${esc(m.text)}</div>`;
   }
 
+  function formatSelectedDates(dates) {
+    const sorted = [...new Set(dates || [])].sort();
+    const parts = [];
+    let i = 0;
+    while (i < sorted.length) {
+      let j = i;
+      while (j + 1 < sorted.length && Date.parse(`${sorted[j + 1]}T00:00:00Z`) - Date.parse(`${sorted[j]}T00:00:00Z`) === 86400000) j++;
+      const d = (iso) => String(Number(iso.slice(8, 10)));
+      const m = (iso) => String(Number(iso.slice(5, 7)));
+      parts.push(j > i ? `${d(sorted[i])}${m(sorted[i]) === m(sorted[j]) ? '' : `/${m(sorted[i])}`}–${d(sorted[j])}/${m(sorted[j])}` : `${d(sorted[i])}/${m(sorted[i])}`);
+      i = j + 1;
+    }
+    return parts.join(', ');
+  }
+
+  function calendarPickerHtml(canEdit) {
+    if (!st.calendarOpen) return '';
+    const [year, month] = String(st.calendarMonth || st.date || st.today).slice(0, 7).split('-').map(Number);
+    if (!year || !month) return '';
+    const firstDay = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const monthLabel = window.I18N?.isEn?.()
+      ? new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)))
+      : `${THAI_MONTHS[month - 1]} ${year + 543}`;
+    const weekdays = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+    const cells = [];
+    for (let i = 0; i < firstDay; i++) cells.push('<span class="bk-date-empty" aria-hidden="true"></span>');
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const selected = st.draftDates.includes(iso);
+      const disabled = !canEdit || (st.today && iso < st.today);
+      cells.push(`<button type="button" class="bk-calendar-day${selected ? ' is-selected' : ''}" data-bk="calendar-day" data-date="${iso}"
+        aria-pressed="${selected}" ${disabled ? 'disabled' : ''}>${day}</button>`);
+    }
+    return `<div class="bk-calendar-popover" role="dialog" aria-label="เลือกวันที่จอง">
+      <div class="bk-calendar-head">
+        <button type="button" class="bk-calendar-nav" data-bk="calendar-prev" aria-label="เดือนก่อนหน้า">‹</button>
+        <strong>${esc(monthLabel)}</strong>
+        <button type="button" class="bk-calendar-nav" data-bk="calendar-next" aria-label="เดือนถัดไป">›</button>
+      </div>
+      <div class="bk-calendar-grid bk-calendar-weekdays">${weekdays.map((d) => `<span>${esc(window.I18N?.translate?.(d) || d)}</span>`).join('')}</div>
+      <div class="bk-calendar-grid">${cells.join('')}</div>
+      <div class="bk-calendar-footer">
+        <span>${st.draftDates.length} วันที่เลือก</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bk="calendar-cancel">ยกเลิก</button>
+        <button type="button" class="btn btn-sm btn-dark" data-bk="calendar-confirm" ${st.draftDates.length ? '' : 'disabled'}>ยืนยันวันที่</button>
+      </div>
+    </div>`;
+  }
+
+  function shiftCalendarMonth(delta) {
+    const [year, month] = String(st.calendarMonth || st.date || st.today).slice(0, 7).split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1 + delta, 1));
+    st.calendarMonth = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-01`;
+  }
+
   function bodyHtml() {
     const p = currentPerson();
     const canEdit = !!(p && p.loggedIn && p.id);
-    const minDate = p && p.isAdmin ? '' : esc(st.today || '');
     const totalQty = [...st.lines.values()].reduce((s, l) => s + l.quantity, 0);
 
     if (st.loading) {
@@ -622,23 +718,25 @@ const BookingForm = (() => {
       ${st.demoContext ? `<div class="bk-msg bk-msg-info">ℹ️ ปฏิทินข้างบนกำลังแสดง <strong>ข้อมูลตัวอย่าง</strong> — แต่ใบจองนี้และยอดคงเหลือในฟอร์มนี้มาจาก <strong>ฐานข้อมูลจริง</strong> (สลับปุ่มมุมขวาบนเป็น "ข้อมูลจริง" เพื่อเห็นยอดตรงกัน)</div>` : ''}
       ${!st.availOk && st.availError ? `<div class="bk-msg bk-msg-info">⚠️ ${esc(st.availError)} — ฟอร์มจะยึดจำนวนสต็อกทั้งคลังเป็นเพดานชั่วคราว และฐานข้อมูลจะตรวจซ้ำอีกครั้งตอนบันทึก</div>` : ''}
       <div class="bk-fields">
-        <label class="bk-field">
-          <span class="bk-label">วันที่ใช้งาน <em>(เลือกวันแยกกันได้ รวมถึงเว้นวัน)</em></span>
-          <input type="date" class="form-control form-control-sm" data-bk="date" value="${esc(st.date)}"
-                 ${minDate ? `min="${minDate}"` : ''} ${canEdit ? '' : 'disabled'}>
-          <div class="bk-date-chips">${(st.dates || []).map((d) => `<span class="bk-date-chip">${esc(thDateLong(d))}
-            <button type="button" data-bk="remove-date" data-date="${esc(d)}" aria-label="เอาวันที่ออก" title="เอาวันที่นี้ออก" ${st.dates.length <= 1 || !canEdit ? 'disabled' : ''}>×</button></span>`).join('')}</div>
-          <div class="bk-date-picker">
-            <input type="date" class="form-control form-control-sm" data-bk="add-date-input" value="${esc(st.pendingDate || st.date)}"
-                   ${minDate ? `min="${minDate}"` : ''} ${canEdit ? '' : 'disabled'}>
-            <button type="button" class="btn btn-sm btn-outline-dark" data-bk="add-date" ${canEdit ? '' : 'disabled'}>เพิ่มวันที่</button>
-          </div>
-          <span class="bk-hint">จำนวนที่เลือกจะถูกจองซ้ำในแต่ละวัน และตรวจสต็อกแยกทุกวันที่เลือก</span>
-        </label>
+        <div class="bk-field bk-date-field">
+          <span class="bk-label">วันที่ใช้งาน <em>(เลือกได้หลายวันในปฏิทินเดียว)</em></span>
+          <button type="button" class="bk-date-select form-control form-control-sm" data-bk="calendar-open" ${canEdit ? '' : 'disabled'}>
+            <span>${st.dates.length ? esc(formatSelectedDates(st.dates)) : 'เลือกวันที่จอง'}</span>
+            <span class="bk-date-select-count">${st.dates.length} วัน</span>
+          </button>
+          ${calendarPickerHtml(canEdit)}
+          <span class="bk-hint">เลือกวันติดกันหรือเว้นช่วงได้ เช่น 1, 2, 3, 7, 8, 10 แล้วกดยืนยันวันที่ครั้งเดียว</span>
+        </div>
         <label class="bk-field">
           <span class="bk-label">ชื่องาน <em>(จำเป็น)</em></span>
           <input type="text" class="form-control form-control-sm" data-bk="job" value="${esc(st.jobName)}"
                  maxlength="160" placeholder="เช่น ถ่ายโฆษณา A — สตูดิโอ 2" ${canEdit ? '' : 'disabled'}>
+        </label>
+        <label class="bk-field${st.editBookingId ? ' bk-field-wide bk-client-edit' : ''}">
+          <span class="bk-label">ชื่อลูกค้า${st.editBookingId ? ' <em>(แก้ไขได้ — ใช้แทนชื่อเดิมทั้งใบงาน)</em>' : ''}</span>
+          <input type="text" class="form-control form-control-sm" data-bk="client" value="${esc(st.clientName)}"
+                 maxlength="160" placeholder="เช่น บริษัท / ผู้ว่าจ้าง" ${canEdit ? '' : 'disabled'}>
+          ${st.editBookingId ? '<span class="bk-hint">บันทึกแล้ว ชื่อลูกค้าจะเปลี่ยนทุกวันในใบงานเดียวกัน</span>' : ''}
         </label>
         <label class="bk-field">
           <span class="bk-label">สถานที่ / โลเคชัน</span>
@@ -671,12 +769,12 @@ const BookingForm = (() => {
     const canEdit = !!(p && p.loggedIn && p.id);
     return `<div class="bk-foot">
       <span class="bk-foot-note">${canEdit
-        ? `บันทึกแล้วจะโผล่บนปฏิทิน ${st.dates.length} วันที่เลือกทันที`
+        ? (st.editBookingId ? 'แก้ไขเฉพาะรายการของวันนี้ในใบจองนี้' : `บันทึกแล้วจะโผล่บนปฏิทิน ${st.dates.length} วันที่เลือกทันที`)
         : 'เข้าสู่ระบบก่อนจึงจะบันทึกได้'}</span>
       <button type="button" class="btn btn-sm btn-outline-dark" data-bk="close">ยกเลิก</button>
       <button type="button" class="btn btn-sm btn-dark" data-bk="submit"
               ${canEdit && !st.saving && !st.loading ? '' : 'disabled'}>
-        ${st.saving ? 'กำลังบันทึก…' : 'บันทึกใบจอง'}
+        ${st.saving ? 'กำลังบันทึก…' : (st.editBookingId ? 'บันทึกการแก้ไข' : 'บันทึกใบจอง')}
       </button>
     </div>`;
   }
@@ -686,7 +784,7 @@ const BookingForm = (() => {
     const body = overlayEl.querySelector('[data-bk-body]');
     const foot = overlayEl.querySelector('[data-bk-foot]');
     const title = overlayEl.querySelector('[data-bk-title]');
-    if (title) title.textContent = st.savedBookingId ? 'บันทึกใบจองแล้ว' : 'สร้างใบจองอุปกรณ์';
+    if (title) title.textContent = st.editBookingId ? 'แก้ไขใบจองอุปกรณ์' : (st.savedBookingId ? 'บันทึกใบจองแล้ว' : 'สร้างใบจองอุปกรณ์');
     if (body) body.innerHTML = bodyHtml();
     if (foot) foot.innerHTML = footHtml();
   }
@@ -719,22 +817,57 @@ const BookingForm = (() => {
         const line = st.lines.get(key(type, id));
         setQty(type, id, (line ? line.quantity : 1) - 1);
       } else if (action === 'del') { ev.preventDefault(); removeLine(type, id); }
-      else if (action === 'add-date') {
+      else if (action === 'calendar-open') {
         ev.preventDefault();
-        const v = String(st.pendingDate || st.date || '');
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { st.message = { kind: 'error', text: 'เลือกวันที่ก่อน' }; render(); return; }
-        if (st.dates.includes(v)) { st.message = { kind: 'info', text: 'วันที่นี้อยู่ในรายการแล้ว' }; render(); return; }
-        const p = currentPerson();
-        if (p && !p.isAdmin && st.today && v < st.today) { st.message = { kind: 'error', text: `จองย้อนหลังไม่ได้ — วันนี้คือ ${thDateLong(st.today)}` }; render(); return; }
-        if (st.dates.length >= 45) { st.message = { kind: 'error', text: 'เลือกวันได้ไม่เกิน 45 วันต่อใบงาน' }; render(); return; }
-        st.dates = [...st.dates, v].sort(); st.date = st.dates[0]; st.loading = true; st.message = null; render();
-        await loadAvailability(); st.loading = false; render();
-      } else if (action === 'remove-date') {
+        const base = st.dates[0] || st.today || st.date;
+        st.draftDates = [...st.dates];
+        if (base) st.calendarMonth = `${base.slice(0, 7)}-01`;
+        st.calendarOpen = true;
+        st.message = null;
+        render();
+      } else if (action === 'calendar-prev' || action === 'calendar-next') {
         ev.preventDefault();
-        if (st.dates.length <= 1) return;
-        st.dates = st.dates.filter((d) => d !== el.getAttribute('data-date'));
-        st.date = st.dates[0]; st.pendingDate = st.date; st.loading = true; st.message = null; render();
-        await loadAvailability(); st.loading = false; render();
+        shiftCalendarMonth(action === 'calendar-prev' ? -1 : 1);
+        render();
+      } else if (action === 'calendar-day') {
+        ev.preventDefault();
+        const date = String(el.getAttribute('data-date') || '');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+        const person = currentPerson();
+        if (st.today && date < st.today) {
+          st.message = { kind: 'error', text: `จองย้อนหลังไม่ได้ — วันนี้คือ ${thDateLong(st.today)}` };
+          render();
+          return;
+        }
+        if (st.draftDates.includes(date)) st.draftDates = st.draftDates.filter((d) => d !== date);
+        else if (st.draftDates.length >= 45) st.message = { kind: 'error', text: 'เลือกวันได้ไม่เกิน 45 วันต่อใบงาน' };
+        else st.draftDates = [...st.draftDates, date].sort();
+        render();
+      } else if (action === 'calendar-cancel') {
+        ev.preventDefault();
+        st.draftDates = [...st.dates];
+        st.calendarOpen = false;
+        render();
+      } else if (action === 'calendar-confirm') {
+        ev.preventDefault();
+        const dates = [...new Set(st.draftDates)].sort();
+        const person = currentPerson();
+        if (!dates.length) { st.message = { kind: 'error', text: 'ต้องเลือกวันที่จองอย่างน้อยหนึ่งวัน' }; render(); return; }
+        if (st.today && dates.some((d) => d < st.today)) {
+          st.message = { kind: 'error', text: `จองย้อนหลังไม่ได้ — วันนี้คือ ${thDateLong(st.today)}` };
+          render();
+          return;
+        }
+        if (dates.length > 45) { st.message = { kind: 'error', text: 'เลือกวันได้ไม่เกิน 45 วันต่อใบงาน' }; render(); return; }
+        st.dates = dates;
+        st.date = dates[0];
+        st.calendarOpen = false;
+        st.loading = true;
+        st.message = null;
+        render();
+        await loadAvailability();
+        st.loading = false;
+        render();
       } else if (action === 'tab') {
         ev.preventDefault();
         const wanted = String(el.getAttribute('data-tab') || '');
@@ -763,6 +896,7 @@ const BookingForm = (() => {
         return;
       }
       if (action === 'job') { st.jobName = String(el.value || ''); return; }
+      if (action === 'client') { st.clientName = String(el.value || ''); return; }
       if (action === 'loc') { st.jobLocation = String(el.value || ''); return; }
       if (action === 'note') { st.note = String(el.value || ''); return; }
       if (action === 'qty') {
@@ -786,38 +920,6 @@ const BookingForm = (() => {
           setQty(type, id, n);
         }
       }
-    });
-
-    overlayEl.addEventListener('change', async (ev) => {
-      const el = ev.target;
-      const action = el && el.getAttribute && el.getAttribute('data-bk');
-      if (!el || !['date', 'add-date-input'].includes(action)) return;
-      const v = String(el.value || '');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
-      const p = currentPerson();
-      if (p && !p.isAdmin && st.today && v < st.today) {
-        st.message = { kind: 'error', text: `จองย้อนหลังไม่ได้ — วันนี้คือ ${thDateLong(st.today)}` };
-        st.pendingDate = st.today;
-        if (action === 'date') { st.date = st.today; st.dates = [st.today]; }
-        render();
-        return;
-      }
-      if (action === 'add-date-input') {
-        st.pendingDate = v;
-        render();
-        return;
-      }
-      const previousDate = st.date;
-      st.date = v;
-      st.dates = (st.dates.length <= 1
-        ? [v]
-        : [...new Set([v, ...st.dates.filter((d) => d !== previousDate)])]).sort();
-      st.loading = true;
-      render();
-      await loadAvailability();
-      st.loading = false;
-      st.message = null;
-      render();
     });
 
     overlayEl.addEventListener('keydown', (ev) => {
@@ -851,13 +953,15 @@ const BookingForm = (() => {
         // เปิดซ้ำแปลว่าคลังโหลดเสร็จแล้ว จึงหยิบชื่อจริงมาใช้ได้ทันที
         // (ลิงก์จากการ์ดส่งมาได้แค่ชนิดกับ id — ดูคำอธิบายใน loadAll())
         const known = st.byKey.get(key(type, id));
+        const quantity = Math.max(num(it.quantity, 1), 1);
         st.lines.set(key(type, id), {
           itemType: type,
           itemId: id,
           itemName: (known && known.itemName) || it.itemName || `${type} id ${id}`,
-          quantity: Math.max(num(it.quantity, 1), 1),
+          quantity,
           note: it.note || '',
         });
+        if (st.editBookingId) st.originalItems.set(key(type, id), quantity);
       });
       if (opts && opts.date) st.date = String(opts.date);
       render();
@@ -869,14 +973,16 @@ const BookingForm = (() => {
       const type = it.itemType === 'accessory' ? 'accessory' : 'fixture';
       const id = Number(it.itemId);
       if (!Number.isFinite(id)) return;
+      const quantity = Math.max(num(it.quantity, 1), 1);
       st.lines.set(key(type, id), {
         itemType: type,
         itemId: id,
         // ชื่อชั่วคราว — loadAll() จะเติมชื่อจริงจากคลังให้ทันทีที่โหลดเสร็จ
         itemName: it.itemName || `${type} id ${id}`,
-        quantity: Math.max(num(it.quantity, 1), 1),
+        quantity,
         note: it.note || '',
       });
+      if (st.editBookingId) st.originalItems.set(key(type, id), quantity);
     });
 
     overlayEl = document.createElement('div');

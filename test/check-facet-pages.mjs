@@ -286,7 +286,7 @@ console.log('\n[B] inventory.html — โหมดอังกฤษ');
       === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Set Builder', 'Inventory', 'Booking', 'Sign in']),
     [...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()).join('/'));
   ok('★ ชื่อหน้าบนแท็บเบราว์เซอร์ (document.title) เป็นอังกฤษ',
-    !THAI_RE.test(d.title) && /Lighting GH/.test(d.title), d.title);
+    !THAI_RE.test(d.title) && /Gear Head/.test(d.title), d.title);
 
   w.close();
 }
@@ -369,7 +369,7 @@ console.log('\n[D] accessories.html — โหมดอังกฤษ');
       === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Set Builder', 'Inventory', 'Booking', 'Sign in']),
     [...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()).join('/'));
   ok('★ ชื่อหน้าบนแท็บเบราว์เซอร์ (document.title) เป็นอังกฤษ',
-    !THAI_RE.test(d.title) && /Lighting GH/.test(d.title), d.title);
+    !THAI_RE.test(d.title) && /Gear Head/.test(d.title), d.title);
 
   w.close();
 }
@@ -447,7 +447,7 @@ console.log('\n[F] setbuilder.html — โหมดอังกฤษ');
       === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Set Builder', 'Inventory', 'Booking', 'Sign in']),
     [...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()).join('/'));
   ok('★ ชื่อหน้าบนแท็บเบราว์เซอร์ (document.title) เป็นอังกฤษ',
-    !THAI_RE.test(d.title) && /Lighting GH/.test(d.title), d.title);
+    !THAI_RE.test(d.title) && /Gear Head/.test(d.title), d.title);
 
   const wless = [...d.querySelectorAll('[data-facet-box="wireless"] .facet-opt-name')].map((e) => e.textContent.trim());
   ok('★ Wireless ไม่ถูกพจนานุกรมแปลมั่ว', JSON.stringify(wless.sort()) === JSON.stringify(['CRMX', 'No', 'Yes']), wless.join('/'));

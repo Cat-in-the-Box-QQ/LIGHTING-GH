@@ -100,7 +100,7 @@ function loadPage(file, { lang = null, runBoot = false } = {}) {
   html = html.replace(/<script src="https:[^"]*bootstrap[^"]*"><\/script>/g, () => BOOTSTRAP_STUB);
   html = html.replace(/<script src="https:[^"]*"><\/script>/g, () => '<script></script>');
   html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => {
-    const f = path.join(ROOT, src);
+    const f = path.join(ROOT, src.split('?')[0]);
     return fs.existsSync(f) ? `<script>\n${fs.readFileSync(f, 'utf8')}\n</script>` : '<script></script>';
   });
 
@@ -261,15 +261,14 @@ console.log('\n[3] ประตูหมุนในเบราว์เซอ�
   const up = new w.Event('pointerup', { bubbles: true });
   up.clientX = 250; up.clientY = 105; up.pointerType = 'touch';
   track.dispatchEvent(up);
-  ok('ลากไปทางซ้าย = ดูเดือนถัดไป (รองรับ touch ไม่ใช่แค่เมาส์)', monthOf() !== before4, `${before4} → ${monthOf()}`);
+  ok('ลากเมาส์/นิ้วไม่เปลี่ยนเดือน', monthOf() === before4, `${before4} → ${monthOf()}`);
   await settle(200);
 
   const before5 = monthOf();
   const wheel = new w.Event('wheel', { bubbles: true, cancelable: true });
   wheel.deltaY = 120; wheel.deltaX = 0;
   track.dispatchEvent(wheel);
-  ok('หมุนล้อเมาส์ลง = ดูเดือนถัดไป', monthOf() !== before5, `${before5} → ${monthOf()}`);
-  ok('หมุนล้อบนปฏิทินไม่ทำให้หน้าเลื่อนตาม (preventDefault)', wheel.defaultPrevented === true);
+  ok('หมุนล้อเมาส์ไม่เปลี่ยนเดือนและไม่ถูกยับยั้ง', monthOf() === before5 && wheel.defaultPrevented === false, `${before5} → ${monthOf()}`);
   await settle(200);
 
   w.document.getElementById('calToday').click();

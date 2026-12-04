@@ -79,7 +79,7 @@
 | `fixtures` | `id`, `brand`, `model`, `category`, `type`, `power`, `power_raw`, `battery_wh`, `weight`, `stock_count`, `accessories` (text[]), `hidden`, `reserved`, `in_use`, `remaining`, ... |
 | `accessories` | `id`, `name`, `brand`, `category`, `stock`, `image`, `pdf_page`, `compatible_with` (bigint[]), `hidden` |
 | `members` | `id` (uuid), `auth_uid`, `code` (รหัสประจำตัว), `full_name`, `email`, `phone`, `role` (`admin`/`crew`), `active`, `note` |
-| `bookings` | `id` (uuid), `member_id` → `members`, `job_name`, `job_location`, `booking_date` (date), `status` (`reserved`/`checked_out`/`overdue`/`cancelled`/`completed`), `group_ref` (งานหลายวันแชร์ UUID เดียวกัน), `note`, `created_by` → `auth.users` |
+| `bookings` | `id` (uuid), `member_id` → `members`, `job_name`, `client_name` (ลูกค้า; optional), `job_location`, `booking_date` (date), `status` (`reserved`/`checked_out`/`overdue`/`cancelled`/`completed`), `group_ref` (งานหลายวันแชร์ UUID เดียวกัน), `note`, `created_by` → `auth.users` |
 | `booking_items` | `id` (uuid), `booking_id` → `bookings` (cascade), `item_type` (`fixture`/`accessory`), `item_id` (bigint), `quantity`, `returned_quantity`, `note` · unique (`booking_id`, `item_type`, `item_id`) |
 
 และ view (อ่านอย่างเดียว ใช้โชว์ยอดบนการ์ดอุปกรณ์และหน้า Inventory)
@@ -112,15 +112,18 @@
 | `current_member_id()` | `members.id` ของคนที่กำลังเรียก — policy RLS ใช้เทียบว่าเป็นใบจองของตัวเอง |
 | `booking_check_stock()` | หัวใจของระบบ: ล็อกรายชิ้นแล้วนับยอดจอง **ปฏิเสธถ้าเกินของที่มี** · `security definer` เพราะต้องนับใบจองของ**คนอื่น**ด้วย (ดูคำเตือนด้านล่าง) |
 | `bookings_guard()` | trigger: เติม `created_by`/`member_id`, crew จองแทนคนอื่นหรือตั้งสถานะข้ามขั้นไม่ได้, ตรวจสต็อกใหม่เมื่อย้ายวัน |
+| `reject_past_booking_date()` | trigger: ปฏิเสธการสร้างใบจองย้อนหลังทุกบทบาท โดยอิง `biz_today()` |
 | `booking_items_guard()` | trigger: กันจองเกิน + crew แก้ `returned_quantity` ไม่ได้ |
 | `biz_today()` | "วันนี้" ตามเวลาไทย (`Asia/Bangkok`) — ใช้แทน `current_date` ทุกจุดในระบบจอง |
 | `members_fill_color_hue()` | trigger: เติม `members.color_hue` ให้สมาชิกใหม่ด้วยมุมทอง 137° และ**ข้ามช่องสีที่มีคนใช้แล้ว** |
+| `admin_set_member_color(member_id, hue)` | admin กำหนดสีให้สมาชิกผ่าน RPC; ตรวจสิทธิ์ admin และ hue 0–359 · สมาชิกทั่วไปเปลี่ยนสีเองไม่ได้ |
 | `item_availability_between(from,to)` | ยอดคงเหลือรายชิ้น**รายวัน** (จำกัด ≤ 92 วัน) — ปฏิทินใช้ · `security definer` เพราะคืนแค่ยอดรวมเหมือน `v_item_availability` |
 | `booking_day_flags_between(from,to)` | ธงรายวัน: จำนวนใบ / ค้างคืน / รายการที่จอง / รายการที่หมด |
 | `create_booking(งาน, ที่, วัน, หมายเหตุ, รายการ)` | สร้างใบจอง + รายการใน transaction เดียว จึง rollback ทั้งก้อนถ้ารายการไหนถูกปฏิเสธ · **invoker rights** เพื่อให้ RLS บังคับว่า crew จองในชื่อตัวเองเท่านั้น |
 | `create_booking_series(งาน, ที่, วันที่[], หมายเหตุ, รายการ)` | สร้างหนึ่งแถวต่อวันที่เลือก (รับไม่เกิน 45 วัน) และแชร์ `group_ref` ใน transaction เดียว · วันเว้นช่วงไม่ถูกจอง · วันใดสต็อกไม่พอ rollback ทั้งกลุ่ม · **invoker rights** |
 | `finish_booking(booking_id)` | เจ้าของหรือ admin ยืนยันจบงาน: คืนรายการครบทุกวันใน `group_ref` เดียวกันและตั้ง `completed` · trigger อนุญาตเจ้าของคืนได้เต็มจำนวนเท่านั้น · **invoker rights** |
 | `settle_booking(ใบจอง)` | admin บันทึกว่าของกลับคลังครบ: เติม `returned_quantity = quantity` ทุกรายการ แล้วปลด `overdue` → `checked_out` (พ้นวันแล้วจึงไม่กินสต็อกต่อ) · **invoker rights** · ปฏิเสธใบที่ยกเลิกแล้ว และรันซ้ำได้ไม่พัง |
+| `settle_booking_group(ใบจอง)` | admin คืนของให้ทุกวันที่แชร์ `group_ref` ในการทำงานเดียว เพื่อให้ชุดวันเป็นใบงานเดียวในหน้าจัดการ |
 
 > ### ⚠️ ทำไม `booking_check_stock()` ต้องเป็น `security definer`
 >

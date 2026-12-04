@@ -120,7 +120,7 @@ async function boot(file, opts) {
   html = html.replace(/<script src="https:[^"]*bootstrap[^"]*"><\/script>/g, () => '');
   html = html.replace(/<script src="https:[^"]*"><\/script>/g, () => '<script><\/script>');
   html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, s) => {
-    const f = path.join(ROOT, s);
+    const f = path.join(ROOT, s.split('?')[0]);
     return fs.existsSync(f) ? `<script>\n${fs.readFileSync(f, 'utf8')}\n<\/script>` : '<script><\/script>';
   });
   const errs = [];
@@ -153,7 +153,7 @@ async function findDay(C) {
 }
 
 console.log('\\n[A] การ์ดเปิดรายการแบบย่อที่มีเพียงชื่อและจำนวน');
-const A = await boot('booking.html'); const w = A.w; const d = w.document; const C = w.BookingCalendar;
+const A = await boot('booking.html', { query: '?source=demo' }); const w = A.w; const d = w.document; const C = w.BookingCalendar;
 const day = await findDay(C); C.selectDay(day.iso); await settle(250);
 const cards = [...d.querySelectorAll('#calDetail .cal-job')];
 ok('ปฏิทินโหลดโดยไม่พัง', A.errs.length === 0, A.errs.slice(0, 2).join(' | '));
@@ -212,7 +212,7 @@ console.log('\\n[A2] วันเว้นช่วงของใบงาน�
 }
 
 console.log('\\n[B] โหมดอังกฤษ');
-const E = await boot('booking.html', { lang: 'en' }); const ed = E.w.document; const EC = E.w.BookingCalendar;
+const E = await boot('booking.html', { lang: 'en', query: '?source=demo' }); const ed = E.w.document; const EC = E.w.BookingCalendar;
 const eDay = await findDay(EC); EC.selectDay(eDay.iso); await settle(200);
 const eTarget = eDay.bookings[0]; const ec = [...ed.querySelectorAll('#calDetail .cal-job')].find((c) => c.getAttribute('data-job') === String(eTarget.id));
 click(E.w, ec); await settle(350);

@@ -2,18 +2,16 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<title>ปฏิทินจองอุปกรณ์ - Lighting GH</title>
+<title>ปฏิทินจองอุปกรณ์ - Gear Head</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link href="css/style.css" rel="stylesheet">
 </head>
 <body>
-<!-- ปุ่มสลับภาษา ไทย <-> อังกฤษ (ขวาสุดของจอ) — js/i18n.js เติมธงและรหัสภาษาให้
-     hidden ไว้ก่อน เพื่อไม่ให้โผล่เป็นกล่องว่างตอนสคริปต์ยังไม่รัน -->
-<button id="langToggle" class="lang-toggle" type="button" data-i18n-skip hidden></button>
+
 <nav class="navbar navbar-dark bg-dark mb-4">
   <div class="container-fluid px-3 px-lg-4">
-    <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
+    <a class="navbar-brand" href="index.html">💡 Gear Head</a>
     <div class="d-flex gap-3 flex-wrap">
       <a class="nav-link text-light" href="index.html">แดชบอร์ด</a>
       <a class="nav-link text-light" href="equipment.html">อุปกรณ์</a>
@@ -22,6 +20,7 @@
       <a class="nav-link text-light" href="inventory.html">สถานะสต็อก</a>
       <a class="nav-link text-light active" href="booking.html">จองอุปกรณ์</a>
       <a class="nav-link text-light" href="admin.html">เข้าสู่ระบบ</a>
+      <button id="langToggle" class="lang-toggle" type="button" data-i18n-skip hidden aria-label="เปลี่ยนภาษา"></button>
     </div>
   </div>
 </nav>
@@ -33,7 +32,7 @@
   <div id="memberViewBanner" class="bk-member-view" hidden>
     <div class="bk-member-view-text">
       <strong>โหมดดูแบบสมาชิก</strong> — กำลังเห็นว่าสิทธิ์ <strong>crew</strong> เห็นอะไร
-      รวมถึงการจองย้อนหลังที่ถูกปิด (บัญชีนี้เป็น admin จึงจองย้อนหลังได้ตามปกติในโหมดเดิม)
+      รวมถึงกติกาวันจองที่ไม่อนุญาตให้จองย้อนหลัง
     </div>
     <a class="btn btn-sm btn-outline-dark" href="booking.html" title="ออกจากโหมดดูแบบสมาชิก กลับมาใช้สิทธิ์ admin เต็ม">กลับโหมด admin</a>
   </div>
@@ -125,8 +124,8 @@
 <script src="js/booking-store.js"></script>
 <script src="js/booking-demo.js"></script>
 <script src="js/booking-live.js"></script>
-<script src="js/booking-form.js"></script>
-<script src="js/booking-calendar.js"></script>
+<script src="js/booking-form.js?v=booking-client-edit-20261204"></script>
+<script src="js/booking-calendar.js?v=booking-client-edit-20261204"></script>
 <script>
   (async function () {
     // รับค่าจาก URL ได้ เพื่อให้หน้าอื่นลิงก์มาเจาะวัน/มุมมอง/เปิดฟอร์มจองได้
@@ -153,19 +152,9 @@
     if (['month', 'year'].indexOf(viewParam) >= 0) opts.view = viewParam;
     if (hasDate) opts.today = dateParam;
 
-    // รอรู้สิทธิ์ก่อนเลือกแหล่งข้อมูล: ข้อมูลจริงมีชื่อผู้จองอยู่ในฐานข้อมูล
-    // จึงเปิดให้เฉพาะบัญชีที่ sign in แล้ว — คนที่ยังไม่เข้าระบบจะได้ดูข้อมูลตัวอย่าง
-    var loggedIn = false;
-    if (window.AdminAuth && typeof window.AdminAuth.ready === 'function') {
-      try {
-        await window.AdminAuth.ready();
-        loggedIn = !!window.AdminAuth.isLoggedIn();
-      } catch (e) { loggedIn = false; }
-    }
-
+    // ข้อมูลจริงเป็นค่าเริ่มต้นเสมอ; โหมดตัวอย่างต้องถูกเลือกอย่างชัดเจนด้วย ?source=demo.
     if (sourceParam === 'demo') opts.provider = window.BookingDemoProvider;
-    else if (sourceParam === 'live') opts.provider = window.BookingLiveProvider;
-    else opts.provider = loggedIn ? window.BookingLiveProvider : window.BookingDemoProvider;
+    else opts.provider = window.BookingLiveProvider;
     if (!opts.provider) opts.provider = window.BookingDemoProvider;
 
     if (window.BookingCalendar && typeof window.BookingCalendar.init === 'function') {

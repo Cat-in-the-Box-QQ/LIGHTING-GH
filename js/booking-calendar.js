@@ -81,6 +81,12 @@ const BookingCalendar = (() => {
   function toISO(date) { return isoOf(date.getFullYear(), date.getMonth() + 1, date.getDate()); }
 
   function todayISO() { return toISO(new Date()); }
+  function bookingStatusLabel(booking, iso) {
+    const status = String(booking?.status || 'reserved');
+    const bookingDay = String(iso || booking?.day || booking?.bookingDate || '').slice(0, 10);
+    if (status === 'reserved' && bookingDay && bookingDay <= todayISO()) return 'ออกกอง';
+    return STATUS_LABEL[status] || status || 'จองไว้';
+  }
 
   function addDays(iso, n) {
     const d = dateOf(iso);
@@ -791,9 +797,9 @@ const BookingCalendar = (() => {
         <header class="cal-job-head">
           <span class="cal-job-dot"></span>
           <span class="cal-job-person">${escapeHtml(b.personName || person.name || 'ไม่ระบุชื่อ')}</span>
-          <span class="cal-status cal-status-${escapeHtml(String(b.status || 'reserved'))}">${escapeHtml(STATUS_LABEL[b.status] || b.status || 'จองไว้')}</span>
+          <span class="cal-status cal-status-${escapeHtml(String(b.status || 'reserved'))}">${escapeHtml(bookingStatusLabel(b, iso))}</span>
         </header>
-        <div class="cal-job-title">${escapeHtml(b.jobName || 'ไม่ระบุชื่องาน')}</div>
+        <div class="cal-job-title">${escapeHtml(b.jobName || 'ไม่ระบุชื่องาน')}${b.clientName ? ` <span class="cal-job-client">· ${escapeHtml(b.clientName)}</span>` : ''}</div>
         ${b.jobLocation ? `<div class="cal-job-loc">📍 ${escapeHtml(b.jobLocation)}</div>` : ''}
         <table class="cal-job-items">
           <tbody>
@@ -872,6 +878,18 @@ const BookingCalendar = (() => {
     return sameDay ? { booking: sameDay, iso } : base;
   }
 
+  function canEditBooking(b, iso) {
+    if (!state.provider?.isLive || String(b?.status || '') !== 'reserved' || String(iso || '') < todayISO()) return false;
+    const A = typeof window !== 'undefined' ? window.AdminAuth : null;
+    if (!A) return false;
+    let member = null;
+    let loggedIn = false;
+    let role = '';
+    try { loggedIn = !!A.isLoggedIn?.(); role = String(A.getRole?.() || ''); member = A.getMember?.(); } catch (_) { return false; }
+    if (!loggedIn || !member?.id) return false;
+    return role === 'admin' || String(member.id) === String(b.personId || '');
+  }
+
   function jobDetailHtml(b, iso) {
     const person = personById(b.personId);
     const lines = b.items || [];
@@ -896,7 +914,9 @@ const BookingCalendar = (() => {
           <div><dt>ผู้จอง</dt><dd><i class="cal-js-dot" style="background:${escapeHtml(colorOfPerson(person))}"></i>
             <span data-i18n-skip>${escapeHtml(b.personName || person.name || 'ไม่ระบุชื่อ')}</span>
             ${b.personCode ? `<span class="cal-js-code" data-i18n-skip>${escapeHtml(b.personCode)}</span>` : ''}</dd></div>
-          <div><dt>สถานะ</dt><dd><span class="cal-status cal-status-${escapeHtml(String(b.status || 'reserved'))}">${escapeHtml(STATUS_LABEL[b.status] || b.status || 'จองไว้')}</span></dd></div>
+          <div><dt>ชื่องาน</dt><dd data-i18n-skip>${escapeHtml(b.jobName || 'ไม่ระบุชื่องาน')}</dd></div>
+          <div><dt>ชื่อลูกค้า</dt><dd data-i18n-skip>${escapeHtml(b.clientName || 'ไม่ระบุชื่อลูกค้า')}</dd></div>
+          <div><dt>สถานะ</dt><dd><span class="cal-status cal-status-${escapeHtml(String(b.status || 'reserved'))}">${escapeHtml(bookingStatusLabel(b, iso))}</span></dd></div>
           ${b.jobLocation ? `<div><dt>สถานที่</dt><dd data-i18n-skip>${escapeHtml(b.jobLocation)}</dd></div>` : ''}
           <div><dt>รหัสใบจอง</dt><dd class="cal-js-code" data-i18n-skip>${escapeHtml(String(b.id || ''))}</dd></div>
           ${b.note ? `<div class="cal-js-meta-wide"><dt>หมายเหตุ</dt><dd data-i18n-skip>${escapeHtml(b.note)}</dd></div>` : ''}
@@ -936,6 +956,21 @@ const BookingCalendar = (() => {
     }
     jobSheetCtx = { id: jobSheetCtx.id, iso: hit.iso };
     body.innerHTML = jobDetailHtml(hit.booking, hit.iso);
+    const editButton = jobSheetEl.querySelector('[data-cal-action="edit-job"]');
+    if (editButton) editButton.remove();
+    const footer = jobSheetEl.querySelector('.bk-foot');
+    if (footer && canEditBooking(hit.booking, hit.iso)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-link btn-sm cal-js-edit-link';
+      button.textContent = '(แก้ไข)';
+      button.setAttribute('data-cal-action', 'edit-job');
+      button.setAttribute('data-job', String(hit.booking.id || ''));
+      button.setAttribute('data-iso', String(hit.iso || ''));
+      const close = footer.querySelector('[data-job-close]');
+      if (typeof footer.insertBefore === 'function') footer.insertBefore(button, close || null);
+      else footer.appendChild(button);
+    }
   }
 
   function bindJobSheet() {
@@ -946,6 +981,13 @@ const BookingCalendar = (() => {
       if (!t || typeof t.closest !== 'function') return;
       if (t.closest('[data-job-close]') || (t === jobSheetEl && jobSheetEl.dataset.backdropClose === '1')) {
         ev.preventDefault(); closeJob(); return;
+      }
+      const editBtn = t.closest('[data-cal-action="edit-job"]');
+      if (editBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openBookingEdit(editBtn.getAttribute('data-job'), editBtn.getAttribute('data-iso'));
+        return;
       }
       // กดวันอื่นของใบงานเดียวกัน -> สลับทั้งแผ่นไปดูวันนั้น (ตัวเลข "วันนี้" เปลี่ยนตาม)
       const dayBtn = t.closest('[data-job-day]');
@@ -1299,6 +1341,32 @@ const BookingCalendar = (() => {
     });
   }
 
+  function openBookingEdit(bookingId, iso) {
+    const hit = findJobForDay(bookingId, iso || state.selectedISO);
+    if (!hit || !canEditBooking(hit.booking, hit.iso)) return false;
+    const F = typeof window !== 'undefined' ? window.BookingForm : null;
+    if (!F || typeof F.open !== 'function') return false;
+    const b = hit.booking;
+    const items = (b.items || []).map((it) => ({
+      itemType: it.itemType === 'accessory' ? 'accessory' : 'fixture',
+      itemId: Number(it.itemId),
+      itemName: it.itemName || `item ${it.itemId}`,
+      quantity: Math.max(Number(it.quantity || 0), 1),
+      note: it.note || '',
+    }));
+    closeJob();
+    return F.open({
+      editBookingId: String(b.id),
+      date: hit.iso,
+      jobName: b.jobName || '',
+      clientName: b.clientName || '',
+      jobLocation: b.jobLocation || '',
+      note: b.note || '',
+      items,
+      onSaved: () => { refresh(); },
+    });
+  }
+
   // ล้างแคชแล้วดึงข้อมูลปีนั้นใหม่ — เรียกหลังบันทึก/ยกเลิกใบจอง
   function refresh() {
     state.yearCache.clear();
@@ -1307,17 +1375,6 @@ const BookingCalendar = (() => {
   }
 
   function bindEvents() {
-    let justDragged = false;
-
-    // ลากแล้วปล่อย = ไม่ใช่การคลิก (กันกดวันผิดตอนลากเลื่อนราง)
-    document.addEventListener('click', (event) => {
-      if (justDragged) {
-        justDragged = false;
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    }, true);
-
     document.addEventListener('click', (event) => {
       const el = event.target.closest ? event.target.closest('[data-cal-action]') : null;
       if (!el) return;
@@ -1376,64 +1433,7 @@ const BookingCalendar = (() => {
       });
     });
 
-    // --- ประตูหมุน: ลาก / ปัด / หมุนล้อ = เปลี่ยนเดือน ---
-    //
-    // เดิมแถบนี้เลื่อน scrollLeft ของราง 12 เดือน ตอนนี้เวทีตรึงเดือนปัจจุบันไว้กลางจอ
-    // จึงเปลี่ยนเป็น "ลากเกินระยะหนึ่ง = หมุนไปหนึ่งเดือน" ซึ่งตรงกับที่ตาเห็น
-    // (ของเดิมมีบั๊กซ่อนอยู่: ลากด้วยนิ้วไม่ทำงานเลย เพราะกรอง pointerType !== 'mouse'
-    //  แล้วไปพึ่ง scroll ของรางแทน — พอยกรางออกจึงต้องรับ touch เองตรง ๆ)
-    const track = document.getElementById('calTrack');
-    if (track) {
-      const DRAG_STEP = 44;          // ลาก/ปัดเกินนี้ถือว่าตั้งใจเปลี่ยนเดือน
-      let drag = null;
-
-      track.addEventListener('pointerdown', (event) => {
-        if (event.button !== undefined && event.button !== 0) return;
-        drag = { x: event.clientX, y: event.clientY, dx: 0, moved: false };
-      });
-
-      track.addEventListener('pointermove', (event) => {
-        if (!drag) return;
-        const dx = event.clientX - drag.x;
-        const dy = event.clientY - drag.y;
-        // ต้องลากแนว ngangชัดกว่าแนวตั้ง ไม่งั้นการปัดหน้าลงจะกลายเป็นเปลี่ยนเดือน
-        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
-          drag.moved = true;
-          drag.dx = dx;
-          if (track.classList) track.classList.add('is-dragging');
-        }
-      });
-
-      const endDrag = () => {
-        if (drag && drag.moved) {
-          justDragged = true;
-          setTimeout(() => { justDragged = false; }, 0);
-          if (track.classList) track.classList.remove('is-dragging');
-          // ลากไปทางซ้าย = เนื้อหาไหลซ้าย = ดูเดือนถัดไป
-          if (Math.abs(drag.dx) >= DRAG_STEP) step(drag.dx < 0 ? 1 : -1);
-        }
-        drag = null;
-      };
-      ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => track.addEventListener(type, endDrag));
-
-      // หมุนล้อเมาส์ → เปลี่ยนเดือน (สะสมค่าไว้ก่อน กันหมุนทีเดียวข้ามหลายเดือน)
-      let wheelAcc = 0;
-      let wheelTimer = null;
-      const WHEEL_STEP = 60;
-      track.addEventListener('wheel', (event) => {
-        const d = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-        if (!d) return;
-        // ตอนนี้ไม่มีการเลื่อนรางแล้ว จึงกันหน้าเลื่อนตามเสมอขณะล้ออยู่บนปฏิทิน
-        if (event.preventDefault) event.preventDefault();
-        wheelAcc += d;
-        if (Math.abs(wheelAcc) >= WHEEL_STEP) {
-          step(wheelAcc > 0 ? 1 : -1);
-          wheelAcc = 0;
-        }
-        clearTimeout(wheelTimer);
-        wheelTimer = setTimeout(() => { wheelAcc = 0; }, 220);
-      }, { passive: false });
-    }
+    // เปลี่ยนเดือนด้วยปุ่มลูกศรซ้าย/ขวาเท่านั้น — ไม่ผูก drag หรือ wheel กับปฏิทิน.
 
     // ลูกศรซ้าย/ขวา เลื่อนเดือนได้ · T = วันนี้
     document.addEventListener('keydown', (event) => {
@@ -1482,6 +1482,7 @@ const BookingCalendar = (() => {
     closeDetail,
     openMonth,
     openBookingForm,
+    openBookingEdit,
     refresh,
     openJob,                    // เปิดแผ่นรายการเต็มของใบงาน (id + วันที่ดูอยู่)
     closeJob,
@@ -1500,7 +1501,7 @@ const BookingCalendar = (() => {
       summarizeDay, dayDotsHtml, conicStyle, personIdsOf, dayCellHtml, monthPaneHtml,
       rangeTitle, todayISO, renderStageArrows, renderYear, MAX_DOTS,
       renderCarousel, CAROUSEL_SPAN, sizeStage, settleCarousel,
-      bookingCapability, bookDayButtonHtml,
+      bookingCapability, bookDayButtonHtml, canEditBooking,
       jobCardHtml, jobDetailHtml, findBooking, findJobForDay, jobDaysOf, openJobFromUrl,
     },
   };

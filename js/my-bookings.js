@@ -19,27 +19,12 @@ const MyBookings = (() => {
     if (!sb || !sb.from) { host.textContent = 'ยังโหลดใบจองไม่ได้'; return; }
     try {
       const { data, error } = await sb.from('bookings')
-        .select('id,booking_date,job_name,job_location,status,group_ref,note')
-        .eq('member_id', String(memberId)).neq('status', 'cancelled').order('booking_date', { ascending: true }).limit(200);
+        .select('id,booking_date,job_name,client_name,job_location,status,group_ref,note')
+        .eq('member_id', String(memberId)).neq('status', 'cancelled').neq('status', 'completed').order('booking_date', { ascending: true }).limit(200);
       if (error) throw error;
       if (mounted.get(host) !== token || !host.isConnected) return;
       const bookings = Array.isArray(data) ? data : [];
       if (!bookings.length) { host.innerHTML = '<div class="my-bookings small text-muted">ยังไม่มีใบจอง</div>'; return; }
-      const ids = bookings.map((b) => String(b.id));
-      const [itemsRes, catalogue] = await Promise.all([
-        sb.from('booking_items').select('booking_id,item_type,item_id,quantity,returned_quantity').in('booking_id', ids),
-        window.BookingLiveProvider && window.BookingLiveProvider.catalogue
-          ? window.BookingLiveProvider.catalogue(true).catch(() => []) : Promise.resolve([]),
-      ]);
-      if (itemsRes.error) throw itemsRes.error;
-      if (mounted.get(host) !== token || !host.isConnected) return;
-      const names = new Map((catalogue || []).map((i) => [`${i.itemType}:${i.itemId}`, i.itemName || i.name || `${i.itemType} #${i.itemId}`]));
-      const items = new Map();
-      (itemsRes.data || []).forEach((it) => {
-        const k = String(it.booking_id);
-        if (!items.has(k)) items.set(k, []);
-        items.get(k).push(it);
-      });
       const groups = new Map();
       bookings.forEach((b) => {
         const key = String(b.group_ref || b.id);
@@ -47,25 +32,18 @@ const MyBookings = (() => {
         groups.get(key).push(b);
       });
       host.innerHTML = `<section class="my-bookings" aria-label="ใบจองของฉัน">
-        <div class="my-bookings-title">ใบจองของฉัน <span>${bookings.length} วัน</span></div>
+        <div class="my-bookings-title">ใบจองของฉัน</div>
         ${[...groups.values()].map((rows) => {
           const sorted = rows.slice().sort((a, b) => String(a.booking_date).localeCompare(String(b.booking_date)));
-          const allDone = sorted.every((b) => b.status === 'completed');
           const dateText = [...new Set(sorted.map((b) => String(b.booking_date).slice(0, 10)))].map(dateLabel).join(' · ');
-          const lineItems = new Map();
-          sorted.forEach((b) => (items.get(String(b.id)) || []).forEach((it) => {
-            const k = `${it.item_type}:${it.item_id}`;
-            if (!lineItems.has(k)) lineItems.set(k, { name: names.get(k) || `${it.item_type === 'accessory' ? 'อุปกรณ์เสริม' : 'อุปกรณ์'} id ${it.item_id}`, qty: Number(it.quantity || 0) });
-          }));
           const representative = esc(sorted[0].id);
-          const list = [...lineItems.values()].map((it) => `<li data-i18n-skip>${esc(it.name)} × ${esc(it.qty)}</li>`).join('');
           return `<article class="my-booking-card">
-            <div class="my-booking-main"><strong data-i18n-skip>${esc(sorted[0].job_name || 'ไม่ระบุชื่องาน')}</strong>
+            <div class="my-booking-main">
+              <strong data-i18n-skip>${esc(sorted[0].job_name || 'ไม่ระบุชื่องาน')}</strong>
+              ${sorted.at(-1).client_name ? `<span class="my-booking-client" data-i18n-skip>ลูกค้า: ${esc(sorted.at(-1).client_name)}</span>` : ''}
               <span class="my-booking-dates">${esc(dateText)}</span>
-              ${sorted[0].job_location ? `<span class="my-booking-location" data-i18n-skip>${esc(sorted[0].job_location)}</span>` : ''}
-              <ul>${list || '<li>ไม่มีรายการอุปกรณ์</li>'}</ul>
             </div>
-            ${allDone ? '<span class="my-booking-done">จบงานแล้ว</span>' : `<button type="button" class="btn btn-sm btn-outline-success" data-my-booking-finish="${representative}">จบงาน</button>`}
+            <button type="button" class="btn btn-sm btn-outline-success" data-my-booking-finish="${representative}">จบงาน</button>
           </article>`;
         }).join('')}
       </section>`;

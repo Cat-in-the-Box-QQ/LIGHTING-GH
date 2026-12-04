@@ -26,7 +26,7 @@ function localScripts(html) {
   while ((m = re.exec(html))) {
     const src = m[1];
     if (/^(https?:)?\/\//i.test(src)) continue;   // ข้าม CDN
-    out.push(src.replace(/^\.\//, ''));
+    out.push(src.replace(/^\.\//, '').split('?')[0]);
   }
   return out;
 }

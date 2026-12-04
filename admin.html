@@ -2,18 +2,15 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<title>เข้าสู่ระบบ - Lighting GH</title>
+<title>เข้าสู่ระบบ - Gear Head</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link href="css/style.css" rel="stylesheet">
 </head>
 <body>
-<!-- ปุ่มสลับภาษา ไทย <-> อังกฤษ (ขวาสุดของจอ) — js/i18n.js เติมธงและรหัสภาษาให้
-     hidden ไว้ก่อน เพื่อไม่ให้โผล่เป็นกล่องว่างตอนสคริปต์ยังไม่รัน -->
-<button id="langToggle" class="lang-toggle" type="button" data-i18n-skip hidden></button>
 <nav class="navbar navbar-dark bg-dark mb-4">
   <div class="container">
-    <a class="navbar-brand" href="index.html">💡 Lighting GH</a>
+    <a class="navbar-brand" href="index.html">💡 Gear Head</a>
     <div class="d-flex gap-3 flex-wrap">
       <a class="nav-link text-light" href="index.html">แดชบอร์ด</a>
       <a class="nav-link text-light" href="equipment.html">อุปกรณ์</a>
@@ -22,6 +19,7 @@
       <a class="nav-link text-light" href="inventory.html">สถานะสต็อก</a>
       <a class="nav-link text-light" href="booking.html">จองอุปกรณ์</a>
       <a class="nav-link text-light active" href="admin.html">เข้าสู่ระบบ</a>
+      <button id="langToggle" class="lang-toggle" type="button" data-i18n-skip hidden aria-label="เปลี่ยนภาษา"></button>
     </div>
   </div>
 </nav>
@@ -129,32 +127,6 @@
       </ol>
     </div>
 
-    <div class="filter-panel mb-3" id="bookingAdminPanel">
-      <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-2">
-        <div>
-          <h5 class="mb-1">จัดการใบจอง</h5>
-          <div class="small text-muted">ตรวจคิวคืนของและจัดการสถานะใบจอง</div>
-        </div>
-        <div class="d-flex gap-2 flex-wrap">
-          <a class="btn btn-outline-dark btn-sm" href="booking.html" title="ปฏิทินจอง — ดูว่าวันไหนใครจองอะไรไว้">เปิดปฏิทินจอง</a>
-          <a class="btn btn-outline-dark btn-sm" href="booking.html?as=member" title="ดูหน้าจองอย่างที่สิทธิ์ทีมงานเห็น — รวมการจองย้อนหลังที่ถูกปิดไว้ ใช้ตรวจว่าสมาชิกเจออะไรบ้าง">ดูหน้าจองแบบสมาชิก</a>
-          <button id="refreshBookingsBtn" class="btn btn-outline-dark btn-sm" type="button" data-bkad="refresh">ตรวจซ้ำ</button>
-        </div>
-      </div>
-
-      <div id="bookingAdminSummary" class="small text-muted mb-2">กำลังเตรียมแผงจัดการใบจอง…</div>
-      <div id="bookingAdminBody"></div>
-
-      <details class="bkad-help mt-3">
-        <summary>วิธีใช้และข้อควรรู้</summary>
-        <div class="small text-muted pt-2">
-          เมื่อของไม่กลับมาจริง ให้ปัก <strong>ค้างคืน</strong> เพื่อกันการจองซ้ำ ใบค้างคืนจะกินสต็อกทุกวัน
-          จนกด <strong>คืนครบแล้ว</strong> ระบบจึงบันทึกคืนทุกรายการและปล่อยสต็อกกลับ
-          <br>การซ่อนแผงนี้จาก crew ไม่ใช่กำแพงความปลอดภัย — สิทธิ์จริงคุมด้วย RLS และ trigger ในฐานข้อมูล
-        </div>
-      </details>
-    </div>
-
     <div class="filter-panel" id="dataPanel">
       <h5 class="mb-3">จัดการข้อมูล</h5>
 
@@ -209,6 +181,17 @@
         <br>ปุ่ม <strong>จอง</strong> ท้ายชื่อจะกดได้เมื่อระบบจองพร้อมใช้งาน
         <br>ถ้าต้องการสิทธิ์แก้ไขข้อมูล ให้ติดต่อ admin
       </div>
+    </div>
+
+    <div class="filter-panel mt-3" id="bookingHistoryPanel">
+      <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-2">
+        <div>
+          <h5 class="mb-1" data-i18n="ประวัติใบจอง">ประวัติใบจอง</h5>
+          <div class="small text-muted" data-i18n="รวมใบจองปัจจุบันและประวัติย้อนหลัง — สมาชิกเห็นเฉพาะใบจองของตนเอง">รวมใบจองปัจจุบันและประวัติย้อนหลัง — สมาชิกเห็นเฉพาะใบจองของตนเอง</div>
+        </div>
+        <button id="refreshBookingHistoryBtn" class="btn btn-outline-dark btn-sm" type="button" data-bkad="refresh">ตรวจซ้ำ</button>
+      </div>
+      <div id="bookingHistoryBody" class="small text-muted" data-i18n="กำลังโหลดประวัติใบจอง…">กำลังโหลดประวัติใบจอง…</div>
     </div>
   </div>
 </div>
@@ -274,6 +257,7 @@
 <script src="js/booking-store.js"></script>
 <script src="js/booking-live.js"></script>
 <script src="js/booking-admin.js"></script>
+<script src="js/booking-history.js"></script>
 <script src="js/my-bookings.js"></script>
 <script src="js/inline-fixture-editor.js"></script>
 <script src="js/inline-accessory-editor.js"></script>
