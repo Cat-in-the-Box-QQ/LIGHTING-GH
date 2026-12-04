@@ -559,6 +559,167 @@ console.log('\n[G] ติ๊กแล้วแผงต้องไม่ "ร�
   f.w.close();
 }
 
+// ===========================================================================
+console.log('\n[H] ลำดับตัวเลือกต้อง "นิ่ง" — ติ๊กแล้วย้ายตำแหน่งเองไม่ได้ · หมวดหมู่เรียงตามที่ admin ตั้ง');
+// ผู้ใช้รายงานตรง ๆ: "เมื่อติ๊กแล้วมันไม่อยู่กับที่ ย้ายตำแหน่งเอง / อุปกรณ์ไฟเรียงถัดจากไฟ"
+// ต้นเหตุ 2 อย่าง: (1) เดิมเรียงตาม "จำนวนที่เหลืออยู่ตอนนี้" ซึ่งเปลี่ยนทุกครั้งที่ติ๊ก
+// ทั้งกลุ่มจึงสลับที่กัน (2) เดิมเรียงตามจำนวนแม้กับกลุ่มที่เขียนลำดับเองไว้
+// ทำให้ "ไร้สาย" ขึ้นเป็น ไม่มี → มี → CRMX (กลับหัวจากที่ตั้งใจเขียน) และหมวดหมู่
+// ที่ยังไม่มีของเลย (นับได้ 0) ไปเรียงตามตัวอักษรไทยจน "อุปกรณ์ไฟ" ร่วงไปอยู่ท้ายแถว
+{
+  const order = (d, k) => facetOptions(d, k).map((o) => o.value);
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const CATS = ['light', 'support', 'grip', 'rig', 'camera', 'other'];
+
+  const { w, errs } = await boot('equipment.html');
+  const d = w.document;
+  ok('สคริปต์ไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
+
+  // ---- หมวดหมู่: เรียงตาม sort_order ที่ admin ตั้งไว้ (ตรงกับฟอร์มจอง) ----
+  ok('★ หมวดหมู่เรียง ไฟ → อุปกรณ์ไฟ → กริป → ริก → กล้อง → อื่น ๆ (ผู้ใช้ขอ: "อุปกรณ์ไฟเรียงถัดจากไฟ")',
+    eq(order(d, 'categoryKey'), CATS), order(d, 'categoryKey').join(' '));
+  const catLabels = facetOptions(d, 'categoryKey').map((o) => o.label);
+  ok('★ และป้ายไทยขึ้นตรงลำดับนั้นจริง — "อุปกรณ์ไฟ" ต่อจาก "ไฟ"',
+    catLabels[0] === 'ไฟ' && catLabels[1] === 'อุปกรณ์ไฟ', catLabels.join(' | '));
+  ok('★ หมวดที่ยังนับได้ 0 ไม่ถูกจับไปเรียงตามตัวอักษรจนร่วงท้ายแถว',
+    facetOptions(d, 'categoryKey').filter((o) => o.n === 0).every((o) => o.zero)
+      && order(d, 'categoryKey').indexOf('support') === 1,
+    facetOptions(d, 'categoryKey').map((o) => `${o.value}:${o.n}`).join(' '));
+
+  // ---- กลุ่มที่เขียนลำดับตัวเลือกเอง ต้องได้ลำดับที่เขียน ไม่ใช่เรียงตามจำนวน ----
+  ok('★ ไร้สายเรียง มี → CRMX → ไม่มี ตามที่เขียนไว้ (เดิมเรียงตามจำนวนจนกลับหัว)',
+    eq(order(d, 'wireless'), ['yes', 'crmx', 'no']),
+    order(d, 'wireless').join(' ') + ' | counts ' + facetOptions(d, 'wireless').map((o) => o.n).join(','));
+  ok('★ ความสามารถเรื่องสีเรียง RGB → Bi-Color ตามที่เขียนไว้',
+    eq(order(d, 'color'), ['rgb', 'bicolor']), order(d, 'color').join(' '));
+
+  // ---- ลำดับต้องไม่ขยับเมื่อติ๊ก (ทั้งในกลุ่มตัวเองและกลุ่มอื่น) ----
+  const beforeType = order(d, 'category');
+  const beforeBrand = order(d, 'brand');
+  ok('กลุ่มประเภทกับแบรนด์มีตัวเลือกเกิน 8 ตัว (มีกล่องแสดงตัวเลือกเพิ่มให้ทดสอบ)',
+    beforeType.length > 8 && beforeBrand.length > 8, `${beforeType.length}/${beforeBrand.length}`);
+
+  tick(w, d, 'brand', 'Aputure', true);
+  await settle(250);
+  ok('★ ติ๊กแบรนด์แล้วกลุ่มประเภท "ต้องไม่สลับที่กันเลย" (บั๊กจริง: สลับทั้งกลุ่ม)',
+    eq(order(d, 'category'), beforeType), order(d, 'category').join(' '));
+  ok('★ กลุ่มแบรนด์เองก็ต้องไม่ขยับ', eq(order(d, 'brand'), beforeBrand), order(d, 'brand').join(' '));
+  ok('★ กลุ่มหมวดหมู่ก็ต้องไม่ขยับ', eq(order(d, 'categoryKey'), CATS), order(d, 'categoryKey').join(' '));
+  ok('★ แต่ตัวเลขข้างตัวเลือกยังนับสด ๆ (นิ่งเฉพาะตำแหน่ง ไม่ใช่แช่แข็งจำนวน)',
+    facetOptions(d, 'categoryKey').find((o) => o.value === 'light').n < 134
+      && facetOptions(d, 'category').find((o) => o.value === 'Panel').n > 0,
+    'light=' + facetOptions(d, 'categoryKey').find((o) => o.value === 'light').n
+      + ' Panel=' + facetOptions(d, 'category').find((o) => o.value === 'Panel').n);
+  ok('★ ผลลัพธ์บนจอกรองตามจริง', rc(d) < 134, 'rc=' + rc(d));
+
+  tick(w, d, 'brand', 'Aputure', false);
+  await settle(250);
+  ok('★ เลิกติ๊กแล้วลำดับก็ยังเหมือนเดิม (ไม่สลับกลับไปมา)',
+    eq(order(d, 'category'), beforeType) && eq(order(d, 'brand'), beforeBrand),
+    order(d, 'category').slice(0, 5).join(' '));
+
+  tick(w, d, 'categoryKey', 'light', true);
+  await settle(250);
+  ok('★ ติ๊กข้ามกลุ่มอีกทิศ (หมวด → ประเภท) ลำดับกลุ่มประเภทก็ต้องนิ่ง',
+    eq(order(d, 'category'), beforeType), order(d, 'category').slice(0, 5).join(' '));
+
+  // ---- ตัวที่ติ๊กต้องไม่ถูกยกขึ้นหัวแถว ----
+  const tailValue = beforeType[beforeType.length - 2] || beforeType[beforeType.length - 1];
+  const idxBefore = order(d, 'category').indexOf(tailValue);
+  const moreBox = () => d.querySelector('[data-facet-more="category"]');
+  const moreBtn = () => d.querySelector('[data-facet-toggle-more="category"]');
+  const inMore = () => !!moreBox().querySelector(`input[data-facet][value="${tailValue}"]`);
+  ok('ตัวทดสอบอยู่นอก 8 อันดับแรกจริง (อยู่ในกล่องแสดงตัวเลือกเพิ่ม)', idxBefore > 7 && inMore(),
+    `${tailValue} idx=${idxBefore}`);
+  tick(w, d, 'category', tailValue, true);
+  await settle(250);
+  ok('★ ติ๊กตัวท้ายแถวแล้ว "ต้องอยู่ที่เดิม" (บั๊กจริง: ถูกยกขึ้นไปแทรกอันดับ 9)',
+    order(d, 'category').indexOf(tailValue) === idxBefore,
+    `ก่อน=${idxBefore} หลัง=${order(d, 'category').indexOf(tailValue)}`);
+  ok('★ และยังอยู่ในกล่องแสดงตัวเลือกเพิ่มใบเดิม (ไม่ย้ายกล่อง)', inMore());
+  ok('★ ค่าที่ติ๊กเข้าสถานะจริง', w.eval('facet.raw().facets.category').includes(tailValue),
+    JSON.stringify(w.eval('facet.raw().facets.category')));
+
+  // กล่องที่ผู้ใช้ "หุบไว้อยู่แล้ว" ต้องไม่ถูกแงะกลับแค่เพราะไปติ๊กตัวในกล่อง
+  // (หน้าตาที่ผู้ใช้ทำไว้สำคัญกว่า — ถ้าแงะกลับก็จะรู้สึกว่าแผงขยับเองอีกรอบ)
+  const tailLabel = facetOptions(d, 'category').find((o) => o.value === tailValue).label;
+  ok('★ กล่องที่ผู้ใช้หุบไว้อยู่แล้วต้องยังหุบ (ไม่แงะกลับตอนติ๊กตัวข้างใน)',
+    moreBox().hidden === true, 'hidden=' + moreBox().hidden);
+  ok('★ แต่ต้องมี chip โชว์ตัวที่ติ๊กไว้ให้กด ✕ ได้เสมอ ไม่งั้นจะติดตัวกรองที่มองไม่เห็น',
+    pillTexts(d).some((t) => t.includes(tailLabel)), pillTexts(d).join(' | '));
+
+  // พอกดกางกล่องเอง ต้องเห็น checkbox ที่ติ๊กไว้คาอยู่ที่ลำดับเดิม ไม่ต้องตามหา
+  moreBtn().dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await settle(200);
+  ok('★ พอกดกางกล่อง ต้องเห็นตัวที่ติ๊กไว้ติ๊กอยู่จริงในตำแหน่งเดิม',
+    moreBox().hidden === false
+      && !!moreBox().querySelector(`input[data-facet][value="${tailValue}"]:checked`)
+      && moreBtn().getAttribute('aria-expanded') === 'true' && /ซ่อน/.test(moreBtn().textContent),
+    `hidden=${moreBox().hidden} btn=${moreBtn().textContent.trim()}`);
+
+  // หุบเองด้วยมือ แล้วไปติ๊กอย่างอื่น -> ต้องเคารพการหุบนั้นต่อไป
+  moreBtn().dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await settle(200);
+  ok('กดหุบกล่องเองได้', moreBox().hidden === true, 'hidden=' + moreBox().hidden);
+  tick(w, d, 'categoryKey', 'grip', true);
+  await settle(250);
+  ok('★ หุบเองแล้วต้องยังหุบอยู่ แม้ตัวที่ติ๊กจะอยู่ในกล่องนั้น (มีแถบ chip ให้กด ✕ อยู่แล้ว)',
+    moreBox().hidden === true, 'hidden=' + moreBox().hidden);
+  ok('★ และลำดับตัวเลือกก็ยังนิ่งตลอดการเปิด ๆ ปิด ๆ กล่อง',
+    eq(order(d, 'category'), beforeType), order(d, 'category').slice(0, 5).join(' '));
+  w.close();
+
+  // ---- เปิดลิงก์ที่ติ๊กตัวนอก 8 อันดับแรกไว้: ต้องกางกล่องมาให้แต่แรก ----
+  const deep = await boot('equipment.html', { query: '?ptype=Power+Station' });
+  const dd = deep.w.document;
+  const dMore = dd.querySelector('[data-facet-more="category"]');
+  const dBtn = dd.querySelector('[data-facet-toggle-more="category"]');
+  const dIdx = [...dd.querySelectorAll('[data-facet-box="category"] input[data-facet]')]
+    .findIndex((i) => i.value === 'Power Station');
+  ok('★ เปิดลิงก์แชร์ที่ติ๊กตัวนอก 8 อันดับแรก → กล่องกางมาให้เองและเห็น checkbox ติ๊กอยู่',
+    dMore && dMore.hidden === false && dBtn.getAttribute('aria-expanded') === 'true'
+      && !!dMore.querySelector('input[value="Power Station"]:checked'), `idx=${dIdx}`);
+  ok('★ แต่มันต้องอยู่ที่ลำดับเดิม ไม่ถูกยกขึ้นหัวแถว', dIdx > 7, 'idx=' + dIdx);
+  ok('★ กรองตามลิงก์จริง', rc(dd) === 1, 'rc=' + rc(dd));
+  ok('★ มี chip ให้กด ✕ ปิดได้เสมอ', pillTexts(dd).some((t) => /สถานีจ่ายไฟ|Power Station/.test(t)),
+    pillTexts(dd).join(' | '));
+  deep.w.close();
+
+  // ---- หน้าสถานะสต็อก: ลำดับหมวดเหมือนกัน + กลุ่ม "สถานะวันนี้" เรียงตามที่เขียน ----
+  const inv = await boot('inventory.html');
+  const id = inv.w.document;
+  ok('★ หน้าสถานะสต็อกก็เรียงหมวด ไฟ → อุปกรณ์ไฟ เหมือนกัน (ตัวกรองต้องเหมือนกันทุกหน้า)',
+    eq(order(id, 'categoryKey'), CATS), order(id, 'categoryKey').join(' '));
+  const beforeToday = order(id, 'today');
+  ok('★ สถานะวันนี้เรียงตาม "เรื่องที่ต้องดูก่อน" ที่เขียนไว้ ไม่ใช่ตามจำนวน (เดิม ยังว่างครบ ขึ้นก่อน)',
+    eq(beforeToday, ['out', 'booked', 'free', 'unknown']),
+    beforeToday.join(' ') + ' | counts ' + facetOptions(id, 'today').map((o) => o.n).join(','));
+  tick(inv.w, id, 'today', 'free', true);
+  await settle(250);
+  ok('★ ติ๊กแล้วลำดับกลุ่มสถานะวันนี้ก็ยังนิ่ง', eq(order(id, 'today'), beforeToday),
+    order(id, 'today').join(' '));
+  inv.w.close();
+
+  // ---- หน้าอุปกรณ์เสริม: กติกาเดียวกัน ----
+  const acc = await boot('accessories.html');
+  ok('★ หน้าอุปกรณ์เสริมก็เรียงหมวดตาม sort_order เหมือนกัน',
+    eq(order(acc.w.document, 'categoryKey'), CATS),
+    order(acc.w.document, 'categoryKey').join(' '));
+  acc.w.close();
+
+  // ---- โหมดอังกฤษ: ลำดับเดิม ป้ายอังกฤษ ----
+  const en = await boot('equipment.html', { lang: 'en' });
+  const ed = en.w.document;
+  ok('★ โหมดอังกฤษลำดับหมวดเหมือนเดิม และป้ายเป็นอังกฤษครบ',
+    eq(order(ed, 'categoryKey'), CATS)
+      && facetOptions(ed, 'categoryKey').map((o) => o.label).join('|')
+        === 'Lights|Stands & Lighting Support|Grip|Rigging|Camera|Other',
+    facetOptions(ed, 'categoryKey').map((o) => o.label).join(' | '));
+  ok('★ กลุ่มไร้สายในโหมดอังกฤษเรียง Yes → CRMX → No',
+    eq(order(ed, 'wireless'), ['yes', 'crmx', 'no']), order(ed, 'wireless').join(' '));
+  en.w.close();
+}
+
 console.log('');
 if (fails.length) { console.log(`ไม่ผ่าน ${fails.length} ข้อ:`); fails.forEach((f) => console.log('  ✗ ' + f)); }
 console.log(`ผ่าน ${pass} ข้อ`);

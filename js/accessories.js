@@ -35,6 +35,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     return [
       {
         key: 'categoryKey', param: 'cat', label: 'หมวดหมู่', labelEn: 'Category',
+        // เรียงตามลำดับที่ admin ตั้งไว้ในตารางหมวดหมู่ (sort_order) = ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง · อื่น ๆ
+        // ไม่ใช่เรียงตามจำนวนของ — ผู้ใช้ขอตรง ๆ ว่า "อุปกรณ์ไฟเรียงถัดจากไฟ"
+        // และตรงกับที่ฟอร์มจองใช้อยู่แล้ว (groupCatalogue() เรียงตาม sort_order)
+        order: 'spec',
         values: (ig ? ig.list() : []).map((c) => ({ value: c.key, label: ig.label(c.key) })),
         maxShown: 8,
       },

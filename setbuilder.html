@@ -494,6 +494,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       return [
         {
           key: 'categoryKey', param: 'cat', label: 'หมวดหมู่', labelEn: 'Category', open: false,
+          // เรียงตามลำดับที่ admin ตั้งไว้ในตารางหมวดหมู่ (sort_order) = ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง · อื่น ๆ
+          // ไม่ใช่เรียงตามจำนวนของ — ผู้ใช้ขอตรง ๆ ว่า "อุปกรณ์ไฟเรียงถัดจากไฟ"
+          // และตรงกับที่ฟอร์มจองใช้อยู่แล้ว (groupCatalogue() เรียงตาม sort_order)
+          order: 'spec',
           values: (ig ? ig.list() : []).map((c) => ({ value: c.key, label: ig.label(c.key) })),
           maxShown: 8,
         },
@@ -510,12 +514,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         },
         {
           key: 'wireless', param: 'wireless', label: 'ไร้สาย', labelEn: 'Wireless', open: false,
+          // ลำดับที่เขียนไว้คือลำดับที่ตั้งใจให้ผู้ใช้เห็น ไม่ใช่เรียงตามจำนวน
+          order: 'spec',
           values: [{ value: 'yes', label: 'มี', labelEn: 'Yes' },
             { value: 'crmx', label: 'CRMX', labelEn: 'CRMX' },
             { value: 'no', label: 'ไม่มี', labelEn: 'No' }],
         },
         {
           key: 'color', param: 'color', label: 'ความสามารถเรื่องสี', labelEn: 'Color capability', open: false,
+          // ลำดับที่เขียนไว้คือลำดับที่ตั้งใจให้ผู้ใช้เห็น ไม่ใช่เรียงตามจำนวน
+          order: 'spec',
           values: [{ value: 'rgb', label: 'RGB / เปลี่ยนสีได้', labelEn: 'RGB / Color' },
             { value: 'bicolor', label: 'สองอุณหภูมิสี (Bi-Color)', labelEn: 'Bi-Color' }],
         },
