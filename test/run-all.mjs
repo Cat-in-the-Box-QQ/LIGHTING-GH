@@ -14,6 +14,7 @@ const suites = [
   ['Booking job sheet (รายการเต็มของใบงาน — jsdom)', 'check-booking-jobsheet.mjs'],
   ['Booking form (ฟอร์มสร้างใบจองจริง — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-form.mjs'],
   ['Booking admin (แผงจัดการใบจองของ admin — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-admin.mjs'],
+  ['My bookings (รายการใบจองของตัวเอง + จบงาน)', 'check-my-bookings.mjs'],
   ['หมวดหมู่ใหญ่ (admin เพิ่ม/แก้/ลบหมวดเองได้จากการ์ด)', 'check-item-categories.mjs'],
   ['สลับภาษา TH/EN (js/i18n.js — พจนานุกรม + ตัวเดิน DOM)', 'check-i18n.mjs'],
   ['แผงกรองแบบติ๊กทุกหน้า (inventory · accessories · setbuilder) · ข้ามเองถ้าไม่มี jsdom', 'check-facet-pages.mjs'],

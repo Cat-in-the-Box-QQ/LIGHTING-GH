@@ -47,6 +47,7 @@ const BookingCalendar = (() => {
     checked_out: 'จ่ายออกแล้ว',
     overdue: 'ค้างคืน',
     cancelled: 'ยกเลิก',
+    completed: 'จบงานแล้ว',
   };
 
   // ---- สถานะของหน้า --------------------------------------------------------
@@ -851,13 +852,24 @@ const BookingCalendar = (() => {
     return null;
   }
 
-  // ใบงานเดียวทับได้หลายวัน (จองข้ามวัน หรือค้างคืนแล้วถูกนับทับทุกวันจนกว่า admin จะเคลียร์)
+  // งานหลายวันที่เก็บเป็นหลาย bookings จะมี group_ref เดียวกัน.
+  // ใบค้างคืนแบบเดิมยังใช้ id เดียวและถูกนับทับวันตาม provider เช่นเดิม.
   function jobDaysOf(bookingId) {
     const id = String(bookingId || '');
     const days = state.data && state.data.days ? state.data.days : null;
     if (!id || !days) return [];
-    return Object.keys(days).sort()
-      .filter((d) => (((days[d] && days[d].bookings) || []).some((b) => String(b.id) === id)));
+    const ref = findBooking(id, '').booking?.groupRef || findBooking(id, '').booking?.group_ref || '';
+    return Object.keys(days).sort().filter((d) => ((days[d] && days[d].bookings) || []).some((b) =>
+      String(b.id) === id || (ref && String(b.groupRef || b.group_ref || '') === String(ref))));
+  }
+
+  function findJobForDay(bookingId, iso) {
+    const base = findBooking(bookingId, iso);
+    if (!base) return null;
+    const ref = base.booking.groupRef || base.booking.group_ref || '';
+    if (!ref || !state.data?.days?.[iso]) return base;
+    const sameDay = (state.data.days[iso].bookings || []).find((b) => String(b.groupRef || b.group_ref || '') === String(ref));
+    return sameDay ? { booking: sameDay, iso } : base;
   }
 
   function jobDetailHtml(b, iso) {
@@ -941,7 +953,8 @@ const BookingCalendar = (() => {
         ev.preventDefault();
         const iso = dayBtn.getAttribute('data-job-day');
         if (iso) {
-          jobSheetCtx = { id: jobSheetCtx.id, iso };
+          const dayHit = findJobForDay(jobSheetCtx.id, iso);
+          if (dayHit) jobSheetCtx = { id: String(dayHit.booking.id), iso };
           renderJobSheet();
           syncJobUrl();
           if (state.selectedISO !== iso) { state.selectedISO = iso; renderAll(); }
@@ -1488,7 +1501,7 @@ const BookingCalendar = (() => {
       rangeTitle, todayISO, renderStageArrows, renderYear, MAX_DOTS,
       renderCarousel, CAROUSEL_SPAN, sizeStage, settleCarousel,
       bookingCapability, bookDayButtonHtml,
-      jobCardHtml, jobDetailHtml, findBooking, jobDaysOf, openJobFromUrl,
+      jobCardHtml, jobDetailHtml, findBooking, findJobForDay, jobDaysOf, openJobFromUrl,
     },
   };
 })();

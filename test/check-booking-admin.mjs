@@ -608,6 +608,24 @@ console.log('\n[20] ไฟล์ SQL ของรอบนี้ต้องค�
   ok('มีขั้นตรวจพร้อมเคสทดสอบ', sql.includes('settle_booking(v_bid)') && sql.includes('TEST RESULT'));
   ok('คอลัมน์เดิม 8 ตัวต้องมาก่อน แล้วค่อยเพิ่ม 3 ตัวท้าย',
     sql.indexOf('item_count,') < sql.indexOf('b.job_location,'));
+
+  const seriesPath = path.join(ROOT, 'supabase/migration-2026-12-04f-booking-series-and-finish.sql');
+  ok('มี migration รองรับวันแยก/จบงาน', fs.existsSync(seriesPath));
+  const series = fs.existsSync(seriesPath) ? fs.readFileSync(seriesPath, 'utf8') : '';
+  ok('create_booking_series สร้างหลาย booking ใน RPC เดียวและผูก group_ref',
+    series.includes('create or replace function public.create_booking_series')
+      && series.includes('public.create_booking(') && series.includes('set group_ref = v_group'));
+  ok('ชุดวันที่ตรวจขั้นต่ำ/เพดาน/วันที่ซ้ำก่อนเขียน',
+    series.includes('cardinality(p_booking_dates) < 2') && series.includes('> 45')
+      && series.includes('count(distinct d)'));
+  ok('finish_booking อนุญาตเฉพาะเจ้าของหรือ admin และจบทั้ง group_ref',
+    series.includes('public.current_member_id()') && series.includes('public.is_admin()')
+      && series.includes('where group_ref = v_group') && series.includes("set status = 'completed'"));
+  ok('เจ้าของคืนได้เฉพาะเต็มจำนวน ไม่เปิดช่องปล่อยสต็อกบางส่วน',
+    series.includes('new.returned_quantity <> new.quantity'));
+  ok('RLS update เปิดให้เจ้าของจัดการรายการของตนตามสถานะที่ยังใช้งาน',
+    series.includes('create policy "booking_items update own active booking"')
+      && series.includes("b.status in ('reserved', 'checked_out', 'overdue')"));
 }
 
 console.log('\n[15] แผงแก้ใบจองต้องบอก "ชนิดของ" เป็นชื่อกลุ่ม ไม่ใช่ id');

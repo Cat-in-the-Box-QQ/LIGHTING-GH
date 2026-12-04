@@ -599,7 +599,7 @@ console.log('\n[18] ข้อความที่ JS เรนเดอร์�
 
   const W = makeSandbox();
   W.I18N.set('en', { noReload: true });
-  const JS_FILES = ['js/app.js', 'js/booking-calendar.js', 'js/booking-form.js', 'js/booking-admin.js',
+  const JS_FILES = ['js/app.js', 'js/booking-calendar.js', 'js/booking-form.js', 'js/booking-admin.js', 'js/my-bookings.js',
     'js/search.js', 'js/inventory.js', 'js/accessories.js', 'js/booking-live.js'];
   const missing = [];
   let checked = 0;
@@ -659,7 +659,7 @@ console.log('\n[22] ข้อความไทยในสตริงธรร
   W.I18N.set('en', { noReload: true });
   // รอบ 14: เพิ่มไฟล์ฝั่ง admin เข้ามาด้วย — เดิมไม่ได้อยู่ในรายการ จึงมีข้อความไทยจำนวนมาก
   // ที่โหมดอังกฤษแปลไม่ออก (สลับภาษาแล้วเห็นไทยค้าง) โดยเฉพาะกล่องแก้ไขข้อมูลของ admin
-  const JS_FILES = ['js/app.js', 'js/booking-calendar.js', 'js/booking-form.js', 'js/booking-admin.js',
+  const JS_FILES = ['js/app.js', 'js/booking-calendar.js', 'js/booking-form.js', 'js/booking-admin.js', 'js/my-bookings.js',
     'js/search.js', 'js/inventory.js', 'js/accessories.js', 'js/booking-live.js',
     'js/admin.js', 'js/admin-auth.js', 'js/inline-fixture-editor.js', 'js/inline-accessory-editor.js',
     'js/inline-member-editor.js'];

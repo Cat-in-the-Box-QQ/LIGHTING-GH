@@ -79,7 +79,7 @@
 | `fixtures` | `id`, `brand`, `model`, `category`, `type`, `power`, `power_raw`, `battery_wh`, `weight`, `stock_count`, `accessories` (text[]), `hidden`, `reserved`, `in_use`, `remaining`, ... |
 | `accessories` | `id`, `name`, `brand`, `category`, `stock`, `image`, `pdf_page`, `compatible_with` (bigint[]), `hidden` |
 | `members` | `id` (uuid), `auth_uid`, `code` (รหัสประจำตัว), `full_name`, `email`, `phone`, `role` (`admin`/`crew`), `active`, `note` |
-| `bookings` | `id` (uuid), `member_id` → `members`, `job_name`, `job_location`, `booking_date` (date), `status` (`reserved`/`checked_out`/`overdue`/`cancelled`), `group_ref`, `note`, `created_by` → `auth.users` |
+| `bookings` | `id` (uuid), `member_id` → `members`, `job_name`, `job_location`, `booking_date` (date), `status` (`reserved`/`checked_out`/`overdue`/`cancelled`/`completed`), `group_ref` (งานหลายวันแชร์ UUID เดียวกัน), `note`, `created_by` → `auth.users` |
 | `booking_items` | `id` (uuid), `booking_id` → `bookings` (cascade), `item_type` (`fixture`/`accessory`), `item_id` (bigint), `quantity`, `returned_quantity`, `note` · unique (`booking_id`, `item_type`, `item_id`) |
 
 และ view (อ่านอย่างเดียว ใช้โชว์ยอดบนการ์ดอุปกรณ์และหน้า Inventory)
@@ -118,6 +118,8 @@
 | `item_availability_between(from,to)` | ยอดคงเหลือรายชิ้น**รายวัน** (จำกัด ≤ 92 วัน) — ปฏิทินใช้ · `security definer` เพราะคืนแค่ยอดรวมเหมือน `v_item_availability` |
 | `booking_day_flags_between(from,to)` | ธงรายวัน: จำนวนใบ / ค้างคืน / รายการที่จอง / รายการที่หมด |
 | `create_booking(งาน, ที่, วัน, หมายเหตุ, รายการ)` | สร้างใบจอง + รายการใน transaction เดียว จึง rollback ทั้งก้อนถ้ารายการไหนถูกปฏิเสธ · **invoker rights** เพื่อให้ RLS บังคับว่า crew จองในชื่อตัวเองเท่านั้น |
+| `create_booking_series(งาน, ที่, วันที่[], หมายเหตุ, รายการ)` | สร้างหนึ่งแถวต่อวันที่เลือก (รับไม่เกิน 45 วัน) และแชร์ `group_ref` ใน transaction เดียว · วันเว้นช่วงไม่ถูกจอง · วันใดสต็อกไม่พอ rollback ทั้งกลุ่ม · **invoker rights** |
+| `finish_booking(booking_id)` | เจ้าของหรือ admin ยืนยันจบงาน: คืนรายการครบทุกวันใน `group_ref` เดียวกันและตั้ง `completed` · trigger อนุญาตเจ้าของคืนได้เต็มจำนวนเท่านั้น · **invoker rights** |
 | `settle_booking(ใบจอง)` | admin บันทึกว่าของกลับคลังครบ: เติม `returned_quantity = quantity` ทุกรายการ แล้วปลด `overdue` → `checked_out` (พ้นวันแล้วจึงไม่กินสต็อกต่อ) · **invoker rights** · ปฏิเสธใบที่ยกเลิกแล้ว และรันซ้ำได้ไม่พัง |
 
 > ### ⚠️ ทำไม `booking_check_stock()` ต้องเป็น `security definer`
@@ -163,7 +165,7 @@
 
 | กติกา | ผลในฐานข้อมูล |
 |---|---|
-| จองได้ **วันเดียว** ต่อใบจอง | `booking_date` เป็น `date` — พ้นวันนั้นไม่นับว่าติดจองแล้ว จึง**คืนคลังอัตโนมัติโดยไม่ต้องใช้ cron** |
+| หนึ่งแถวต่อหนึ่งวันที่เลือก | `booking_date` เป็น `date`; งานหลายวันสร้างหลายแถวแชร์ `group_ref` โดยวันเว้นช่วงไม่ถูกจอง ใบจองเก่ายังใช้ได้ตามเดิม และยอดสต็อกตรวจแยกทุกวันที่เลือก |
 | **ห้ามจองเกินของที่มี** | trigger `booking_items_guard` เรียก `booking_check_stock()` ซึ่งล็อกด้วย `pg_advisory_xact_lock` แล้วนับยอดจองของวันนั้น → เกินคือ `raise exception` |
 | ของที่ยัง**ไม่ระบุจำนวน** จองไม่ได้ | `item_stock()` คืน `null` → trigger ปฏิเสธพร้อมข้อความ "ยังไม่ระบุจำนวนในสต็อก" (ตอนนี้ accessories 70 จาก 72 รายการ) |
 | **ของไม่กลับคลังจริง** | ระบบคืนอัตโนมัติมองไม่เห็นกรณีนี้ จึงมีสถานะ `overdue` ให้ admin ปัก → จะถูกนับว่าติดจอง**ทุกวัน**จนกว่าจะแก้ และโผล่ใน `v_booking_stale` |
