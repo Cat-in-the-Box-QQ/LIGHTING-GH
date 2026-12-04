@@ -2701,3 +2701,144 @@ body.bk-open { overflow: hidden; }
   padding: .25rem .6rem;
   background: #fff;
 }
+
+/* ==========================================================================
+   การ์ดใบงานที่กดได้ + แผ่น "รายการเต็มของใบงาน" (booking.html)
+   ผู้ใช้ขอ: กดการ์ดสีในแผงวันแล้วให้เปิดหน้ารายการเต็มของงานนั้น
+   แผ่นใช้โครง .bk-backdrop/.bk-panel/.bk-head/.bk-body/.bk-foot ชุดเดียวกับฟอร์มจอง
+   จึงได้ทั้งพื้นหลังมืด ล็อกการเลื่อน ปิดด้วย Esc/กดพื้นหลัง และหน้าตาไปด้วยกัน
+   ========================================================================== */
+
+.cal-job.is-clickable {
+  cursor: pointer;
+  transition: box-shadow .13s ease, transform .13s ease;
+}
+
+.cal-job.is-clickable:hover {
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .16);
+  transform: translateY(-1px);
+}
+
+.cal-job.is-clickable:active { transform: translateY(0); box-shadow: 0 2px 8px rgba(0, 0, 0, .14); }
+
+/* ป้ายบอกให้รู้ว่าการ์ดกดได้ — เป็นปุ่มจริงจึงกดด้วยคีย์บอร์ด (Tab + Enter) ได้ */
+.cal-job-foot { flex-wrap: wrap; align-items: center; }
+
+.cal-job-open {
+  margin-left: auto;
+  border: 1px solid rgba(0, 0, 0, .18);
+  background: rgba(255, 255, 255, .78);
+  color: var(--pc-ink, #212529);
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: .72rem;
+  font-weight: 700;
+  line-height: 1.5;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cal-job-open:hover { background: #fff; border-color: rgba(0, 0, 0, .38); }
+.cal-job-open:focus-visible { outline: 2px solid var(--pc, #0d6efd); outline-offset: 2px; }
+
+.cal-jobsheet { overflow-y: auto; }
+.cal-jobsheet .bk-panel { width: min(100%, 1080px); }
+.cal-js-body { max-height: min(74vh, 780px); overflow-y: auto; padding-bottom: 12px; }
+
+.cal-js-top {
+  border-left: 4px solid var(--pc, #6c757d);
+  background: var(--pc-soft, #f8f9fa);
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+
+.cal-js-jobname { font-size: 1.04rem; font-weight: 800; color: var(--pc-ink, #212529); }
+
+.cal-js-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 5px 16px;
+  margin: 8px 0 0;
+}
+
+.cal-js-meta > div { min-width: 0; }
+.cal-js-meta dt { margin: 0; font-size: .7rem; color: var(--muted); }
+
+.cal-js-meta dd {
+  margin: 0;
+  font-size: .88rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.cal-js-meta-wide { grid-column: 1 / -1; }
+
+.cal-js-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .12);
+}
+
+.cal-js-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .78rem;
+  letter-spacing: .4px;
+  color: var(--muted);
+}
+
+.cal-js-days { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
+.cal-js-days-label { font-size: .76rem; color: var(--muted); }
+
+.cal-js-day-chip {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: .76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cal-js-day-chip:hover { border-color: #adb5bd; }
+.cal-js-day-chip.is-on { background: var(--brand-dark); border-color: var(--brand-dark); color: #fff; }
+.cal-js-day-chip:focus-visible { outline: 2px solid var(--brand-dark); outline-offset: 2px; }
+
+.cal-js-list-title { margin: 13px 0 4px; font-size: .82rem; font-weight: 800; }
+.cal-js-table { font-size: .84rem; margin-bottom: 0; table-layout: fixed; width: 100%; }
+.cal-js-table th { font-size: .74rem; color: var(--muted); white-space: nowrap; }
+.cal-js-table td { vertical-align: middle; }
+.cal-js-qty-col { width: 34%; }
+.cal-js-qty-head, .cal-js-table td.cal-js-num { text-align: center; }
+.cal-js-table td.cal-js-name { overflow-wrap: anywhere; }
+.cal-js-table th, .cal-js-table td { padding-left: .8rem; padding-right: .8rem; }
+.cal-js-table tr.row-returned td { color: var(--muted); }
+.cal-js-idx { width: 1%; color: var(--muted); }
+.cal-js-name { font-weight: 700; min-width: 170px; }
+.cal-js-item-note { display: block; font-weight: 500; font-size: .76rem; color: #664d03; }
+.cal-js-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.cal-js-total {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
+  padding-top: 8px;
+  font-size: .84rem;
+  font-weight: 700;
+}
+
+.cal-js-total-day { margin-left: auto; color: var(--muted); font-weight: 600; }
+
+@media (max-width: 575.98px) {
+  .cal-js-meta { grid-template-columns: 1fr 1fr; }
+  .cal-js-total-day { margin-left: 0; }
+  .cal-js-body { max-height: none; }
+}

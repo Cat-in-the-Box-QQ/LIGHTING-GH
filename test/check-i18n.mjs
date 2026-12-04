@@ -148,6 +148,39 @@ console.log('\n[1] พจนานุกรม — ต้องไม่มี�
     (src.match(ODD_RE) || []).slice(0, 5).join(''));
   const bad = keys.filter((k) => ODD_RE.test(k));
   ok('คีย์ทั้งหมดเป็นไทยหรืออังกฤษเท่านั้น', bad.length === 0, bad.slice(0, 5).join(' | '));
+
+  // คีย์ซ้ำต้องสแกนจาก "ตัวไฟล์" ไม่ใช่จาก Object.keys() — เพราะ JS ยุบคีย์ซ้ำให้เหลือ
+  // ตัวหลังสุดตั้งแต่ตอน parse แล้ว ชุดตรวจจึงไม่มีทางเห็น (บั๊กจริงรอบ 18: "รายการ" มีสองบรรทัด
+  // Items กับ items -> หัวตารางรายการเต็มขึ้นเป็น "items" ตัวเล็กโดยไม่มีใครรู้)
+  // สแกนภายในบล็อกของตัวเองเท่านั้น — คีย์เดียวกันแต่คนละอ็อบเจกต์ (LABELS / EXACT) ไม่ถือว่าผิด
+  const blockOf = (from, to) => {
+    const i = src.indexOf(from);
+    if (i < 0) return '';
+    const j = to ? src.indexOf(to, i + 1) : -1;
+    return src.slice(i, j < 0 ? src.length : j);
+  };
+  const dupKeys = (block, re) => {
+    const seen = new Map(); const dup = [];
+    const g = new RegExp(re, 'gm');
+    let m;
+    while ((m = g.exec(block)) !== null) {
+      const k = m[1];
+      const line = block.slice(0, m.index).split('\n').length;
+      if (seen.has(k)) dup.push(`${k} (ซ้ำที่บรรทัด ${seen.get(k)} กับ ${line} ของบล็อก)`);
+      else seen.set(k, line);
+    }
+    return dup;
+  };
+  const exactBlock = blockOf('const EXACT = {', 'const PATTERN_PAIRS');
+  const patternBlock = blockOf('const PATTERN_PAIRS = [', 'let patterns = null;');
+  const KEY_RE = '^ {4}"((?:[^"\\\\]|\\\\.)*)":';
+  const PAT_RE = '^ {4}\\["((?:[^"\\\\]|\\\\.)*)",';
+  ok('บล็อก EXACT ถูกดึงมาสแกนจริง (ไม่ใช่สแกนผิดที่จนเจอ 0 เสมอ)',
+    exactBlock.includes('"วันที่":') && exactBlock.length > 10000, String(exactBlock.length));
+  ok('ไม่มีคีย์ซ้ำใน EXACT (ตัวหลังจะทับตัวหน้าเงียบ ๆ)', dupKeys(exactBlock, KEY_RE).length === 0,
+    dupKeys(exactBlock, KEY_RE).slice(0, 5).join(' | '));
+  ok('ไม่มีแม่แบบซ้ำใน PATTERN_PAIRS', dupKeys(patternBlock, PAT_RE).length === 0,
+    dupKeys(patternBlock, PAT_RE).slice(0, 5).join(' | '));
 }
 
 console.log('\n[2] แม่แบบที่มีช่องว่าง — จำนวน {} ต้องตรงกันทั้งสองภาษา');
