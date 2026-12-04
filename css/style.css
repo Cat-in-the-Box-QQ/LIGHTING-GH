@@ -2102,6 +2102,22 @@ body.bk-open { overflow: hidden; }
   margin-top: 12px;
 }
 
+.bkad-secondary, .bkad-help {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.bkad-secondary > summary, .bkad-help > summary {
+  cursor: pointer;
+  color: #495057;
+  font-size: .83rem;
+  font-weight: 650;
+  list-style-position: inside;
+}
+.bkad-secondary > summary:hover, .bkad-help > summary:hover { color: var(--brand-dark); }
+.bkad-secondary-body { padding-top: 10px; }
+.bkad-help[open] { padding-bottom: 2px; }
+
 .bkad-sec-head {
   display: flex;
   align-items: baseline;

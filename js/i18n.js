@@ -865,6 +865,12 @@ const I18N = (() => {
     "(สิทธิ์ผู้ดูแลระบบ (admin) จองย้อนหลังได้)": "(the admin role can book backdated)",
     "ข้อมูลจริงมีชื่อผู้จองอยู่ จึงเปิดให้เฉพาะบัญชีทีมงาน (crew) หรือผู้ดูแลระบบ (admin) ที่เข้าสู่ระบบแล้ว — ถ้าเข้าสู่ระบบแล้วยังติด แปลว่าบัญชีนี้ไม่มีแถวในตาราง members ให้ผู้ดูแลระบบ (admin) เพิ่มรายชื่อก่อน": "Live data contains booker names, so it is open only to signed-in crew or admin accounts — if it still fails after signing in, this account has no row in the members table and an admin must add it first",
     "ตั้งแต่วันจอง จนกว่าผู้ดูแลระบบ (admin) จะเคลียร์ — ปฏิทินจึงไม่บอกว่าวันถัดไปว่างทั้งที่ของยังไม่กลับคลัง": "from the booking date until an admin clears it — so the calendar will not show the next day as free while the gear has not come back",
+    "ตรวจคิวคืนของและจัดการสถานะใบจอง": "Review returns and manage booking status",
+    "วิธีใช้และข้อควรรู้": "How to use and important notes",
+    "เมื่อของไม่กลับมาจริง ให้ปัก": "If gear has not actually been returned, mark it",
+    "เพื่อกันการจองซ้ำ ใบค้างคืนจะกินสต็อกทุกวัน จนกด": "to prevent double booking. Overdue bookings reserve stock every day until you mark",
+    "ระบบจึงบันทึกคืนทุกรายการและปล่อยสต็อกกลับ": "The system then records every item as returned and releases the stock",
+    "การซ่อนแผงนี้จาก crew ไม่ใช่กำแพงความปลอดภัย — สิทธิ์จริงคุมด้วย RLS และ trigger ในฐานข้อมูล": "Hiding this panel from crew is not a security boundary — access is enforced by RLS and database triggers",
   };
 
   // ---- พจนานุกรม: ข้อความที่มีค่าเปลี่ยนได้ --------------------------------
@@ -890,6 +896,8 @@ const I18N = (() => {
     ["ยอดจองอ่านจากระบบจองจริง — วันนี้มีของติดจอง {} รายการ · ยังมี {} รายการที่ไม่ระบุจำนวน (จองไม่ได้)", "Booking figures come from the real booking system — {} items are reserved today · {} items still have no quantity set (cannot be booked)"],
     ["ยอดจองอ่านจากระบบจองจริง — วันนี้มีของติดจอง {} รายการ · จ่ายออกจากคลังแล้ว {} รายการ · ยังมี {} รายการที่ไม่ระบุจำนวน (จองไม่ได้)", "Booking figures come from the real booking system — {} items are reserved today · {} items checked out · {} items still have no quantity set (cannot be booked)"],
     ["{} รายการ · คงค้าง {} ชิ้น", "{} lines · {} pcs outstanding"],
+    ["ภาพรวมสต็อก {} วันข้างหน้า", "Stock overview for the next {} days"],
+    ["รายการที่ยังไม่ระบุจำนวนในสต็อก · {} รายการ", "Items without a stock count · {} items"],
     ["รายการที่ถูกจองวันนี้ ({})", "Items booked today ({})"],
     ["โหลดแล้ว {} ใบจอง (แสดงสูงสุด {} ใบตามตัวกรอง)", "Loaded {} bookings (at most {} per filter)"],
     ["บันทึกว่าคืนครบแล้ว — เติมจำนวนที่คืนให้ {} รายการ ของกลับเข้าคลังและพ้นสถานะค้างคืน", "Return recorded — filled in the returned quantity for {} line(s); the gear is back in stock and no longer flagged overdue"],

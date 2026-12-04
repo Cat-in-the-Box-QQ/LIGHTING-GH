@@ -133,10 +133,7 @@
       <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-2">
         <div>
           <h5 class="mb-1">จัดการใบจอง</h5>
-          <div class="small text-muted">
-            รับของออกจากคลัง · ปักค้างคืน · บันทึกว่าคืนครบ · ยกเลิก · แก้ใบจอง
-            — งานเหล่านี้เดิมทำได้ผ่าน SQL Editor เท่านั้น
-          </div>
+          <div class="small text-muted">ตรวจคิวคืนของและจัดการสถานะใบจอง</div>
         </div>
         <div class="d-flex gap-2 flex-wrap">
           <a class="btn btn-outline-dark btn-sm" href="booking.html" title="ปฏิทินจอง — ดูว่าวันไหนใครจองอะไรไว้">เปิดปฏิทินจอง</a>
@@ -148,14 +145,14 @@
       <div id="bookingAdminSummary" class="small text-muted mb-2">กำลังเตรียมแผงจัดการใบจอง…</div>
       <div id="bookingAdminBody"></div>
 
-      <div class="small text-muted mt-3">
-        <strong>ทำไมต้องมีคิว "ต้องตรวจของคืน":</strong> ระบบคืนของอัตโนมัติเมื่อพ้นวันจอง
-        แต่ถ้าของ<strong>ไม่กลับมาจริง</strong> ระบบไม่มีทางรู้เองได้ — admin ต้องปักเป็น
-        <strong>ค้างคืน</strong> เพื่อกันคนอื่นจองซ้ำ ใบที่ค้างคืนจะกินสต็อกทุกวัน
-        จนกว่าจะกด <strong>คืนครบแล้ว</strong> (ซึ่งเติมจำนวนที่คืนทุกรายการและปลดสถานะค้างคืนในคราวเดียว)
-        <br>การซ่อนแผงนี้จากทีมงานไม่ใช่กำแพงความปลอดภัย — กำแพงจริงคือ RLS และ trigger
-        ฝั่งฐานข้อมูล (ทีมงานอ่านใบจองของคนอื่นไม่เห็น แก้จำนวนที่คืนไม่ได้ และบันทึกการคืนไม่ผ่าน)
-      </div>
+      <details class="bkad-help mt-3">
+        <summary>วิธีใช้และข้อควรรู้</summary>
+        <div class="small text-muted pt-2">
+          เมื่อของไม่กลับมาจริง ให้ปัก <strong>ค้างคืน</strong> เพื่อกันการจองซ้ำ ใบค้างคืนจะกินสต็อกทุกวัน
+          จนกด <strong>คืนครบแล้ว</strong> ระบบจึงบันทึกคืนทุกรายการและปล่อยสต็อกกลับ
+          <br>การซ่อนแผงนี้จาก crew ไม่ใช่กำแพงความปลอดภัย — สิทธิ์จริงคุมด้วย RLS และ trigger ในฐานข้อมูล
+        </div>
+      </details>
     </div>
 
     <div class="filter-panel" id="dataPanel">
