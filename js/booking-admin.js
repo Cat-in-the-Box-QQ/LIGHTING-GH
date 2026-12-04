@@ -622,10 +622,10 @@ const BookingAdmin = (() => {
         ${staleHtml()}
       </div>
 
-      <div class="bkad-sec">
-        <div class="bkad-sec-head"><h6>ยอด ${AHEAD_DAYS} วันข้างหน้า</h6></div>
-        ${aheadHtml()}
-      </div>
+      <details class="bkad-secondary">
+        <summary>ภาพรวมสต็อก ${AHEAD_DAYS} วันข้างหน้า</summary>
+        <div class="bkad-secondary-body">${aheadHtml()}</div>
+      </details>
 
       <div class="bkad-sec">
         <div class="bkad-sec-head"><h6>ใบจอง</h6>
@@ -645,11 +645,10 @@ const BookingAdmin = (() => {
 
       ${editorHtml()}
 
-      <div class="bkad-sec">
-        <div class="bkad-sec-head"><h6>รายการที่ยังไม่ระบุจำนวนในสต็อก</h6>
-          <span class="bkad-sub">${st.unknown.length} รายการ</span></div>
-        ${unknownHtml()}
-      </div>`;
+      <details class="bkad-secondary">
+        <summary>รายการที่ยังไม่ระบุจำนวนในสต็อก · ${st.unknown.length} รายการ</summary>
+        <div class="bkad-secondary-body">${unknownHtml()}</div>
+      </details>`;
   }
 
   // ---- ผูกเหตุการณ์ ---------------------------------------------------------

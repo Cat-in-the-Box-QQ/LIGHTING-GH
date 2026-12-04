@@ -285,7 +285,13 @@ console.log('\n[3] เรนเดอร์ — สถิติ คิว แล
   ok('มีตารางใบจอง', html.includes('bkad-table'));
   ok('มีแท็บกรองสถานะ', html.includes('data-bkad="status"') && html.includes('ทุกสถานะ'));
   ok('มีแท็บสลับช่วงวันนี้/ย้อนหลัง', html.includes('data-bkad="scope"'));
-  ok('แสดงยอด 7 วันข้างหน้า', (html.match(/bkad-ahead-cell/g) || []).length === 7, String((html.match(/bkad-ahead-cell/g) || []).length));
+  ok('แสดงยอด 7 วันข้างหน้าในส่วนพับเก็บได้ (หน้าเริ่มต้นไม่รก)',
+    (html.match(/bkad-ahead-cell/g) || []).length === 7 && /<details class="bkad-secondary">\s*<summary>ภาพรวมสต็อก/.test(html),
+    String((html.match(/bkad-ahead-cell/g) || []).length));
+  ok('รายการสต็อกที่ยังไม่ระบุจำนวนพับเก็บได้ แต่มีจำนวนแจ้งบนหัวข้อ',
+    /<summary>รายการที่ยังไม่ระบุจำนวนในสต็อก · 2 รายการ<\/summary>/.test(html));
+  ok('คิวต้องตรวจและรายการใบจองยังแสดงทันทีเป็นงานหลัก',
+    html.indexOf('คิวต้องตรวจ') < html.indexOf('>ใบจอง<') && html.includes('data-bkad="settle"'));
   ok('ไม่มี undefined/NaN หลุดออกมา', !html.includes('undefined') && !html.includes('NaN'));
 }
 
