@@ -861,95 +861,19 @@ const BookingCalendar = (() => {
   }
 
   function jobDetailHtml(b, iso) {
-    const day = daySummary(iso);
-    const byKey = new Map(day.items.map((r) => [`${r.itemType}:${r.itemId}`, r]));
-    const person = personById(b.personId);
     const lines = b.items || [];
-    let qtyTotal = 0;
-    let backTotal = 0;
-
-    const rows = lines.map((it, i) => {
-      const qty = Math.max(Number(it.quantity || 0), 0);
-      const back = Math.max(Number(it.returnedQuantity || it.returned_quantity || 0), 0);
-      const out = Math.max(qty - back, 0);
-      qtyTotal += qty;
-      backTotal += back;
-      // เทียบกับทั้งคลังของวันนั้น — เห็นทันทีว่าใบนี้กินสต็อกไปเท่าไหร่และเหลือให้คนอื่นกี่ชิ้น
-      const row = byKey.get(`${it.itemType}:${it.itemId}`) || null;
-      const stock = row ? row.stock : (it.stock === null || it.stock === undefined ? null : Number(it.stock));
-      const unknown = stock === null;
-      const soldOut = !unknown && row ? row.soldOut : (!unknown && stock - out <= 0);
-      const tight = !unknown && !soldOut && row && row.available !== null
-        && row.available <= Math.max(1, Math.floor(row.stock * 0.25));
-      const tag = unknown
-        ? '<span class="cal-tag cal-tag-unknown">ยังไม่ระบุจำนวน — จองไม่ได้</span>'
-        : soldOut
-          ? '<span class="cal-tag cal-tag-full">หมดแล้ว</span>'
-          : tight
-            ? '<span class="cal-tag cal-tag-tight">เหลือน้อย</span>'
-            : '<span class="cal-tag cal-tag-ok">ยังเหลือ</span>';
-      return `<tr${out === 0 && back > 0 ? ' class="row-returned"' : ''}>
-          <td class="cal-js-idx">${i + 1}</td>
-          <td class="cal-js-name">
-            <span data-i18n-skip>${escapeHtml(it.itemName || `${it.itemType} id ${it.itemId}`)}</span>
-            ${it.itemNote ? `<span class="cal-js-item-note" data-i18n-skip>📝 ${escapeHtml(it.itemNote)}</span>` : ''}
-          </td>
-          <td class="cal-js-num">${qty}</td>
-          <td class="cal-js-num">${back}</td>
-          <td class="cal-js-num"><strong>${out}</strong></td>
-          <td class="cal-js-num">${unknown ? '<span class="cal-unknown">ไม่ระบุจำนวน</span>' : escapeHtml(String(stock))}</td>
-          <td class="cal-js-num">${row ? row.booked : out}</td>
-          <td class="cal-js-num">${unknown || !row || row.available === null ? '—' : `<strong>${escapeHtml(String(row.available))}</strong>`}</td>
-          <td>${tag}</td>
-        </tr>`;
-    }).join('');
-
-    const days = jobDaysOf(b.id);
-    const daysHtml = days.length > 1
-      ? `<div class="cal-js-days">
-           <span class="cal-js-days-label">ใบงานนี้ยังทับวันอื่นอีก</span>
-           ${days.map((d) => `<button type="button" class="cal-js-day-chip${d === iso ? ' is-on' : ''}"
-             data-job-day="${escapeHtml(d)}" title="${escapeHtml(thDateLong(d))}" data-i18n-skip>${escapeHtml(thDateShort(d))}</button>`).join('')}
-         </div>`
-      : '';
+    const rows = lines.map((it) => `<tr>
+      <td class="cal-js-name"><span data-i18n-skip>${escapeHtml(it.itemName || `${it.itemType} id ${it.itemId}`)}</span></td>
+      <td class="cal-js-num">${Math.max(Number(it.quantity || 0), 0)}</td>
+    </tr>`).join('');
 
     return `
-      <div class="cal-js-top" style="--pc:${escapeHtml(colorOfPerson(person))};--pc-soft:${escapeHtml(softColorOfPerson(person))};--pc-ink:${escapeHtml(inkColorOfPerson(person))}">
-        <div class="cal-js-jobname" data-i18n-skip>${escapeHtml(b.jobName || 'ไม่ระบุชื่องาน')}</div>
-        <dl class="cal-js-meta">
-          <div><dt>วันที่</dt><dd>${escapeHtml(thDateLong(iso))}</dd></div>
-          <div><dt>ผู้จอง</dt>
-            <dd><i class="cal-js-dot" style="background:${escapeHtml(colorOfPerson(person))}"></i>
-              <span data-i18n-skip>${escapeHtml(b.personName || person.name || 'ไม่ระบุชื่อ')}</span>
-              ${b.personCode ? `<span class="cal-js-code" data-i18n-skip>${escapeHtml(b.personCode)}</span>` : ''}</dd></div>
-          <div><dt>สถานะ</dt>
-            <dd><span class="cal-status cal-status-${escapeHtml(String(b.status || 'reserved'))}">${escapeHtml(STATUS_LABEL[b.status] || b.status || 'จองไว้')}</span></dd></div>
-          ${b.jobLocation ? `<div><dt>สถานที่</dt><dd data-i18n-skip>${escapeHtml(b.jobLocation)}</dd></div>` : ''}
-          <div><dt>รหัสใบจอง</dt><dd class="cal-js-code" data-i18n-skip>${escapeHtml(String(b.id || ''))}</dd></div>
-          ${b.note ? `<div class="cal-js-meta-wide"><dt>หมายเหตุ</dt><dd data-i18n-skip>${escapeHtml(b.note)}</dd></div>` : ''}
-        </dl>
-        ${daysHtml}
-      </div>
-
       <div class="cal-js-list-title">รายการในใบงานนี้</div>
       <div class="table-responsive">
         <table class="table table-sm cal-js-table">
-          <thead>
-            <tr>
-              <th>#</th><th>รายการ</th>
-              <th class="text-end">จำนวนที่จอง</th><th class="text-end">คืนแล้ว</th><th class="text-end">ยังไม่คืน</th>
-              <th class="text-end">มีในคลัง</th><th class="text-end">ติดจองรวมวันนี้</th><th class="text-end">เหลือวันนี้</th>
-              <th>สถานะ</th>
-            </tr>
-          </thead>
-          <tbody>${rows || '<tr><td colspan="9" class="cal-empty-line">ไม่มีรายการในใบนี้</td></tr>'}</tbody>
+          <thead><tr><th>รายการ</th><th class="text-end">จำนวนที่จอง</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="2" class="cal-empty-line">ไม่มีรายการในใบนี้</td></tr>'}</tbody>
         </table>
-      </div>
-
-      <div class="cal-js-total">
-        <span>${lines.length} รายการ · ${qtyTotal} ชิ้น</span>
-        <span>คืนแล้ว ${backTotal} ชิ้น · ยังไม่คืน ${Math.max(qtyTotal - backTotal, 0)} ชิ้น</span>
-        <span class="cal-js-total-day">${day.bookingCount} ใบงาน · ${day.peopleCount} คน · ${day.itemCount} รายการ · ${day.qtyTotal} ชิ้น</span>
       </div>`;
   }
 
