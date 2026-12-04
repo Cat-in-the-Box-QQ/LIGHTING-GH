@@ -209,6 +209,31 @@ window.FacetFilter = (function () {
     return tally;
   }
 
+  // ---- ลำดับตัวเลือกต้อง "นิ่ง" ไม่ขยับเองตอนติ๊ก ------------------------------
+  // ผู้ใช้รายงานตรง ๆ ว่า "เมื่อติ๊กแล้วมันไม่อยู่กับที่ ย้ายตำแหน่งเอง"
+  // เดิมเรียงตาม "จำนวนที่เหลืออยู่ตอนนี้" ซึ่งเปลี่ยนทุกครั้งที่ติ๊ก -> ทั้งกลุ่มสลับที่กัน
+  // (แถมตัวที่ติ๊กยังถูกยกขึ้นมาแทรกหัวแถวอีก) เล็งจะกดช่องเดิมแต่ได้ช่องอื่นแทน
+  // ตอนนี้ลำดับจึง "ไม่ขึ้นกับสิ่งที่กำลังติ๊กอยู่เลย" โดยมี 2 โหมด:
+  //   · order: 'spec' -> ใช้ลำดับที่หน้าเว็บเรียงมาให้ตรง ๆ
+  //       หมวดหมู่ = sort_order ที่ admin ตั้งไว้ (ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง · อื่น ๆ)
+  //       ซึ่งตรงกับที่ฟอร์มจองใช้อยู่แล้ว และกลุ่มที่เขียนตัวเลือกเองเป็นข้อความ
+  //       (สถานะวันนี้ · ไร้สาย · สี) ก็เรียงตามที่ตั้งใจเขียนไว้ ไม่ถูกนับจนกลับหัว
+  //   · ค่าเริ่มต้น   -> เรียงตาม "ความนิยมจากทั้งคลัง" คือนับจากของทั้งหมดโดยไม่สนตัวกรอง
+  //       ของที่ใช้บ่อยยังอยู่บนสุดเหมือนเดิม (แบรนด์ 21 ตัว / ประเภท 20 ตัว จำเป็นต้องมีตัวช่วย)
+  //       แต่ตำแหน่งจะเหมือนเดิมเสมอไม่ว่ากำลังกรองอะไรอยู่
+  // ตัวเลขข้างตัวเลือกยังเป็น "เหลือกี่ชิ้นถ้าติ๊กตัวนี้" แบบสด ๆ เหมือนเดิม — ที่นิ่งคือตำแหน่ง
+  function rankValues(opts, spec, facet, values) {
+    const rows = values.map((o, i) => ({ ...o, i }));
+    if (facet.order === 'spec') return rows.map((r, rank) => ({ ...r, rank }));
+    // นับจากทั้งคลัง (สถานะเปล่า) — ตัวเลขนี้ไม่เปลี่ยนตามของที่ติ๊ก จึงใช้เป็นลำดับที่นิ่งได้
+    const tallyAll = countOptions(opts, spec, emptyState(spec), facet);
+    const nameOf = (r) => String(r.label === undefined || r.label === null || r.label === '' ? r.value : r.label);
+    return rows
+      .map((r) => ({ ...r, all: tallyAll.get(String(r.value)) || 0 }))
+      .sort((a, b) => (b.all - a.all) || nameOf(a).localeCompare(nameOf(b)) || a.i - b.i)
+      .map((r, rank) => ({ ...r, rank }));
+  }
+
   function optionHtml(facet, opt, count, checked) {
     const zero = count === 0;
     return `<label class="facet-opt${zero ? ' is-zero' : ''}${checked ? ' is-on' : ''}">
@@ -237,27 +262,28 @@ window.FacetFilter = (function () {
     const selected = asList(state.facets[facet.key]);
     const tally = countOptions(opts, spec, state, facet);
 
-    // เรียงตาม "จำนวนของมากไปน้อย" แล้วค่อยตามตัวอักษร — ของที่ใช้บ่อยอยู่บนสุด
-    const rows = values.map((o) => ({ ...o, n: tally.get(String(o.value)) || 0 }))
-      .sort((a, b) => (b.n - a.n) || String(a.label).localeCompare(String(b.label)));
+    // ลำดับนิ่งจาก rankValues() แล้วค่อยเติม "จำนวนแบบสด" เข้าไปโชว์ข้างชื่อ
+    const rows = rankValues(opts, spec, facet, values)
+      .map((r) => ({ ...r, n: tally.get(String(r.value)) || 0 }));
 
     const limit = Number(facet.maxShown) || 8;
-    // ตัวที่ติ๊กไว้ต้องโชว์เสมอ แม้จะอยู่นอก 8 อันดับแรก (ไม่งั้นผู้ใช้หาไม่เจอว่าจะกดปิดที่ไหน)
     const head = rows.slice(0, limit);
-    const tail = rows.slice(limit);
-    const forced = tail.filter((r) => selected.includes(String(r.value)));
-    const shown = forced.length ? [...head, ...forced] : head;
-    const hiddenCount = rows.length - shown.length;
+    const more = rows.slice(limit);
+    // เดิม "ยกตัวที่ติ๊กไว้ขึ้นหัวแถว" เพื่อให้มองเห็น — ผลคือตัวเลือกกระโดดทุกครั้งที่ติ๊ก
+    // ตอนนี้ปล่อยให้ทุกตัวอยู่ที่เดิม แต่ถ้ามียังติ๊กอยู่นอก 8 อันดับแรก จะกางกล่อง
+    // "แสดงตัวเลือกเพิ่ม" ให้ตั้งแต่แรกแทน (เฉพาะตอนที่ยังไม่มีหน้าตาจำไว้ —
+    // ถ้าผู้ใช้เคยหุบกล่องเองด้วยมือ restoreUi() จะเคารพอย่างเดิม และยังมีแถบ chip
+    // ข้างบนที่กด ✕ ปิดทีละตัวได้เสมอ จึงไม่มีทางตัน)
+    const moreOpen = more.some((r) => selected.includes(String(r.value)));
 
-    const body = shown.map((r) => optionHtml(facet, r, r.n, selected.includes(String(r.value)))).join('');
-    const more = tail.filter((r) => !forced.includes(r));
+    const body = head.map((r) => optionHtml(facet, r, r.n, selected.includes(String(r.value)))).join('');
     const moreHtml = more.length
-      ? `<div class="facet-more-box" data-facet-more="${esc(facet.key)}" hidden>
+      ? `<div class="facet-more-box" data-facet-more="${esc(facet.key)}"${moreOpen ? '' : ' hidden'}>
            ${more.map((r) => optionHtml(facet, r, r.n, selected.includes(String(r.value)))).join('')}
          </div>
          <button type="button" class="facet-more" data-facet-toggle-more="${esc(facet.key)}"
-                 data-more-label="${esc(T().more(more.length))}" aria-expanded="false"
-                 data-i18n-skip>${esc(T().more(more.length))}</button>`
+                 data-more-label="${esc(T().more(more.length))}" aria-expanded="${moreOpen ? 'true' : 'false'}"
+                 data-i18n-skip>${esc(moreOpen ? T().less : T().more(more.length))}</button>`
       : '';
 
     const selBadge = selected.length ? `<span class="facet-sel" data-i18n-skip>${selected.length}</span>` : '';

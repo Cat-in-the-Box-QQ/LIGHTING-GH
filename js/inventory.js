@@ -104,6 +104,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     return [
       {
         key: 'today', param: 'today', label: 'สถานะวันนี้', labelEn: 'Today',
+        // ลำดับที่เขียนไว้คือลำดับที่ตั้งใจให้ผู้ใช้เห็น ไม่ใช่เรียงตามจำนวน
+        order: 'spec',
         // เรียงตาม "เรื่องที่ต้องดูก่อน" — ของที่จ่ายออกแล้วกับที่ยังไม่ระบุจำนวนสำคัญสุด
         values: [
           { value: 'out', label: 'จ่ายออกจากคลังแล้ว', labelEn: 'Checked out' },
@@ -114,6 +116,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       },
       {
         key: 'categoryKey', param: 'cat', label: 'หมวดหมู่', labelEn: 'Category',
+        // เรียงตามลำดับที่ admin ตั้งไว้ในตารางหมวดหมู่ (sort_order) = ไฟ · อุปกรณ์ไฟ · กริป · ริก · กล้อง · อื่น ๆ
+        // ไม่ใช่เรียงตามจำนวนของ — ผู้ใช้ขอตรง ๆ ว่า "อุปกรณ์ไฟเรียงถัดจากไฟ"
+        // และตรงกับที่ฟอร์มจองใช้อยู่แล้ว (groupCatalogue() เรียงตาม sort_order)
+        order: 'spec',
         values: (ig ? ig.list() : []).map((c) => ({ value: c.key, label: ig.label(c.key) })),
         maxShown: 8,
       },
