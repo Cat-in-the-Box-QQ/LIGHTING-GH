@@ -187,6 +187,30 @@ C.openJob(String(target.id), day.iso); await settle(100);
 sheet(d).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle(120);
 ok('กด Esc ปิดแผ่นโดยไม่ปิดแผงวัน', !sheet(d) && C._state.selectedISO === day.iso && !!d.querySelector('#calDetail .cal-job'));
 
+console.log('\\n[A2] วันเว้นช่วงของใบงานเดียวกันแชร์ group_ref');
+{
+  const secondISO = Object.keys(C._state.data.days).sort().find((x) => x !== day.iso);
+  const oldRef = target.groupRef;
+  target.groupRef = 'series-test-ref';
+  const secondBooking = JSON.parse(JSON.stringify(target));
+  secondBooking.id = 'series-child-other-date';
+  secondBooking.groupRef = 'series-test-ref';
+  C._state.data.days[secondISO].bookings.push(secondBooking);
+  ok('พบวันแรกและวันเว้นช่วงจาก group_ref เดียวกัน',
+    JSON.stringify(C._helpers.jobDaysOf(String(target.id))) === JSON.stringify([day.iso, secondISO].sort()));
+  ok('หา booking ลูกที่ตรงกับวันที่เลือกได้', C._helpers.findJobForDay(String(target.id), secondISO)?.booking.id === secondBooking.id);
+  C.openJob(String(target.id), day.iso); await settle(120);
+  const chip = sheet(d).querySelector(`[data-job-day="${secondISO}"]`);
+  if (chip) click(w, chip);
+  await settle(150);
+  ok('กดชิปวันเว้นช่วงแล้วสลับไปยัง booking แถวนั้นได้',
+    C._jobSheet.current().id === secondBooking.id && C._jobSheet.current().iso === secondISO);
+  C.closeJob();
+  C._state.data.days[secondISO].bookings = C._state.data.days[secondISO].bookings.filter((b) => b.id !== secondBooking.id);
+  target.groupRef = oldRef;
+  C.selectDay(day.iso); await settle(100);
+}
+
 console.log('\\n[B] โหมดอังกฤษ');
 const E = await boot('booking.html', { lang: 'en' }); const ed = E.w.document; const EC = E.w.BookingCalendar;
 const eDay = await findDay(EC); EC.selectDay(eDay.iso); await settle(200);

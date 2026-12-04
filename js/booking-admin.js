@@ -26,12 +26,14 @@ const BookingAdmin = (() => {
     checked_out: 'จ่ายของแล้ว',
     overdue: 'ค้างคืน',
     cancelled: 'ยกเลิก',
+    completed: 'จบงานแล้ว',
   };
   const STATUS_CLASS = {
     reserved: 'is-reserved',
     checked_out: 'is-out',
     overdue: 'is-overdue',
     cancelled: 'is-cancelled',
+    completed: 'is-completed',
   };
   const PAGE_SIZE = 200;      // กันดึงทั้งตารางลงมาในเบราว์เซอร์
   const AHEAD_DAYS = 7;       // โชว์ยอด 7 วันข้างหน้า
@@ -399,6 +401,7 @@ const BookingAdmin = (() => {
     const s = b.status;
     const busy = st.saving ? 'disabled' : '';
     const out = [];
+    if (s === 'completed') return '<span class="bkad-muted">จบงานแล้ว</span>';
     if (s === 'reserved') {
       out.push(`<button type="button" class="bkad-btn" data-bkad="checkout" data-id="${id}" ${busy} title="บันทึกว่าจ่ายของออกจากคลังแล้ว">รับของ</button>`);
     }
@@ -637,6 +640,7 @@ const BookingAdmin = (() => {
             ${statusBtn('reserved', 'จองไว้')}
             ${statusBtn('checked_out', 'จ่ายของแล้ว')}
             ${statusBtn('overdue', 'ค้างคืน')}
+            ${statusBtn('completed', 'จบงานแล้ว')}
             ${statusBtn('cancelled', 'ยกเลิก')}
           </div>
         </div>

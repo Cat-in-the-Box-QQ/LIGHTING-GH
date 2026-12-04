@@ -356,6 +356,30 @@ await new Promise((r) => global.setTimeout(r, 5));
   ok('whenClosed() บอกว่าบันทึกสำเร็จ', closed && closed.saved === true, JSON.stringify(closed));
 }
 
+console.log('\n[10b] เลือกวันเว้นช่วงได้ในครั้งเดียว และใช้ RPC ชุดหลายวัน');
+{
+  const S10b = makeSandbox();
+  await S10b.win.BookingForm.open({ date: '2026-11-20' });
+  S10b.doc.body.children[0].fire('input', { target: { getAttribute: (k) => ({ 'data-bk': 'job' }[k] ?? null), value: 'กองถ่ายหลายวัน', tagName: 'INPUT' } });
+  click(S10b, 'add', { 'data-type': 'accessory', 'data-id': '3' });
+  S10b.doc.body.children[0].fire('change', { target: { getAttribute: (k) => k === 'data-bk' ? 'add-date-input' : null, value: '2026-11-22' } });
+  click(S10b, 'add-date');
+  await new Promise((r) => global.setTimeout(r, 10));
+  const html = bodyHtmlOf(S10b);
+  ok('แสดงวันที่เลือกสองวันแยกกัน โดยไม่จองวันคั่นกลาง', html.includes('20 พฤศจิกายน 2569') && html.includes('22 พฤศจิกายน 2569')
+    && !html.includes('21 พฤศจิกายน 2569'));
+  click(S10b, 'submit');
+  await new Promise((r) => global.setTimeout(r, 10));
+  ok('ส่งวันที่เป็นอาร์เรย์เรียงตามวันให้ create_booking_series', S10b.rpcCalls.length === 1
+    && S10b.rpcCalls[0].name === 'create_booking_series'
+    && eq(S10b.rpcCalls[0].args.p_booking_dates, ['2026-11-20', '2026-11-22']), JSON.stringify(S10b.rpcCalls));
+  ok('ส่งรายการและจำนวนเดียวกันสำหรับทุกวันที่เลือก', S10b.rpcCalls[0].args.p_items.length === 1
+    && S10b.rpcCalls[0].args.p_items[0].quantity === 1);
+  const removeButtons = (bodyHtmlOf(S10b).match(/data-bk="remove-date"/g) || []).length;
+  ok('มีปุ่มเอาวันออกและคงวันอย่างน้อยหนึ่งวัน', removeButtons === 2
+    && !/data-bk="remove-date"[^>]*disabled/.test(bodyHtmlOf(S10b)));
+}
+
 console.log('\n[11] ฐานข้อมูลปฏิเสธ -> ต้องโชว์ข้อความของ trigger ตามจริง ไม่แปลเอง');
 {
   const sbx = makeSandbox({ rpcError: { message: 'จองเกินจำนวนที่มี — Aladdin Bi-Flex 1 มี 4 ชิ้น ถูกจองวันที่ 2026-11-20 ไปแล้ว 4 ชิ้น' } });
@@ -481,7 +505,9 @@ console.log('\n[19] ฟอร์มห้ามแตะจำนวนสต็
   ok('ไม่มีการ insert เข้าตารางคลัง', !/\.from\(\s*['"](fixtures|accessories)['"]\s*\)[\s\S]{0,120}\.insert\(/.test(src));
   ok('ไม่อ้างคอลัมน์ stock_count แบบเขียนค่า', !/stock_count\s*[:=]/.test(src));
   const writes = (src.match(/sb\.rpc\(\s*['"]([a-z_]+)['"]/g) || []).map((m) => m.replace(/.*['"]([a-z_]+)['"]/g, '$1'));
-  ok('rpc ที่เรียกมีแค่ create_booking', eq([...new Set(writes)], ['create_booking']), writes.join(','));
+  ok('การเขียนผ่าน RPC เท่านั้น (วันเดียวใช้ create_booking; หลายวันใช้ create_booking_series)',
+    [...new Set(writes)].every((name) => ['create_booking', 'create_booking_series'].includes(name))
+      && [...new Set(writes)].includes('create_booking') && [...new Set(writes)].includes('create_booking_series'), writes.join(','));
   ok('ไม่ insert เข้า bookings/booking_items ตรง ๆ (ต้องผ่าน create_booking เพื่อให้ rollback ทั้งก้อน)',
     !/\.from\(\s*['"]booking(s|_items)['"]\s*\)/.test(src));
 }

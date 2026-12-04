@@ -185,6 +185,17 @@ img {
   padding: .34em .62em;
 }
 
+.my-bookings-host { margin-top: .45rem; max-width: 430px; }
+.my-bookings { display: grid; gap: .4rem; }
+.my-bookings-title { font-size: .78rem; font-weight: 700; color: #495057; }
+.my-bookings-title span { color: var(--muted); font-weight: 400; }
+.my-booking-card { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.my-booking-main { display: grid; gap: .1rem; min-width: 0; }
+.my-booking-main strong { font-size: .82rem; }
+.my-booking-dates, .my-booking-location { color: var(--muted); font-size: .74rem; }
+.my-booking-main ul { margin: .2rem 0 0; padding-left: 1rem; font-size: .75rem; }
+.my-booking-done { white-space: nowrap; font-size: .76rem; color: #2b8a3e; font-weight: 700; }
+
 .badge-role-admin {
   background: #e7f0ff !important;
   color: #14396e !important;
@@ -1362,6 +1373,7 @@ footer {
 .cal-status-checked_out { background: #d1e7dd; color: #0f5132; }
 .cal-status-overdue { background: #f8d7da; color: #842029; }
 .cal-status-cancelled { background: #e9ecef; color: #6c757d; text-decoration: line-through; }
+.cal-status-completed { background: #d3f9d8; color: #237a35; }
 
 .cal-job-title { font-size: .93rem; font-weight: 700; }
 .cal-job-loc { font-size: .8rem; color: var(--muted); }
@@ -1708,6 +1720,13 @@ body.bk-open { overflow: hidden; }
 .bk-field input:disabled, .bk-field textarea:disabled { background: #f1f3f5; color: #868e96; }
 
 .bk-hint { font-size: .78rem; color: var(--muted); }
+.bk-date-picker { display: flex; gap: 6px; align-items: center; }
+.bk-date-picker input { min-width: 0; flex: 1; }
+.bk-date-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.bk-date-chip { display: inline-flex; gap: 5px; align-items: center; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; background: #f8f9fa; font-size: .76rem; }
+.bk-date-chip button { border: 0; background: transparent; color: #6c757d; font-size: 1rem; line-height: 1; padding: 0 2px; }
+.bk-date-chip button:not(:disabled) { cursor: pointer; }
+.bk-date-chip button:disabled { opacity: .35; }
 
 /* ---- สองคอลัมน์: ใบจอง / คลัง ---- */
 .bk-cols {
@@ -2210,6 +2229,7 @@ body.bk-open { overflow: hidden; }
 .bkad-status.is-out { background: #fff3bf; color: #8a6d00; }
 .bkad-status.is-overdue { background: #ffe3e3; color: #a61e1e; }
 .bkad-status.is-cancelled { background: #f1f3f5; color: #868e96; text-decoration: line-through; }
+.bkad-status.is-completed { background: #ebfbee; color: #2b8a3e; }
 
 .bkad-actions { display: flex; gap: 5px; flex-wrap: wrap; }
 

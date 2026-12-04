@@ -335,10 +335,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         (m.fullName || '-') + (isSelf ? '  ← คุณ' : ''),
         m.email || (m.authUid ? '(ไม่มีอีเมล)' : '(ยังไม่ผูกบัญชี)'),
       ];
-      cells.forEach((text) => {
+      cells.forEach((text, index) => {
         const td = document.createElement('td');
         td.className = 'small';
-        td.textContent = text;
+        if (index === 1 && isSelf) {
+          td.textContent = text;
+          const ownBookings = document.createElement('div');
+          ownBookings.className = 'my-bookings-host';
+          td.appendChild(ownBookings);
+          if (window.MyBookings && m.id) window.MyBookings.mount(ownBookings, String(m.id));
+        } else {
+          td.textContent = text;
+        }
         tr.appendChild(td);
       });
 
