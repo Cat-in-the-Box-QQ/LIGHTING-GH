@@ -58,12 +58,9 @@ function catManagerHtml(formId) {
 }
 
 function fixtureTypeOptionsHtml(currentType) {
-  const ig = (typeof window !== 'undefined' && window.ItemGroups) || null;
-  // ป้ายเลือกตามภาษาจอ: ItemGroups.label() (ไทย/อังกฤษ) หรือ typeNameLabel() ตอนไม่มีโมดูลนั้น
-  // ค่าที่บันทึกจริงยังเป็น key ตัวพิมพ์เล็กเหมือนเดิม (fixtures.type)
-  const list = ig
-    ? ig.list().map((c) => ({ key: c.key, label: ig.label(c.key) }))
-    : FIXTURE_TYPE_FALLBACK.map((o) => ({ key: o.key, label: typeof typeNameLabel === 'function' ? typeNameLabel(o.key) : o.key }));
+  // type เป็นชนิดเชิงระบบ (fixture/stand/grip/controller/power/accessory),
+  // ไม่ใช่หมวดหมู่ที่ admin สร้างใน ItemGroups — ใช้ CategoryPicker สำหรับหมวดหมู่เท่านั้น.
+  const list = FIXTURE_TYPE_FALLBACK.map((o) => ({ key: o.key, label: typeof typeNameLabel === 'function' ? typeNameLabel(o.key) : o.key }));
   const current = String(currentType || '').trim().toLowerCase();
   const opts = list.map((o) => `<option value="${editorEscape(o.key)}" data-i18n-skip${o.key === current ? ' selected' : ''}>${editorEscape(o.label)} (${editorEscape(o.key)})</option>`);
   // ของเก่าที่ type เป็นคำอื่น (เช่นพิมพ์เองไว้ก่อนมีช่องนี้) ต้องไม่หายตอนเปิดฟอร์ม
