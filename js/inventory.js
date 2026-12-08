@@ -19,6 +19,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     (window.ItemGroups ? window.ItemGroups.ready() : Promise.resolve(null))]);
 
   const accessories = AccessoryStore.getAll();
+  const tomorrowBookedByKey = new Map();
+  let tomorrowAvailabilityReady = false;
+  let tomorrowAvailabilityError = '';
+  try {
+    if (window.BookingLiveProvider) {
+      const today = await BookingLiveProvider.bizToday();
+      const tomorrowDate = new Date(`${today}T00:00:00Z`);
+      tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
+      const tomorrowISO = tomorrowDate.toISOString().slice(0, 10);
+      const result = await BookingLiveProvider.availabilityForDay(tomorrowISO);
+      if (result.ok) {
+        result.rows.forEach((item) => tomorrowBookedByKey.set(`${item.itemType}:${item.itemId}`, item.booked));
+        tomorrowAvailabilityReady = true;
+      } else tomorrowAvailabilityError = result.error || '';
+    }
+  } catch (error) {
+    tomorrowAvailabilityError = String(error?.message || error || '');
+  }
+
   const tbody = document.getElementById('inventoryBody');
   const searchInput = document.getElementById('inventorySearch');
   const resultEl = document.getElementById('inventoryResult');
@@ -178,7 +197,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       bookingStatusEl.className = 'small mb-3 text-muted';
       bookingStatusEl.textContent = 'ยอดจองอ่านจากระบบจองจริง'
         + ` — วันนี้มีของติดจอง ${c.withBooking} รายการ`
-        + (c.outNow ? ` · จ่ายออกจากคลังแล้ว ${c.outNow} รายการ` : '')
+        + (tomorrowAvailabilityReady ? ' · คอลัมน์ติดจองพรุ่งนี้เป็นยอดของวันถัดไป' : ' · ไม่สามารถอ่านยอดติดจองพรุ่งนี้ได้')
         + (c.unknownStock ? ` · ยังมี ${c.unknownStock} รายการที่ไม่ระบุจำนวน (จองไม่ได้)` : '');
     } else {
       bookingStatusEl.className = 'small mb-3 text-warning';
@@ -227,7 +246,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         </td>
         <td>${n.available}</td>
         <td>${n.reserved}</td>
-        <td>${n.inUse}</td>
+        <td>${tomorrowAvailabilityReady ? (tomorrowBookedByKey.get(`fixture:${f.id}`) || 0) : '—'}</td>
         <td class="fw-bold">${n.remaining}</td>
       `;
       tbody.appendChild(tr);

@@ -648,7 +648,7 @@ console.log('\n[22] หน้า Inventory ต้องบอกว่าตั�
 {
   const inv = fs.readFileSync(path.join(ROOT, 'inventory.html'), 'utf8');
   ok('บอกว่าหน้า Inventory แสดงของวันนี้', inv.includes('ของวันนี้'));
-  ok('บอกตรง ๆ ว่าไม่แสดงคิววันถัดไป', inv.includes('ไม่แสดงคิวของวันถัดไป'));
+  ok('มีคอลัมน์แสดงยอดติดจองของวันถัดไป', inv.includes('ติดจองพรุ่งนี้') && fs.readFileSync(path.join(ROOT, 'js/inventory.js'), 'utf8').includes('BookingLiveProvider.availabilityForDay'));
   ok('มีลิงก์ "ดูคิวล่วงหน้า" ไป booking.html', /href="booking.html"[^>]*>ดูคิวล่วงหน้า</.test(inv));
   ok('ลิงก์นั้นมี title อธิบายว่าไปทำอะไร', /title="[^"]*ปฏิทินจอง[^"]*"[^>]*>ดูคิวล่วงหน้า</.test(inv));
 }

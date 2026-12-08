@@ -102,7 +102,7 @@
       <div class="modal-footer">
         <input type="number" min="1" value="1" id="detailQtyInput" class="form-control form-control-sm qty-inline">
         <button type="button" id="detailAddBtn" class="btn btn-dark btn-sm">+</button>
-        <button type="button" id="detailAddSetBtn" class="btn btn-outline-dark btn-sm">+ ชุด</button>
+        <label id="detailSetModeWrap" class="form-check form-check-inline small mb-0"><input type="checkbox" id="detailSetModeInput" class="form-check-input" checked><span class="form-check-label">ชุด</span></label>
         <span id="detailAdminArea"></span>
         <a href="#" id="detailLinkBtn" class="btn btn-outline-dark btn-sm">เปิดหน้า Detail</a>
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">ปิด</button>
@@ -279,11 +279,19 @@ function accessoryDetailLinks(fixture) {
 function addToSet(item, qty = 1) {
   if (!item || !isSetAddableItem(item)) {
     flashStatus('รายการนี้ไม่สามารถเพิ่มเข้าชุดได้', false);
-    return;
+    return false;
   }
   const safeQty = Math.max(Number(qty) || 1, 1);
-  addFixtureToCurrentSet(item._setKey || String(item.id), safeQty);
+  const key = String(item._setKey || item.id);
+  const alreadyAdded = readCurrentSet().find((entry) => String(entry.id) === key)?.qty || 0;
+  const remaining = Math.max(getStockCount(item) - Number(alreadyAdded), 0);
+  if (safeQty > remaining) {
+    flashStatus(`เพิ่มไม่ได้: คงเหลือให้เพิ่มอีก ${remaining} ชิ้น`, false);
+    return false;
+  }
+  addFixtureToCurrentSet(key, safeQty);
   flashStatus(`เพิ่ม ${item.brand || item.name || ''} ${item.model || ''} จำนวน ${safeQty} เข้าชุดแล้ว`);
+  return true;
 }
 
 // ---- รายการที่จะค้นหา: ทั้งสองตารางเสมอ ---------------------------------
@@ -483,7 +491,11 @@ function showDetail(key) {
   }
 
   document.getElementById('detailAddBtn').style.display = isSetAddableItem(item) ? 'inline-flex' : 'none';
-  document.getElementById('detailAddSetBtn').style.display = (isSetAddableItem(item) && hasSetOption(item)) ? 'inline-flex' : 'none';
+  const setModeWrap = document.getElementById('detailSetModeWrap');
+  const setModeInput = document.getElementById('detailSetModeInput');
+  const hasSet = isSetAddableItem(item) && hasSetOption(item);
+  setModeWrap.style.display = hasSet ? 'inline-flex' : 'none';
+  setModeInput.checked = hasSet;
   document.getElementById('detailQtyInput').style.display = isSetAddableItem(item) ? 'block' : 'none';
   document.getElementById('detailQtyInput').value = 1;
 
@@ -664,7 +676,7 @@ function render() {
             <div class="card-add-row">
               ${isSetAddableItem(item) ? `<input type="number" min="1" value="1" class="form-control form-control-sm add-qty-input" data-key="${item._key}">` : ''}
               ${isSetAddableItem(item) ? `<button class="btn btn-dark btn-sm add-to-set-btn" data-key="${item._key}">+</button>` : ''}
-              ${isSetAddableItem(item) && hasSetOption(item) ? `<button class="btn btn-outline-dark btn-sm add-set-btn" data-key="${item._key}">+ ชุด</button>` : ''}
+              ${isSetAddableItem(item) && hasSetOption(item) ? `<label class="form-check form-check-inline small mb-0"><input type="checkbox" class="form-check-input add-as-set-input" data-key="${item._key}" checked><span class="form-check-label">ชุด</span></label>` : ''}
               ${bookingLineHtml('fixture', item.id)}
               ${bookLinkHtml('fixture', item.id)}
               ${stockPillHtml(item)}
@@ -685,22 +697,17 @@ function render() {
       const item = getItemByKey(btn.dataset.key);
       const card = btn.closest('.fixture-card');
       const qtyInput = card.querySelector('.add-qty-input');
-      addToSet(item, qtyInput ? qtyInput.value : 1);
-      flashAddSuccess(btn);
+      const setMode = card.querySelector('.add-as-set-input')?.checked === true;
+      const requested = Math.max(Number(qtyInput?.value) || 1, 1);
+      const unitsPerSet = getUnitsPerSet(item);
+      const qty = setMode && unitsPerSet ? requested * unitsPerSet : requested;
+      if (addToSet(item, qty)) flashAddSuccess(btn);
     });
   });
 
-  grid.querySelectorAll('.add-set-btn').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const item = getItemByKey(btn.dataset.key);
-      const card = btn.closest('.fixture-card');
-      const qtyInput = card.querySelector('.add-qty-input');
-      const setCount = Math.max(Number(qtyInput?.value) || 1, 1);
-      addToSet(item, (getUnitsPerSet(item) || 1) * setCount);
-      flashStatus(`เพิ่ม ${item.brand} ${item.model} จำนวน ${setCount} ชุดแล้ว`);
-      flashAddSuccess(btn);
-    });
+  grid.querySelectorAll('.add-as-set-input').forEach((input) => {
+    input.addEventListener('click', (event) => event.stopPropagation());
+    input.addEventListener('change', (event) => event.stopPropagation());
   });
 
   grid.querySelectorAll('.add-qty-input').forEach((input) => {
@@ -883,19 +890,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('detailAddBtn').addEventListener('click', () => {
     if (currentModalItem && isSetAddableItem(currentModalItem)) {
-      addToSet(currentModalItem, document.getElementById('detailQtyInput').value);
-      flashAddSuccess(document.getElementById('detailAddBtn'));
+      const requested = Math.max(Number(document.getElementById('detailQtyInput').value) || 1, 1);
+      const isSet = document.getElementById('detailSetModeInput').checked && hasSetOption(currentModalItem);
+      const quantity = isSet ? requested * getUnitsPerSet(currentModalItem) : requested;
+      if (addToSet(currentModalItem, quantity)) flashAddSuccess(document.getElementById('detailAddBtn'));
     }
   });
 
-  document.getElementById('detailAddSetBtn').addEventListener('click', () => {
-    if (currentModalItem && isSetAddableItem(currentModalItem)) {
-      const setCount = Math.max(Number(document.getElementById('detailQtyInput').value) || 1, 1);
-      addToSet(currentModalItem, (getUnitsPerSet(currentModalItem) || 1) * setCount);
-      flashStatus(`เพิ่ม ${currentModalItem.brand} ${currentModalItem.model} จำนวน ${setCount} ชุดแล้ว`);
-      flashAddSuccess(document.getElementById('detailAddSetBtn'));
-    }
-  });
 
   render();
   const fixtureTargetId = new URLSearchParams(location.search || '').get('fixture');
