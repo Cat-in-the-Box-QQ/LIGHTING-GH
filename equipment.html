@@ -149,6 +149,18 @@ let page = 1;
 // getFilters() อ่านสถานะจากตรงนี้ จึงต้องประกาศไว้ก่อน
 let facet = null;
 let currentModalItem = null;
+let returnToFixtureItem = null;
+let restoringFixtureModal = false;
+
+document.getElementById('detailModal').addEventListener('hide.bs.modal', (event) => {
+  if (!returnToFixtureItem || restoringFixtureModal) return;
+  event.preventDefault();
+  const fixture = returnToFixtureItem;
+  returnToFixtureItem = null;
+  restoringFixtureModal = true;
+  showDetail(fixture._key);
+  restoringFixtureModal = false;
+});
 
 function currentPageSize() {
   const value = document.getElementById('fPageSize')?.value || '9';
@@ -186,6 +198,13 @@ function buildFixtureItems(fixtures) {
     compatibleWith: item.compatibleWith || [],
     compatibleText: item.compatibleText || (Array.isArray(item.accessories) ? item.accessories.join(' ') : ''),
   }));
+}
+
+function accessoryImageSrc(item) {
+  const raw = String(item?.image || '').trim();
+  if (!raw) return 'images/placeholder.svg';
+  if (/^(https?:)?\/\//i.test(raw) || /^(data:image\/|blob:)/i.test(raw)) return raw;
+  return raw.replace(/^\/+/, '');
 }
 
 function buildAccessoryItems(accessories) {
@@ -448,6 +467,7 @@ function renderModalAdminTools(item) {
 function showDetail(key) {
   const item = getItemByKey(key);
   if (!item) return;
+  if (item.source === 'fixture' && !restoringFixtureModal) returnToFixtureItem = null;
   currentModalItem = item;
 
   document.getElementById('detailTitle').textContent = item.source === 'accessory'
@@ -473,9 +493,10 @@ function showDetail(key) {
       .filter(Boolean)
       .map((fixture) => `${fixture.brand} ${fixture.model}`);
     document.getElementById('detailBody').innerHTML = `
+      ${returnToFixtureItem ? '<button type="button" class="btn btn-link btn-sm px-0 mb-2" id="returnToFixtureBtn">← กลับไปที่รายละเอียดไฟ</button>' : ''}
       <div class="row g-3">
         <div class="col-md-5">
-          <img src="${item.image || ''}" class="img-fluid rounded" alt="${item.model}" onerror="this.onerror=null;this.src='images/placeholder.svg'">
+          <img src="${accessoryImageSrc(item)}" class="img-fluid rounded accessory-detail-image" alt="${escapeMarkup(item.model)}" onerror="this.onerror=null;this.src='images/placeholder.svg'">
         </div>
         <div class="col-md-7">
           <div class="spec-row"><span>รหัส (ID) / หมวดหมู่</span><span data-i18n-skip>#${item.id} · ${itemTypeLabel(item)}</span></div>
@@ -522,6 +543,26 @@ function showDetail(key) {
           ${isAdminUnlocked() ? fixtureVerificationHtml(item.id) : ''}
         </div>
       </div>`;
+  }
+
+  if (item.source === 'fixture') {
+    document.querySelectorAll('#detailBody a[href*="/accessories.html?item="]').forEach((link) => {
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        const accessoryId = new URL(link.href).searchParams.get('item');
+        const accessory = AccessoryStore.getById(accessoryId);
+        if (!accessory) return;
+        returnToFixtureItem = item;
+        showDetail(`accessory-${accessory.id}`);
+      });
+    });
+  } else if (returnToFixtureItem) {
+    const backButton = document.getElementById('returnToFixtureBtn');
+    if (backButton) backButton.addEventListener('click', () => {
+      const fixture = returnToFixtureItem;
+      returnToFixtureItem = null;
+      showDetail(fixture._key);
+    });
   }
 
   renderModalAdminTools(item);
@@ -573,6 +614,7 @@ function render() {
       const bookLink = bookLinkHtml('accessory', item.id);
       col.innerHTML = `
         <div class="filter-panel h-100 accessory-card" role="button" data-key="${item._key}">
+          <img class="equipment-accessory-image" src="${accessoryImageSrc(item)}" alt="${escapeMarkup(item.model)}" onerror="this.onerror=null;this.src='images/placeholder.svg'">
           <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
             <strong>${item.model}</strong>
             <div class="d-flex gap-1 flex-wrap">
