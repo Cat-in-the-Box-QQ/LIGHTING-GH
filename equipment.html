@@ -240,14 +240,20 @@ function escapeMarkup(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-function accessoryDetailLinks(names) {
+function accessoryDetailLinks(fixture) {
   const accessories = AccessoryStore.getAll();
-  return (names || []).map((name) => {
+  const fixtureId = Number(fixture?.id);
+  const names = Array.isArray(fixture?.accessories) ? fixture.accessories : [];
+  const linked = accessories.filter((a) => Array.isArray(a.compatibleWith)
+    && a.compatibleWith.some((id) => Number(id) === fixtureId));
+  // รองรับรายการเดิมที่เชื่อมด้วยชื่อ; ID-compatible เป็นตัวหลักและกันชื่อซ้ำ.
+  names.forEach((name) => {
     const match = accessories.find((a) => String(a.name || '').trim() === String(name || '').trim());
-    const label = escapeMarkup(name);
-    return match
-      ? `<li><a href="accessories.html?item=${encodeURIComponent(match.id)}#accessory-card-${encodeURIComponent(match.id)}">${label}</a></li>`
-      : `<li>${label}</li>`;
+    if (match && !linked.some((a) => Number(a.id) === Number(match.id))) linked.push(match);
+  });
+  return linked.map((item) => {
+    const id = Number(item.id);
+    return `<li><a href="accessories.html?item=${id}#accessory-card-${id}">${escapeMarkup(item.name || '')}</a></li>`;
   }).join('');
 }
 
@@ -510,7 +516,7 @@ function showDetail(key) {
           <div class="filter-panel mt-3">
             <h6 class="mb-2">อุปกรณ์เสริม</h6>
             ${Array.isArray(item.accessories) && item.accessories.length
-              ? `<ul class="mb-0 small">${accessoryDetailLinks(item.accessories)}</ul>`
+              ? `<ul class="mb-0 small">${accessoryDetailLinks(item)}</ul>`
               : `<div class="text-muted small">ไม่มีข้อมูลอุปกรณ์เสริม</div>`}
           </div>
           ${isAdminUnlocked() ? fixtureVerificationHtml(item.id) : ''}

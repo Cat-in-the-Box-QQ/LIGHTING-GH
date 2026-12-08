@@ -255,6 +255,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const item = AccessoryStore.getById(id);
     if (!item) return;
     const compatible = fixtureNames(item.compatibleWith || []);
+    const compatibleLinks = fixtureLinks(item.compatibleWith || []);
     document.getElementById('accessoryTitle').textContent = item.name;
     document.getElementById('accessoryBody').innerHTML = `
       <div class="spec-row"><span>แบรนด์</span><span>${item.brand || '-'}</span></div>
@@ -264,7 +265,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="filter-panel mt-3">
         <h6 class="mb-2">ใช้กับอุปกรณ์</h6>
         ${compatible.length
-          ? `<ul class="mb-0 small">${compatible.map((name) => `<li>${name}</li>`).join('')}</ul>`
+          ? `<ul class="mb-0 small">${compatibleLinks}</ul>`
           : `<div class="text-muted small">ยังไม่ระบุอุปกรณ์ที่ใช้ร่วมกัน</div>`}
       </div>`;
     renderAdminArea(id);

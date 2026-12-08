@@ -755,6 +755,7 @@ section('9] การ์ดแก้ไขอุปกรณ์ต้องต�
   ok('ฟอร์มแก้ accessory ผูกปุ่มด้วย CategoryPicker.bind()', /CategoryPicker\.bind\(/.test(ac));
   ok('ฟอร์มแก้ accessory ส่ง categoryKey กลับไปใน patch', /categoryKey/.test(ac));
   ok('ฟอร์ม accessory ไม่แสดงช่อง Type/ประเภทซ้ำกับหมวดหมู่', !/name="category"/.test(ac) && !/ประเภท \(category\)/.test(ac));
+  ok('ฟอร์ม accessory ยังบันทึกได้เมื่อถอดช่อง category และรักษาค่าเดิม', /form\.elements\.category \?/.test(ac) && /oldItem\?\.category/.test(ac));
 
   // สองไฟล์นี้ถูกโหลดพร้อมกันบนหลายหน้า จึง share global scope เดียว
   // ถ้าตั้งชื่อ helper ซ้ำกัน ไฟล์ที่มาทีหลังจะทับเงียบ ๆ แล้วช่องหมวดจะหายจากหน้าหนึ่ง

@@ -93,7 +93,7 @@ function bindAccessoryEditor(formId, accessoryId, onSaved, options = {}) {
       const patch = {
         name: form.elements.name.value.trim() || null,
         brand: form.elements.brand.value.trim() || null,
-        category: form.elements.category.value.trim() || null,
+        category: form.elements.category ? (form.elements.category.value.trim() || null) : (oldItem?.category || 'Accessory'),
         stock: form.elements.stock.value.trim() || null,
         pdfPage: form.elements.pdfPage.value.trim() === '' ? null : Number(form.elements.pdfPage.value.trim()),
         image: form.elements.image.value.trim() || null,
