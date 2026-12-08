@@ -258,7 +258,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const compatibleLinks = fixtureLinks(item.compatibleWith || []);
     document.getElementById('accessoryTitle').textContent = item.name;
     document.getElementById('accessoryBody').innerHTML = `
-      <div class="spec-row"><span>แบรนด์</span><span>${item.brand || '-'}</span></div>
+      <div class="row g-3 align-items-start">
+        <div class="col-md-5">
+          <img src="${htmlEsc(accessoryImageSrc(item))}" class="img-fluid rounded accessory-detail-image" alt="${htmlEsc(item.name)}" onerror="this.onerror=null;this.src='images/placeholder.svg'">
+        </div>
+        <div class="col-md-7">
+          <div class="spec-row"><span>แบรนด์</span><span>${htmlEsc(item.brand || '-')}</span></div>
       <div class="spec-row"><span>ประเภท</span><span>${item.category ? badgesHtmlFromCommaList(item.category) : '-'}</span></div>
       <div class="spec-row"><span>สถานะ</span><span>${item.hidden ? 'ถูกซ่อน' : 'แสดง'}</span></div>
       <div class="spec-row"><span>จำนวนในคลัง</span><span>${item.stock || '-'}</span></div>
@@ -267,6 +272,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         ${compatible.length
           ? `<ul class="mb-0 small">${compatibleLinks}</ul>`
           : `<div class="text-muted small">ยังไม่ระบุอุปกรณ์ที่ใช้ร่วมกัน</div>`}
+          </div>
+        </div>
       </div>`;
     renderAdminArea(id);
 
