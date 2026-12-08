@@ -118,10 +118,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function fixtureNames(ids) {
-    return ids
-      .map((id) => DB.getById(id))
-      .filter(Boolean)
-      .map((item) => `${item.brand} ${item.model}`);
+    return (ids || []).map((id) => DB.getById(id)).filter(Boolean);
+  }
+
+  function fixtureLinks(ids) {
+    const linked = fixtureNames(ids);
+    if (!linked.length) return 'ยังไม่ระบุ';
+    return linked.map((item) => `<a class="accessory-fixture-link" href="equipment.html?fixture=${encodeURIComponent(item.id)}#fixture-card-${encodeURIComponent(item.id)}">${htmlEsc(`${item.brand} ${item.model}`)}</a>`).join(', ');
   }
 
   function adminUnlocked() {
@@ -329,7 +332,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const pageItems = pageSize ? filtered.slice(start, start + pageSize) : filtered;
 
     pageItems.forEach((item) => {
-      const compatible = fixtureNames(item.compatibleWith || []);
+      const compatibleLinks = fixtureLinks(item.compatibleWith || []);
       const col = document.createElement('div');
       col.className = 'col-6 col-lg-4';
       // จำนวนที่มีไปโชว์เด่น ๆ ที่มุมขวาล่างแทนบรรทัดกลางการ์ด
@@ -351,7 +354,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="small text-muted mb-1">${item.brand || '-'}</div>
           <div class="d-flex flex-wrap gap-1 mb-2">${item.category ? badgesHtmlFromCommaList(item.category, 'badge-type', { short: true }) : ''}</div>
           ${stockPill || bookingLine ? '' : `<div class="small text-muted mb-2">ยังไม่ระบุจำนวน</div>`}
-          <div class="small"><strong>ใช้กับ:</strong> ${compatible.length ? compatible.join(', ') : 'ยังไม่ระบุ'}</div>
+          <div class="small"><strong>ใช้กับ:</strong> ${compatibleLinks}</div>
           ${adminUnlocked() ? `<div class="small text-danger mt-2">ผู้ดูแลระบบ: คลิกเพื่อแก้ไข / ซ่อน / ลบ</div>` : ''}
           ${stockPill ? `<div class="card-stock-row">${stockPill}</div>` : ''}
           ${bookingLine ? `<div class="card-booking-row">${bookingLine}</div>` : ''}
@@ -361,7 +364,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     listEl.querySelectorAll('.accessory-card').forEach((card) => {
-      card.addEventListener('click', () => showDetail(card.dataset.id));
+      card.addEventListener('click', (ev) => {
+        if (ev.target.closest('a')) return;
+        showDetail(card.dataset.id);
+      });
     });
 
     // ลิงก์ "จอง" ต้องไม่เปิด modal รายละเอียดของการ์ดไปด้วย

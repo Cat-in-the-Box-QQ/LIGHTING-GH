@@ -483,7 +483,9 @@ console.log('\n[G] ติ๊กแล้วแผงต้องไม่ "ร�
   const equipmentHtml = fs.readFileSync(path.join(ROOT, 'equipment.html'), 'utf8');
   const accessoryPageJs = fs.readFileSync(path.join(ROOT, 'js/accessories.js'), 'utf8');
   ok('รายละเอียดไฟสร้างลิงก์ไปหน้า accessories.html โดยระบุ accessory id', equipmentHtml.includes('accessories.html?item=${encodeURIComponent(match.id)}#accessory-card-${encodeURIComponent(match.id)}'));
-  ok('หน้า accessories เปิด modal ของ id ที่รับจาก URL', accessoryPageJs.includes("get('item')") && accessoryPageJs.includes('accessory-card-${Number(item.id)}') && accessoryPageJs.includes('scrollIntoView'));
+  ok('หน้า accessories ไปยังการ์ดตาม id จาก URL', accessoryPageJs.includes("get('item')") && accessoryPageJs.includes('accessory-card-${Number(item.id)}') && accessoryPageJs.includes('scrollIntoView'));
+  ok('การ์ดอุปกรณ์เสริมมีลิงก์กลับไปการ์ด fixture ที่ใช้ด้วย', accessoryPageJs.includes('equipment.html?fixture=${encodeURIComponent(item.id)}#fixture-card-${encodeURIComponent(item.id)}'));
+  ok('หน้า equipment รองรับลิงก์ตรงไปยัง fixture card', equipmentHtml.includes("get('fixture')") && equipmentHtml.includes('fixture-card-${Number(fixtureTargetId)}'));
   }
 
   const moreBox = (k) => d.querySelector(`[data-facet-more="${k}"]`);
