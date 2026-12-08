@@ -40,6 +40,10 @@
           <button type="button" id="fSearchClear" class="facet-search-clear" title="ล้างคำค้น" aria-label="ล้างคำค้น" hidden>✕</button>
         </div>
 
+        <label class="form-check equipment-accessory-toggle mb-2">
+          <input id="showAccessoryItems" class="form-check-input" type="checkbox">
+          <span class="form-check-label">แสดงอุปกรณ์เสริม</span>
+        </label>
         <div id="facetPanel" class="facet-panel"></div>
 
         <button id="fReset" class="btn btn-sm btn-outline-secondary w-100">ล้างตัวกรองทั้งหมด</button>
@@ -138,6 +142,7 @@
 <script>
 let allFixtures = [];
 let allAccessoryItems = [];
+let showAccessories = false;
 let filtered = [];
 let page = 1;
 // ตัวกรองแบบติกรายการ (js/facet-filter.js) — สร้างครั้งเดียวตอนโหลดหน้า
@@ -231,6 +236,21 @@ function getItemByKey(key) {
   return [...allFixtures, ...allAccessoryItems].find((item) => item._key === key) || null;
 }
 
+function escapeMarkup(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function accessoryDetailLinks(names) {
+  const accessories = AccessoryStore.getAll();
+  return (names || []).map((name) => {
+    const match = accessories.find((a) => String(a.name || '').trim() === String(name || '').trim());
+    const label = escapeMarkup(name);
+    return match
+      ? `<li><a href="accessories.html?item=${encodeURIComponent(match.id)}">${label}</a></li>`
+      : `<li>${label}</li>`;
+  }).join('');
+}
+
 function addToSet(item, qty = 1) {
   if (!item || !isSetAddableItem(item)) {
     flashStatus('รายการนี้ไม่สามารถเพิ่มเข้าชุดได้', false);
@@ -248,7 +268,7 @@ function addToSet(item, qty = 1) {
 // (อยากดูฝั่งเดียวให้ติ๊ก "ประเภท" หรือ "หมวดหมู่" เอา ซึ่งแคบกว่าและตรงกว่า)
 function allItems() {
   const admin = isAdminUnlocked();
-  return [...visibleItems(allFixtures, admin), ...visibleItems(allAccessoryItems, admin)];
+  return [...visibleItems(allFixtures, admin), ...(showAccessories ? visibleItems(allAccessoryItems, admin) : [])];
 }
 
 // แปลงสถานะของ FacetFilter ({q, facets, nums}) เป็น filters ของ filterFixtures()
@@ -484,13 +504,13 @@ function showDetail(key) {
           ${specRowHtml('ไร้สาย', item.wireless || '-', isAdminUnlocked() ? item.id : null, 'wireless')}
           <div class="spec-row"><span>แสงขาว</span><span>${item.whiteLight || '-'}</span></div>
           <div class="spec-row"><span>แสงสี</span><span>${item.color || '-'}</span></div>
-          ${specRowHtml('แบตเตอรี่', item.battery || '-', isAdminUnlocked() ? item.id : null, 'battery')}
+          ${specRowHtml('แบตเตอรี่', batteryStatusText(item), isAdminUnlocked() ? item.id : null, 'battery')}
           <div class="spec-row"><span>ค่า IP (กันน้ำ/ฝุ่น)</span><span>${tagDetailHtml(item.ip)}</span></div>
           <div class="spec-row"><span>จำนวนในคลัง</span><span>${stockCount}${item.stockNote ? ` · ${item.stockNote}` : ''}</span></div>
           <div class="filter-panel mt-3">
             <h6 class="mb-2">อุปกรณ์เสริม</h6>
             ${Array.isArray(item.accessories) && item.accessories.length
-              ? `<ul class="mb-0 small">${item.accessories.map((acc) => `<li>${acc}</li>`).join('')}</ul>`
+              ? `<ul class="mb-0 small">${accessoryDetailLinks(item.accessories)}</ul>`
               : `<div class="text-muted small">ไม่มีข้อมูลอุปกรณ์เสริม</div>`}
           </div>
           ${isAdminUnlocked() ? fixtureVerificationHtml(item.id) : ''}
@@ -764,6 +784,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   // สร้างตัวกรองก่อน แล้วค่อยอ่าน query string (รวมลิงก์เก่า ?type= / ?brand= / ?cat= / ?q=)
   facet = createFacet();
   facet.readUrl(location.search);
+  const accessoryToggle = document.getElementById('showAccessoryItems');
+  if (accessoryToggle) {
+    accessoryToggle.checked = showAccessories;
+    accessoryToggle.addEventListener('change', () => {
+      showAccessories = accessoryToggle.checked;
+      page = 1;
+      facet.render();
+      render();
+    });
+  }
 
   // admin เพิ่ม/แก้ชื่อ/ลบหมวดจากฟอร์มบนการ์ด -> วาดแผงกรองและการ์ดใหม่ให้ตรงกันทันที
   window.addEventListener('itemgroups:changed', () => { facet.render(); render(); });

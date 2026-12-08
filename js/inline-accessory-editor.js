@@ -35,7 +35,6 @@ function accessoryEditorHtml(accessory = {}, formId = 'accessoryEditorForm', opt
         <div class="row g-3">
           <div class="col-md-6"><label class="form-label small mb-0">ชื่อ (name)</label><input class="form-control" name="name" value="${editorEscape(accessory.name || (isCreate ? 'อุปกรณ์เสริมรายการใหม่' : ''))}"></div>
           <div class="col-md-6"><label class="form-label small mb-0">แบรนด์ (brand)</label><input class="form-control" name="brand" value="${editorEscape(accessory.brand)}"></div>
-          <div class="col-md-4"><label class="form-label small mb-0">ประเภท (category)</label><input class="form-control" name="category" value="${editorEscape(accessory.category || 'Accessory')}"></div>
           ${acCatFieldHtml(accessory.categoryKey)}
           <div class="col-md-4"><label class="form-label small mb-0">จำนวนในคลัง (stock)</label><input class="form-control" name="stock" value="${editorEscape(accessory.stock)}"></div>
           <div class="col-md-4"><label class="form-label small mb-0">หน้าในไฟล์ PDF (pdfPage)</label><input type="number" class="form-control" name="pdfPage" value="${editorEscape(accessory.pdfPage ?? '')}"></div>

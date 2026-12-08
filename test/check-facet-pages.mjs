@@ -306,6 +306,10 @@ console.log('\n[C] accessories.html — แผงติ๊ก (ไทย)');
   ok('การ์ดวาดขึ้นจริง', /ทั้งหมด \d+ รายการ/.test(resultText()), resultText());
   const total = Number((resultText().match(/(\d+)/) || [0, 0])[1]);
   ok('★ นับอุปกรณ์เสริมได้ทั้ง 72 รายการ', total === 72, String(total));
+  ok('การ์ดอุปกรณ์เสริมแสดงภาพจากฟิลด์ image', cardCount() > 0
+    && [...d.querySelectorAll('#accessoryGrid .accessory-card')].every((card) => !!card.querySelector('.accessory-card-image')
+      && !!card.querySelector('.accessory-card-image').getAttribute('src')));
+  ok('ภาพการ์ดมีสไตล์จัดขนาดและ object-fit', /\.accessory-card-image\s*\{[^}]*object-fit:\s*contain/.test(fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8')));
 
   const stock = facetOptions(d, 'noStockRecord');
   ok('★ กลุ่ม "ข้อมูลไม่ครบ" นับของที่ยังไม่ระบุจำนวนได้จริง (70 จาก 72)',
@@ -468,6 +472,19 @@ console.log('\n[G] ติ๊กแล้วแผงต้องไม่ "ร�
   const { w, errs } = await boot('equipment.html');
   const d = w.document;
   ok('สคริปต์ไม่พังตอนโหลด', errs.length === 0, errs.slice(0, 2).join(' | '));
+  const accessoryToggle = d.getElementById('showAccessoryItems');
+  ok('อุปกรณ์เสริมซ่อนไว้ตอนเปิดหน้าอุปกรณ์ครั้งแรก', !!accessoryToggle && !accessoryToggle.checked
+    && d.querySelectorAll('#fixtureGrid .accessory-card').length === 0);
+  if (accessoryToggle) {
+    accessoryToggle.checked = true;
+    accessoryToggle.dispatchEvent(new w.Event('change', { bubbles: true }));
+    await settle(250);
+    ok('ติ๊กแสดงอุปกรณ์เสริมแล้วการ์ด accessories ปรากฏ', d.querySelectorAll('#fixtureGrid .accessory-card').length > 0);
+  const equipmentHtml = fs.readFileSync(path.join(ROOT, 'equipment.html'), 'utf8');
+  const accessoryPageJs = fs.readFileSync(path.join(ROOT, 'js/accessories.js'), 'utf8');
+  ok('รายละเอียดไฟสร้างลิงก์ไปหน้า accessories.html โดยระบุ accessory id', equipmentHtml.includes('accessories.html?item=${encodeURIComponent(match.id)}'));
+  ok('หน้า accessories เปิด modal ของ id ที่รับจาก URL', accessoryPageJs.includes("get('item')") && accessoryPageJs.includes('showDetail(requested.id)'));
+  }
 
   const moreBox = (k) => d.querySelector(`[data-facet-more="${k}"]`);
   const moreBtn = (k) => d.querySelector(`[data-facet-toggle-more="${k}"]`);
@@ -554,7 +571,7 @@ console.log('\n[G] ติ๊กแล้วแผงต้องไม่ "ร�
   const fd = f.w.document;
   ok('★ กดเมนูเปิดหน้าใหม่ (ไม่ใช่รีโหลด) ต้องเริ่มเปล่า — ไม่มีตัวกรองเก่าค้าง',
     f.w.eval('facet.isEmpty()') === true
-      && /134/.test(fd.getElementById('resultCount').textContent),
+      && /62/.test(fd.getElementById('resultCount').textContent),
     JSON.stringify(f.w.eval('facet.raw().facets')) + ' | ' + fd.getElementById('resultCount').textContent.trim());
   f.w.close();
 }

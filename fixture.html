@@ -131,7 +131,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ${specRowHtml('ควบคุมไร้สาย', f.wireless || '-', isAdminUnlocked() ? f.id : null, 'wireless')}
         <div class="spec-row"><span>แสงขาว</span><span>${f.whiteLight || '-'}</span></div>
         <div class="spec-row"><span>แสงสี</span><span>${tagDetailHtml(f.color)}</span></div>
-        ${specRowHtml('แบตเตอรี่', f.battery || '-', isAdminUnlocked() ? f.id : null, 'battery')}
+        ${specRowHtml('แบตเตอรี่', batteryStatusText(f), isAdminUnlocked() ? f.id : null, 'battery')}
         <div class="spec-row"><span>ค่า IP (กันน้ำ/ฝุ่น)</span><span>${tagDetailHtml(f.ip)}</span></div>
 
         <div class="filter-panel mt-3">
