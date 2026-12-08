@@ -482,10 +482,10 @@ console.log('\n[G] ติ๊กแล้วแผงต้องไม่ "ร�
     ok('ติ๊กแสดงอุปกรณ์เสริมแล้วการ์ด accessories ปรากฏ', d.querySelectorAll('#fixtureGrid .accessory-card').length > 0);
   const equipmentHtml = fs.readFileSync(path.join(ROOT, 'equipment.html'), 'utf8');
   const accessoryPageJs = fs.readFileSync(path.join(ROOT, 'js/accessories.js'), 'utf8');
-  ok('รายละเอียดไฟสร้างลิงก์ไปการ์ด accessories และใช้ compatibleWith แบบ ID เป็นหลัก', equipmentHtml.includes('a.compatibleWith.some((id) => Number(id) === fixtureId)') && equipmentHtml.includes('accessories.html?item=${id}#accessory-card-${id}'));
-  ok('หน้า accessories ไปยังการ์ดตาม id จาก URL', accessoryPageJs.includes("get('item')") && accessoryPageJs.includes('accessory-card-${Number(item.id)}') && accessoryPageJs.includes('scrollIntoView'));
-  ok('การ์ดอุปกรณ์เสริมมีลิงก์กลับไปการ์ด fixture ที่ใช้ด้วย', accessoryPageJs.includes('equipment.html?fixture=${encodeURIComponent(item.id)}#fixture-card-${encodeURIComponent(item.id)}'));
-  ok('หน้า equipment รองรับลิงก์ตรงไปยัง fixture card', equipmentHtml.includes("get('fixture')") && equipmentHtml.includes('fixture-card-${Number(fixtureTargetId)}'));
+  ok('รายละเอียดไฟสร้างลิงก์ไปการ์ด accessories และใช้ compatibleWith แบบ ID เป็นหลัก', equipmentHtml.includes('a.compatibleWith.some((id) => Number(id) === fixtureId)') && equipmentHtml.includes('/accessories.html?item=${id}#accessory-card-${id}'));
+  ok('หน้า accessories ไปยังการ์ดตาม id จาก URL', accessoryPageJs.includes("get('item')") && accessoryPageJs.includes('accessory-card-${Number(item.id)}') && accessoryPageJs.includes('scrollIntoView') && accessoryPageJs.includes('showDetail(requested.id)'));
+  ok('การ์ดอุปกรณ์เสริมมีลิงก์กลับไปการ์ด fixture ที่ใช้ด้วย', accessoryPageJs.includes('/equipment.html?fixture=${encodeURIComponent(item.id)}#fixture-card-${encodeURIComponent(item.id)}'));
+  ok('หน้า equipment รองรับลิงก์ตรงไปยัง fixture card', equipmentHtml.includes("get('fixture')") && equipmentHtml.includes('fixture-card-${Number(fixtureTargetId)}') && equipmentHtml.includes('showDetail(target._key)'));
   }
 
   const moreBox = (k) => d.querySelector(`[data-facet-more="${k}"]`);
