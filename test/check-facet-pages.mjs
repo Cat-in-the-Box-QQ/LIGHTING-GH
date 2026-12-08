@@ -482,8 +482,8 @@ console.log('\n[G] ติ๊กแล้วแผงต้องไม่ "ร�
     ok('ติ๊กแสดงอุปกรณ์เสริมแล้วการ์ด accessories ปรากฏ', d.querySelectorAll('#fixtureGrid .accessory-card').length > 0);
   const equipmentHtml = fs.readFileSync(path.join(ROOT, 'equipment.html'), 'utf8');
   const accessoryPageJs = fs.readFileSync(path.join(ROOT, 'js/accessories.js'), 'utf8');
-  ok('รายละเอียดไฟสร้างลิงก์ไปหน้า accessories.html โดยระบุ accessory id', equipmentHtml.includes('accessories.html?item=${encodeURIComponent(match.id)}'));
-  ok('หน้า accessories เปิด modal ของ id ที่รับจาก URL', accessoryPageJs.includes("get('item')") && accessoryPageJs.includes('showDetail(requested.id)'));
+  ok('รายละเอียดไฟสร้างลิงก์ไปหน้า accessories.html โดยระบุ accessory id', equipmentHtml.includes('accessories.html?item=${encodeURIComponent(match.id)}#accessory-card-${encodeURIComponent(match.id)}'));
+  ok('หน้า accessories เปิด modal ของ id ที่รับจาก URL', accessoryPageJs.includes("get('item')") && accessoryPageJs.includes('accessory-card-${Number(item.id)}') && accessoryPageJs.includes('scrollIntoView'));
   }
 
   const moreBox = (k) => d.querySelector(`[data-facet-more="${k}"]`);

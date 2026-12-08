@@ -339,7 +339,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const bookingLine = bookingLineHtml('accessory', item.id);
       const bookLink = bookLinkHtml('accessory', item.id);
       col.innerHTML = `
-        <div class="filter-panel h-100 accessory-card" role="button" data-id="${item.id}">
+        <div class="filter-panel h-100 accessory-card" id="accessory-card-${Number(item.id)}" role="button" data-id="${Number(item.id)}">
           <img class="accessory-card-image" src="${htmlEsc(accessoryImageSrc(item))}" alt="${htmlEsc(item.name || 'อุปกรณ์เสริม')}" loading="lazy" onerror="this.onerror=null;this.src='images/placeholder.svg'">
           <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
             <strong>${item.name}</strong>
@@ -414,9 +414,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   render();
-  const openItem = new URLSearchParams(window.location.search || '').get('item');
-  if (openItem) {
-    const requested = AccessoryStore.getById(openItem);
-    if (requested) showDetail(requested.id);
+  const targetItemId = new URLSearchParams(window.location.search || '').get('item');
+  if (targetItemId) {
+    const requested = AccessoryStore.getById(targetItemId);
+    if (requested) {
+      const ordered = sortAccessories(visibleItems(accessories, adminUnlocked()));
+      const targetIndex = ordered.findIndex((item) => Number(item.id) === Number(requested.id));
+      const pageSize = currentPageSize();
+      if (targetIndex >= 0 && pageSize) page = Math.floor(targetIndex / pageSize) + 1;
+      render();
+      requestAnimationFrame(() => {
+        const card = document.getElementById(`accessory-card-${Number(requested.id)}`);
+        if (!card) return;
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('accessory-card-target');
+        setTimeout(() => card.classList.remove('accessory-card-target'), 2200);
+      });
+    }
   }
 });

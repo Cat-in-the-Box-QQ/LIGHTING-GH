@@ -449,6 +449,8 @@ img {
   cursor: pointer;
 }
 
+.accessory-card-target { outline: 3px solid var(--brand-dark, #212529); outline-offset: 3px; box-shadow: 0 0 0 6px rgba(33, 37, 41, .12); }
+
 .accessory-card-image {
   display: block;
   width: 100%;
