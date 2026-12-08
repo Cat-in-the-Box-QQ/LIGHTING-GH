@@ -256,13 +256,37 @@ img {
 
 .card-add-row {
   display: flex;
+  flex-wrap: wrap;
   gap: .5rem;
   align-items: center;
   margin-top: .75rem;
 }
 
+.card-add-controls {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: .4rem;
+  align-items: center;
+  min-width: 0;
+}
+
 .card-add-row .form-control {
-  width: 84px;
+  width: 72px;
+  flex: 0 0 72px;
+}
+
+.card-set-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  white-space: nowrap;
+  padding-left: 0;
+  margin-right: 0;
+}
+
+.card-set-toggle .form-check-input {
+  float: none;
+  margin: 0;
 }
 
 /* จำนวน stock ที่มุมขวาล่างของการ์ด
