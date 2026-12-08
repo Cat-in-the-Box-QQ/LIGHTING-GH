@@ -192,6 +192,7 @@ const I18N = (() => {
     "มีทั้งหมด": "Total in stock",
     "มีแบตเตอรี่": "Has battery",
     "มีแบตเตอรี่ในตัว": "Built-in battery",
+    "แสดงอุปกรณ์เสริม": "Show accessories",
     "ยังไม่มีอุปกรณ์ในชุด · กดปุ่ม + ด้านขวาบนเพื่อเพิ่มอุปกรณ์": "No equipment in the set yet · press the + button at the top right to add items",
     "ยังไม่ระบุจำนวน": "Quantity not set",
     "ยังไม่ได้ sign in = โหมด": "Not signed in =",

@@ -414,4 +414,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   render();
+  const openItem = new URLSearchParams(window.location.search || '').get('item');
+  if (openItem) {
+    const requested = AccessoryStore.getById(openItem);
+    if (requested) showDetail(requested.id);
+  }
 });
