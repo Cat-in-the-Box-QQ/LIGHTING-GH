@@ -172,7 +172,17 @@ function flashStatus(message, ok = true) {
   el.className = `small inline-status mb-2 ${ok ? 'text-success' : 'text-danger'}`;
   el.textContent = message;
   clearTimeout(window.__equipStatusTimer);
-  window.__equipStatusTimer = setTimeout(() => { el.textContent = ''; }, 2500);
+  window.__equipStatusTimer = setTimeout(() => { el.textContent = ''; }, 3000);
+  if (!ok) {
+    document.querySelectorAll('.equipment-error-toast').forEach((toast) => toast.remove());
+    const toast = document.createElement('div');
+    toast.className = 'equipment-error-toast';
+    toast.setAttribute('role', 'alert');
+    toast.setAttribute('aria-live', 'assertive');
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+  }
 }
 
 function flashAddSuccess(button, doneLabel = '✓', delay = 900) {
@@ -274,6 +284,26 @@ function accessoryDetailLinks(fixture) {
     const id = Number(item.id);
     return `<li><a href="/accessories.html?item=${id}#accessory-card-${id}">${escapeMarkup(item.name || '')}</a></li>`;
   }).join('');
+}
+
+function remainingSetStock(item) {
+  const key = String(item?._setKey || item?.id || '');
+  const alreadyAdded = readCurrentSet().find((entry) => String(entry.id) === key)?.qty || 0;
+  return Math.max(getStockCount(item) - Number(alreadyAdded), 0);
+}
+
+function maxAddQuantity(item, asSet = false) {
+  const remaining = remainingSetStock(item);
+  const unitsPerSet = getUnitsPerSet(item);
+  return asSet && unitsPerSet ? Math.floor(remaining / unitsPerSet) : remaining;
+}
+
+function syncQuantityLimit(input, item, asSet = false) {
+  if (!input || !item) return;
+  const max = maxAddQuantity(item, asSet);
+  input.max = String(max);
+  const current = Number(input.value);
+  if (current > max) input.value = String(max);
 }
 
 function addToSet(item, qty = 1) {
@@ -496,8 +526,10 @@ function showDetail(key) {
   const hasSet = isSetAddableItem(item) && hasSetOption(item);
   setModeWrap.style.display = hasSet ? 'inline-flex' : 'none';
   setModeInput.checked = hasSet;
-  document.getElementById('detailQtyInput').style.display = isSetAddableItem(item) ? 'block' : 'none';
-  document.getElementById('detailQtyInput').value = 1;
+  const detailQtyInput = document.getElementById('detailQtyInput');
+  detailQtyInput.style.display = isSetAddableItem(item) ? 'block' : 'none';
+  detailQtyInput.value = 1;
+  syncQuantityLimit(detailQtyInput, item, hasSet);
 
   if (item.source === 'accessory') {
     const compatible = (item.compatibleWith || [])
@@ -674,7 +706,7 @@ function render() {
               ${shortBadgeHtml(item.stockNote, 'bg-light text-dark border')}
             </div>
             <div class="card-add-row">
-              ${isSetAddableItem(item) ? `<div class="card-add-controls"><input type="number" min="1" value="1" class="form-control form-control-sm add-qty-input" data-key="${item._key}"><button class="btn btn-dark btn-sm add-to-set-btn" data-key="${item._key}">+</button>${hasSetOption(item) ? `<label class="form-check form-check-inline card-set-toggle mb-0"><input type="checkbox" class="form-check-input add-as-set-input" data-key="${item._key}" checked><span class="form-check-label">ชุด</span></label>` : ''}</div>` : ''}
+              ${isSetAddableItem(item) ? `<div class="card-add-controls"><input type="number" min="1" max="${maxAddQuantity(item, hasSetOption(item))}" value="1" class="form-control form-control-sm add-qty-input" data-key="${item._key}"><button class="btn btn-dark btn-sm add-to-set-btn" data-key="${item._key}">+</button>${hasSetOption(item) ? `<label class="form-check form-check-inline card-set-toggle mb-0"><input type="checkbox" class="form-check-input add-as-set-input" data-key="${item._key}" checked><span class="form-check-label">ชุด</span></label>` : ''}</div>` : ''}
               ${bookingLineHtml('fixture', item.id)}
               ${bookLinkHtml('fixture', item.id)}
               ${stockPillHtml(item)}
@@ -697,6 +729,12 @@ function render() {
       const qtyInput = card.querySelector('.add-qty-input');
       const setMode = card.querySelector('.add-as-set-input')?.checked === true;
       const requested = Math.max(Number(qtyInput?.value) || 1, 1);
+      const maxAllowed = maxAddQuantity(item, setMode);
+      if (requested > maxAllowed) {
+        if (qtyInput) qtyInput.value = String(maxAllowed);
+        flashStatus(`เพิ่มได้ไม่เกิน ${maxAllowed}${setMode ? ' ชุด' : ' ชิ้น'}`, false);
+        return;
+      }
       const unitsPerSet = getUnitsPerSet(item);
       const qty = setMode && unitsPerSet ? requested * unitsPerSet : requested;
       if (addToSet(item, qty)) flashAddSuccess(btn);
@@ -705,13 +743,28 @@ function render() {
 
   grid.querySelectorAll('.add-as-set-input').forEach((input) => {
     input.addEventListener('click', (event) => event.stopPropagation());
-    input.addEventListener('change', (event) => event.stopPropagation());
+    input.addEventListener('change', (event) => {
+      event.stopPropagation();
+      const card = input.closest('.fixture-card');
+      const qty = card?.querySelector('.add-qty-input');
+      syncQuantityLimit(qty, getItemByKey(input.dataset.key), input.checked);
+    });
   });
 
   grid.querySelectorAll('.add-qty-input').forEach((input) => {
     ['click', 'dblclick', 'mousedown', 'mouseup', 'focus', 'keydown'].forEach((eventName) => {
       input.addEventListener(eventName, (e) => e.stopPropagation());
     });
+    ['input', 'change'].forEach((eventName) => input.addEventListener(eventName, (event) => {
+      event.stopPropagation();
+      if (input.value === '') return;
+      const card = input.closest('.fixture-card');
+      const asSet = card?.querySelector('.add-as-set-input')?.checked === true;
+      const item = getItemByKey(input.dataset.key);
+      const max = maxAddQuantity(item, asSet);
+      if (Number(input.value) > max) flashStatus(`เกินจำนวนที่มี สูงสุด ${max}${asSet ? ' ชุด' : ' ชิ้น'}`, false);
+      syncQuantityLimit(input, item, asSet);
+    }));
   });
 
   grid.querySelectorAll('.fixture-card, .accessory-card').forEach((card) => {
@@ -886,10 +939,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  document.getElementById('detailSetModeInput').addEventListener('change', (event) => {
+    event.stopPropagation();
+    syncQuantityLimit(document.getElementById('detailQtyInput'), currentModalItem, event.currentTarget.checked);
+  });
+  document.getElementById('detailQtyInput').addEventListener('input', (event) => {
+    if (event.currentTarget.value !== '') {
+      const asSet = document.getElementById('detailSetModeInput').checked;
+      const max = maxAddQuantity(currentModalItem, asSet);
+      if (Number(event.currentTarget.value) > max) flashStatus(`เกินจำนวนที่มี สูงสุด ${max}${asSet ? ' ชุด' : ' ชิ้น'}`, false);
+      syncQuantityLimit(event.currentTarget, currentModalItem, asSet);
+    }
+  });
+
   document.getElementById('detailAddBtn').addEventListener('click', () => {
     if (currentModalItem && isSetAddableItem(currentModalItem)) {
-      const requested = Math.max(Number(document.getElementById('detailQtyInput').value) || 1, 1);
+      const qtyInput = document.getElementById('detailQtyInput');
+      const requested = Math.max(Number(qtyInput.value) || 1, 1);
       const isSet = document.getElementById('detailSetModeInput').checked && hasSetOption(currentModalItem);
+      const maxAllowed = maxAddQuantity(currentModalItem, isSet);
+      if (requested > maxAllowed) {
+        qtyInput.value = String(maxAllowed);
+        flashStatus(`เพิ่มได้ไม่เกิน ${maxAllowed}${isSet ? ' ชุด' : ' ชิ้น'}`, false);
+        return;
+      }
       const quantity = isSet ? requested * getUnitsPerSet(currentModalItem) : requested;
       if (addToSet(currentModalItem, quantity)) flashAddSuccess(document.getElementById('detailAddBtn'));
     }
