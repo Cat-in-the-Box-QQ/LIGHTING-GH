@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function fixtureLinks(ids) {
     const linked = fixtureNames(ids);
     if (!linked.length) return 'ยังไม่ระบุ';
-    return linked.map((item) => `<a class="accessory-fixture-link" href="equipment.html?fixture=${encodeURIComponent(item.id)}#fixture-card-${encodeURIComponent(item.id)}">${htmlEsc(`${item.brand} ${item.model}`)}</a>`).join(', ');
+    return linked.map((item) => `<a class="accessory-fixture-link" href="/equipment.html?fixture=${encodeURIComponent(item.id)}#fixture-card-${encodeURIComponent(item.id)}">${htmlEsc(`${item.brand} ${item.model}`)}</a>`).join(', ');
   }
 
   function adminUnlocked() {
@@ -432,10 +432,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       render();
       requestAnimationFrame(() => {
         const card = document.getElementById(`accessory-card-${Number(requested.id)}`);
-        if (!card) return;
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        card.classList.add('accessory-card-target');
-        setTimeout(() => card.classList.remove('accessory-card-target'), 2200);
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.classList.add('accessory-card-target');
+          setTimeout(() => card.classList.remove('accessory-card-target'), 2200);
+        }
+        // Open the exact accessory details, so the destination is clearly the requested item.
+        showDetail(requested.id);
       });
     }
   }
