@@ -453,9 +453,13 @@ function isBuildableItem(item) {
 // ขาตั้งไฟกับอุปกรณ์กริปขึ้นชุดเดียวกับไฟได้ (กองถ่ายจริงก็ยกไปเป็นชุดเดียวกัน)
 // และไม่มีผลกับยอดไฟ/น้ำหนัก เพราะของพวกนี้ไม่มีค่า power ส่วน weight ก็บวกตามที่มี
 function isSetAddableItem(item) {
+  if (!item || typeof item !== 'object') return false;
   const type = inferItemType(item);
-  return type === "fixture" || type === "stand" || type === "grip"
-    || type === "controller" || type === "power" || type === "accessory";
+  if (type === "fixture" || type === "stand" || type === "grip"
+      || type === "controller" || type === "power" || type === "accessory") return true;
+  // รายการไฟที่เพิ่มใหม่อาจมี type/category_key ที่เป็นชื่อหมวดกำหนดเอง
+  // ซึ่ง inferItemType() ไม่รู้จัก แต่ยังเป็นอุปกรณ์ในคลังที่ต้องเพิ่มเข้าชุดได้
+  return !!(item._key && /^fixture-/.test(String(item._key)));
 }
 
 function hasWireless(item) {
@@ -491,7 +495,16 @@ function isPowerSource(item) {
 // อุปกรณ์ที่มีแบตในตัว (เป็นทั้งตัวกินไฟและแหล่งจ่ายไฟในเวลาเดียวกัน)
 function hasBuiltInBattery(item) {
   if (isPowerSource(item)) return false;
-  return /built-?in|battery/i.test(normalizeText(item?.battery));
+  if (/built-?in|battery/i.test(normalizeText(item?.battery))) return true;
+  // ตามกติกาข้อมูล: ระบุความจุแบตเตอรี่ให้ถือว่ามีแบตในตัว แม้ช่อง battery ว่าง
+  const wh = Number(item?.batteryWh);
+  return Number.isFinite(wh) && wh > 0;
+}
+
+function batteryStatusText(item) {
+  const value = String(item?.battery || '').trim();
+  if (value) return value;
+  return hasBuiltInBattery(item) ? 'มีแบตเตอรี่ในตัว' : '-';
 }
 
 // ดึง "ชั่วโมง runtime" จาก powerRaw เช่น '15 W (20 H.)' -> 20

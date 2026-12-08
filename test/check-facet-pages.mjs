@@ -306,6 +306,10 @@ console.log('\n[C] accessories.html — แผงติ๊ก (ไทย)');
   ok('การ์ดวาดขึ้นจริง', /ทั้งหมด \d+ รายการ/.test(resultText()), resultText());
   const total = Number((resultText().match(/(\d+)/) || [0, 0])[1]);
   ok('★ นับอุปกรณ์เสริมได้ทั้ง 72 รายการ', total === 72, String(total));
+  ok('การ์ดอุปกรณ์เสริมแสดงภาพจากฟิลด์ image', cardCount() > 0
+    && [...d.querySelectorAll('#accessoryGrid .accessory-card')].every((card) => !!card.querySelector('.accessory-card-image')
+      && !!card.querySelector('.accessory-card-image').getAttribute('src')));
+  ok('ภาพการ์ดมีสไตล์จัดขนาดและ object-fit', /\.accessory-card-image\s*\{[^}]*object-fit:\s*contain/.test(fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8')));
 
   const stock = facetOptions(d, 'noStockRecord');
   ok('★ กลุ่ม "ข้อมูลไม่ครบ" นับของที่ยังไม่ระบุจำนวนได้จริง (70 จาก 72)',

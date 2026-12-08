@@ -4,6 +4,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   let accessories = AccessoryStore.getAll();
   let page = 1;
+  const htmlEsc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function accessoryImageSrc(item) {
+    const raw = String(item?.image || '').trim();
+    if (!raw) return 'images/placeholder.svg';
+    if (/^(https?:)?\/\//i.test(raw) || /^(data:image\/|blob:)/i.test(raw)) return raw;
+    return raw.replace(/^\/+/, '');
+  }
   const listEl = document.getElementById('accessoryGrid');
   const resultEl = document.getElementById('accessoryResult');
   const adminInfoEl = document.getElementById('accessoryAdminInfo');
@@ -333,6 +340,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const bookLink = bookLinkHtml('accessory', item.id);
       col.innerHTML = `
         <div class="filter-panel h-100 accessory-card" role="button" data-id="${item.id}">
+          <img class="accessory-card-image" src="${htmlEsc(accessoryImageSrc(item))}" alt="${htmlEsc(item.name || 'อุปกรณ์เสริม')}" loading="lazy" onerror="this.onerror=null;this.src='images/placeholder.svg'">
           <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
             <strong>${item.name}</strong>
             <div class="d-flex gap-1 flex-wrap">

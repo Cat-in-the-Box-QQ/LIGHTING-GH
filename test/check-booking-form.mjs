@@ -557,6 +557,25 @@ console.log('\n[20] booking.html ต้องโหลดไฟล์ให้�
   ok('ยังบอกชัดว่าโหมดตัวอย่างไม่บันทึกลงฐานข้อมูล', html.includes('ไม่บันทึกลงฐานข้อมูล'));
 }
 
+console.log('\n[20a] ระบุความจุ Wh อย่างเดียวถือว่ามีแบตเตอรี่ในตัว');
+{
+  const searchSrc = fs.readFileSync(path.join(ROOT, 'js/search.js'), 'utf8');
+  const batteryFn = searchSrc.match(/function hasBuiltInBattery\(item\) \{[\s\S]*?\n\}/)?.[0] || '';
+  const statusFn = searchSrc.match(/function batteryStatusText\(item\) \{[\s\S]*?\n\}/)?.[0] || '';
+  const sandbox = { normalizeText: (v) => String(v || '').trim().toLowerCase(), isPowerSource: () => false };
+  vm.runInNewContext(`${batteryFn}\n${statusFn}\nthis.answer = [hasBuiltInBattery({ batteryWh: 120 }), batteryStatusText({ batteryWh: 120 }), hasBuiltInBattery({ batteryWh: null })];`, sandbox);
+  ok('ความจุ Wh ที่กรอกไว้แสดงแบตในตัวแม้ช่องแบตเตอรี่ไม่มีค่า', sandbox.answer[0] && sandbox.answer[1] === 'มีแบตเตอรี่ในตัว' && sandbox.answer[2] === false);
+}
+
+console.log('\n[20b] การ์ดไฟที่สร้างใหม่ยังเพิ่มเข้าชุดได้ แม้ type เป็นหมวดกำหนดเอง');
+{
+  const searchSrc = fs.readFileSync(path.join(ROOT, 'js/search.js'), 'utf8');
+  const match = searchSrc.match(/function isSetAddableItem\(item\) \{[\s\S]*?\n\}/);
+  const sandbox = { inferItemType: () => 'custom-category' };
+  vm.runInNewContext(`${match?.[0] || ''}; this.result = isSetAddableItem({ id: 901, _key: 'fixture-901', type: 'custom-category' });`, sandbox);
+  ok('fixture ใหม่ที่มีหมวด/type กำหนดเองแสดงทางเพิ่มเข้าชุด', sandbox.result === true);
+}
+
 console.log('\n[21] ลิงก์ "จอง" บนการ์ดอุปกรณ์ — ต้องพาไปฟอร์มพร้อมรายการ และไม่เปิด modal ไปด้วย');
 {
   // โหลด js/search.js ใน context ของตัวเอง แล้วป้อน BookingStore ปลอม

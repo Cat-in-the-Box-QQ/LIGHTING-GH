@@ -484,7 +484,7 @@ function showDetail(key) {
           ${specRowHtml('ไร้สาย', item.wireless || '-', isAdminUnlocked() ? item.id : null, 'wireless')}
           <div class="spec-row"><span>แสงขาว</span><span>${item.whiteLight || '-'}</span></div>
           <div class="spec-row"><span>แสงสี</span><span>${item.color || '-'}</span></div>
-          ${specRowHtml('แบตเตอรี่', item.battery || '-', isAdminUnlocked() ? item.id : null, 'battery')}
+          ${specRowHtml('แบตเตอรี่', batteryStatusText(item), isAdminUnlocked() ? item.id : null, 'battery')}
           <div class="spec-row"><span>ค่า IP (กันน้ำ/ฝุ่น)</span><span>${tagDetailHtml(item.ip)}</span></div>
           <div class="spec-row"><span>จำนวนในคลัง</span><span>${stockCount}${item.stockNote ? ` · ${item.stockNote}` : ''}</span></div>
           <div class="filter-panel mt-3">
