@@ -674,9 +674,7 @@ function render() {
               ${shortBadgeHtml(item.stockNote, 'bg-light text-dark border')}
             </div>
             <div class="card-add-row">
-              ${isSetAddableItem(item) ? `<input type="number" min="1" value="1" class="form-control form-control-sm add-qty-input" data-key="${item._key}">` : ''}
-              ${isSetAddableItem(item) ? `<button class="btn btn-dark btn-sm add-to-set-btn" data-key="${item._key}">+</button>` : ''}
-              ${isSetAddableItem(item) && hasSetOption(item) ? `<label class="form-check form-check-inline small mb-0"><input type="checkbox" class="form-check-input add-as-set-input" data-key="${item._key}" checked><span class="form-check-label">ชุด</span></label>` : ''}
+              ${isSetAddableItem(item) ? `<div class="card-add-controls"><input type="number" min="1" value="1" class="form-control form-control-sm add-qty-input" data-key="${item._key}"><button class="btn btn-dark btn-sm add-to-set-btn" data-key="${item._key}">+</button>${hasSetOption(item) ? `<label class="form-check form-check-inline card-set-toggle mb-0"><input type="checkbox" class="form-check-input add-as-set-input" data-key="${item._key}" checked><span class="form-check-label">ชุด</span></label>` : ''}</div>` : ''}
               ${bookingLineHtml('fixture', item.id)}
               ${bookLinkHtml('fixture', item.id)}
               ${stockPillHtml(item)}
