@@ -572,8 +572,8 @@ console.log('\n[20b] การ์ดไฟที่สร้างใหม่�
   const searchSrc = fs.readFileSync(path.join(ROOT, 'js/search.js'), 'utf8');
   const match = searchSrc.match(/function isSetAddableItem\(item\) \{[\s\S]*?\n\}/);
   const sandbox = { inferItemType: () => 'custom-category' };
-  vm.runInNewContext(`${match?.[0] || ''}; this.result = isSetAddableItem({ id: 901, _key: 'fixture-901', type: 'custom-category' });`, sandbox);
-  ok('fixture ใหม่ที่มีหมวด/type กำหนดเองแสดงทางเพิ่มเข้าชุด', sandbox.result === true);
+  vm.runInNewContext(`${match?.[0] || ''}; this.result = isSetAddableItem({ id: 901, brand: 'Godox', model: 'KNOWLED MS60R', source: 'fixture', type: 'custom-category' });`, sandbox);
+  ok('Godox KNOWLED MS60R ที่มีหมวด/type กำหนดเองยังเพิ่มเข้าชุดได้', sandbox.result === true);
 }
 
 console.log('\n[21] ลิงก์ "จอง" บนการ์ดอุปกรณ์ — ต้องพาไปฟอร์มพร้อมรายการ และไม่เปิด modal ไปด้วย');

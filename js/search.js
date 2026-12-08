@@ -459,7 +459,8 @@ function isSetAddableItem(item) {
       || type === "controller" || type === "power" || type === "accessory") return true;
   // รายการไฟที่เพิ่มใหม่อาจมี type/category_key ที่เป็นชื่อหมวดกำหนดเอง
   // ซึ่ง inferItemType() ไม่รู้จัก แต่ยังเป็นอุปกรณ์ในคลังที่ต้องเพิ่มเข้าชุดได้
-  return !!(item._key && /^fixture-/.test(String(item._key)));
+  return item.source === 'fixture' || item.source === 'accessory'
+    || !!(item._key && /^fixture-/.test(String(item._key)));
 }
 
 function hasWireless(item) {
