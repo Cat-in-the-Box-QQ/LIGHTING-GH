@@ -309,7 +309,7 @@ console.log('\n[C] accessories.html — แผงติ๊ก (ไทย)');
   ok('การ์ดอุปกรณ์เสริมแสดงภาพจากฟิลด์ image', cardCount() > 0
     && [...d.querySelectorAll('#accessoryGrid .accessory-card')].every((card) => !!card.querySelector('.accessory-card-image')
       && !!card.querySelector('.accessory-card-image').getAttribute('src')));
-  ok('ภาพการ์ดมีสไตล์จัดขนาดและ object-fit', /\.accessory-card-image\s*\{[^}]*object-fit:\s*contain/.test(fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8')));
+  ok('ภาพการ์ดมีสไตล์จัดขนาด ใช้พื้นหลังสีขาว และ object-fit', /\.accessory-card-image\s*\{[^}]*background:\s*#fff[^}]*object-fit:\s*contain/.test(fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8')));
 
   const stock = facetOptions(d, 'noStockRecord');
   ok('★ กลุ่ม "ข้อมูลไม่ครบ" นับของที่ยังไม่ระบุจำนวนได้จริง (70 จาก 72)',
@@ -484,7 +484,7 @@ console.log('\n[G] ติ๊กแล้วแผงต้องไม่ "ร�
   const accessoryPageJs = fs.readFileSync(path.join(ROOT, 'js/accessories.js'), 'utf8');
   ok('รายละเอียดไฟสร้างลิงก์ไปการ์ด accessories และใช้ compatibleWith แบบ ID เป็นหลัก', equipmentHtml.includes('a.compatibleWith.some((id) => Number(id) === fixtureId)') && equipmentHtml.includes('/accessories.html?item=${id}#accessory-card-${id}'));
   ok('หน้า accessories ไปยังการ์ดตาม id จาก URL', accessoryPageJs.includes("get('item')") && accessoryPageJs.includes('accessory-card-${Number(item.id)}') && accessoryPageJs.includes('scrollIntoView') && accessoryPageJs.includes('showDetail(requested.id)'));
-  ok('การ์ดอุปกรณ์เสริมมีลิงก์กลับไปการ์ด fixture ที่ใช้ด้วย', accessoryPageJs.includes('/equipment.html?fixture=${encodeURIComponent(item.id)}#fixture-card-${encodeURIComponent(item.id)}'));
+  ok('การ์ดอุปกรณ์เสริมมีลิงก์กลับไปการ์ด fixture ที่ใช้ด้วย', accessoryPageJs.includes('/fixture.html?id=${encodeURIComponent(item.id)}'));
   ok('หน้า equipment รองรับลิงก์ตรงไปยัง fixture card', equipmentHtml.includes("get('fixture')") && equipmentHtml.includes('fixture-card-${Number(fixtureTargetId)}') && equipmentHtml.includes('showDetail(target._key)'));
   }
 

@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function fixtureLinks(ids) {
     const linked = fixtureNames(ids);
     if (!linked.length) return 'ยังไม่ระบุ';
-    return linked.map((item) => `<a class="accessory-fixture-link" href="/equipment.html?fixture=${encodeURIComponent(item.id)}#fixture-card-${encodeURIComponent(item.id)}">${htmlEsc(`${item.brand} ${item.model}`)}</a>`).join(', ');
+    return linked.map((item) => `<a class="accessory-fixture-link" href="/fixture.html?id=${encodeURIComponent(item.id)}">${htmlEsc(`${item.brand} ${item.model}`)}</a>`).join(', ');
   }
 
   function adminUnlocked() {
