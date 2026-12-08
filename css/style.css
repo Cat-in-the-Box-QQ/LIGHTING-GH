@@ -250,6 +250,29 @@ img {
   min-height: 1.4rem;
 }
 
+.equipment-error-toast {
+  position: fixed;
+  z-index: 2000;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(92vw, 540px);
+  padding: .75rem 1.1rem;
+  border: 1px solid #b02a37;
+  border-radius: .5rem;
+  background: #dc3545;
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 .35rem 1rem rgba(0, 0, 0, .25);
+  animation: equipment-toast-in .16s ease-out;
+}
+
+@keyframes equipment-toast-in {
+  from { opacity: 0; transform: translate(-50%, -.4rem); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
 .qty-inline {
   width: 80px;
 }
