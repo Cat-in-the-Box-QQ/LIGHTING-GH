@@ -240,14 +240,20 @@ function escapeMarkup(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-function accessoryDetailLinks(names) {
+function accessoryDetailLinks(fixture) {
   const accessories = AccessoryStore.getAll();
-  return (names || []).map((name) => {
+  const fixtureId = Number(fixture?.id);
+  const names = Array.isArray(fixture?.accessories) ? fixture.accessories : [];
+  const linked = accessories.filter((a) => Array.isArray(a.compatibleWith)
+    && a.compatibleWith.some((id) => Number(id) === fixtureId));
+  // รองรับรายการเดิมที่เชื่อมด้วยชื่อ; ID-compatible เป็นตัวหลักและกันชื่อซ้ำ.
+  names.forEach((name) => {
     const match = accessories.find((a) => String(a.name || '').trim() === String(name || '').trim());
-    const label = escapeMarkup(name);
-    return match
-      ? `<li><a href="accessories.html?item=${encodeURIComponent(match.id)}">${label}</a></li>`
-      : `<li>${label}</li>`;
+    if (match && !linked.some((a) => Number(a.id) === Number(match.id))) linked.push(match);
+  });
+  return linked.map((item) => {
+    const id = Number(item.id);
+    return `<li><a href="accessories.html?item=${id}#accessory-card-${id}">${escapeMarkup(item.name || '')}</a></li>`;
   }).join('');
 }
 
@@ -510,7 +516,7 @@ function showDetail(key) {
           <div class="filter-panel mt-3">
             <h6 class="mb-2">อุปกรณ์เสริม</h6>
             ${Array.isArray(item.accessories) && item.accessories.length
-              ? `<ul class="mb-0 small">${accessoryDetailLinks(item.accessories)}</ul>`
+              ? `<ul class="mb-0 small">${accessoryDetailLinks(item)}</ul>`
               : `<div class="text-muted small">ไม่มีข้อมูลอุปกรณ์เสริม</div>`}
           </div>
           ${isAdminUnlocked() ? fixtureVerificationHtml(item.id) : ''}
@@ -589,7 +595,7 @@ function render() {
     } else {
       const crmxBadge = hasCrmx(item) ? `<span class="badge bg-warning text-dark">CRMX</span>` : '';
       col.innerHTML = `
-        <div class="fixture-card" role="button" data-key="${item._key}">
+        <div class="fixture-card" id="fixture-card-${Number(item.id)}" role="button" data-key="${item._key}">
           <img src="${item.image || ''}" alt="${item.model}" onerror="this.onerror=null;this.src='images/placeholder.svg'">
           <div class="card-body">
             <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
@@ -850,6 +856,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   render();
+  const fixtureTargetId = new URLSearchParams(location.search || '').get('fixture');
+  if (fixtureTargetId) {
+    const targetIndex = filtered.findIndex((item) => item.source === 'fixture' && Number(item.id) === Number(fixtureTargetId));
+    const pageSize = currentPageSize();
+    if (targetIndex >= 0 && pageSize) page = Math.floor(targetIndex / pageSize) + 1;
+    render();
+    requestAnimationFrame(() => {
+      const card = document.getElementById(`fixture-card-${Number(fixtureTargetId)}`);
+      if (!card) return;
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.add('equipment-card-target');
+      setTimeout(() => card.classList.remove('equipment-card-target'), 2200);
+    });
+  }
 });
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>

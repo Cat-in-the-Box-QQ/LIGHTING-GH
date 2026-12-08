@@ -118,10 +118,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function fixtureNames(ids) {
-    return ids
-      .map((id) => DB.getById(id))
-      .filter(Boolean)
-      .map((item) => `${item.brand} ${item.model}`);
+    return (ids || []).map((id) => DB.getById(id)).filter(Boolean);
+  }
+
+  function fixtureLinks(ids) {
+    const linked = fixtureNames(ids);
+    if (!linked.length) return 'ยังไม่ระบุ';
+    return linked.map((item) => `<a class="accessory-fixture-link" href="equipment.html?fixture=${encodeURIComponent(item.id)}#fixture-card-${encodeURIComponent(item.id)}">${htmlEsc(`${item.brand} ${item.model}`)}</a>`).join(', ');
   }
 
   function adminUnlocked() {
@@ -252,6 +255,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const item = AccessoryStore.getById(id);
     if (!item) return;
     const compatible = fixtureNames(item.compatibleWith || []);
+    const compatibleLinks = fixtureLinks(item.compatibleWith || []);
     document.getElementById('accessoryTitle').textContent = item.name;
     document.getElementById('accessoryBody').innerHTML = `
       <div class="spec-row"><span>แบรนด์</span><span>${item.brand || '-'}</span></div>
@@ -261,7 +265,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="filter-panel mt-3">
         <h6 class="mb-2">ใช้กับอุปกรณ์</h6>
         ${compatible.length
-          ? `<ul class="mb-0 small">${compatible.map((name) => `<li>${name}</li>`).join('')}</ul>`
+          ? `<ul class="mb-0 small">${compatibleLinks}</ul>`
           : `<div class="text-muted small">ยังไม่ระบุอุปกรณ์ที่ใช้ร่วมกัน</div>`}
       </div>`;
     renderAdminArea(id);
@@ -329,7 +333,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const pageItems = pageSize ? filtered.slice(start, start + pageSize) : filtered;
 
     pageItems.forEach((item) => {
-      const compatible = fixtureNames(item.compatibleWith || []);
+      const compatibleLinks = fixtureLinks(item.compatibleWith || []);
       const col = document.createElement('div');
       col.className = 'col-6 col-lg-4';
       // จำนวนที่มีไปโชว์เด่น ๆ ที่มุมขวาล่างแทนบรรทัดกลางการ์ด
@@ -339,7 +343,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const bookingLine = bookingLineHtml('accessory', item.id);
       const bookLink = bookLinkHtml('accessory', item.id);
       col.innerHTML = `
-        <div class="filter-panel h-100 accessory-card" role="button" data-id="${item.id}">
+        <div class="filter-panel h-100 accessory-card" id="accessory-card-${Number(item.id)}" role="button" data-id="${Number(item.id)}">
           <img class="accessory-card-image" src="${htmlEsc(accessoryImageSrc(item))}" alt="${htmlEsc(item.name || 'อุปกรณ์เสริม')}" loading="lazy" onerror="this.onerror=null;this.src='images/placeholder.svg'">
           <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
             <strong>${item.name}</strong>
@@ -351,7 +355,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="small text-muted mb-1">${item.brand || '-'}</div>
           <div class="d-flex flex-wrap gap-1 mb-2">${item.category ? badgesHtmlFromCommaList(item.category, 'badge-type', { short: true }) : ''}</div>
           ${stockPill || bookingLine ? '' : `<div class="small text-muted mb-2">ยังไม่ระบุจำนวน</div>`}
-          <div class="small"><strong>ใช้กับ:</strong> ${compatible.length ? compatible.join(', ') : 'ยังไม่ระบุ'}</div>
+          <div class="small"><strong>ใช้กับ:</strong> ${compatibleLinks}</div>
           ${adminUnlocked() ? `<div class="small text-danger mt-2">ผู้ดูแลระบบ: คลิกเพื่อแก้ไข / ซ่อน / ลบ</div>` : ''}
           ${stockPill ? `<div class="card-stock-row">${stockPill}</div>` : ''}
           ${bookingLine ? `<div class="card-booking-row">${bookingLine}</div>` : ''}
@@ -361,7 +365,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     listEl.querySelectorAll('.accessory-card').forEach((card) => {
-      card.addEventListener('click', () => showDetail(card.dataset.id));
+      card.addEventListener('click', (ev) => {
+        if (ev.target.closest('a')) return;
+        showDetail(card.dataset.id);
+      });
     });
 
     // ลิงก์ "จอง" ต้องไม่เปิด modal รายละเอียดของการ์ดไปด้วย
@@ -414,9 +421,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   render();
-  const openItem = new URLSearchParams(window.location.search || '').get('item');
-  if (openItem) {
-    const requested = AccessoryStore.getById(openItem);
-    if (requested) showDetail(requested.id);
+  const targetItemId = new URLSearchParams(window.location.search || '').get('item');
+  if (targetItemId) {
+    const requested = AccessoryStore.getById(targetItemId);
+    if (requested) {
+      const ordered = sortAccessories(visibleItems(accessories, adminUnlocked()));
+      const targetIndex = ordered.findIndex((item) => Number(item.id) === Number(requested.id));
+      const pageSize = currentPageSize();
+      if (targetIndex >= 0 && pageSize) page = Math.floor(targetIndex / pageSize) + 1;
+      render();
+      requestAnimationFrame(() => {
+        const card = document.getElementById(`accessory-card-${Number(requested.id)}`);
+        if (!card) return;
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('accessory-card-target');
+        setTimeout(() => card.classList.remove('accessory-card-target'), 2200);
+      });
+    }
   }
 });
