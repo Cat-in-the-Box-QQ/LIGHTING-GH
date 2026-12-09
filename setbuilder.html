@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<title>จัดชุดอุปกรณ์ - Gear Head</title>
+<title>รายการที่เลือก - Gear Head</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link href="css/style.css" rel="stylesheet">
@@ -16,7 +16,7 @@
       <a class="nav-link text-light" href="index.html">แดชบอร์ด</a>
       <a class="nav-link text-light" href="equipment.html">อุปกรณ์</a>
       <a class="nav-link text-light" href="accessories.html">อุปกรณ์เสริม</a>
-      <a class="nav-link text-light active" href="setbuilder.html">จัดชุดอุปกรณ์</a>
+      <a class="nav-link text-light active" href="setbuilder.html">รายการที่เลือก</a>
       <a class="nav-link text-light" href="inventory.html">สถานะสต็อก</a>
       <a class="nav-link text-light" href="booking.html">จองอุปกรณ์</a>
       <a class="nav-link text-light" href="admin.html">เข้าสู่ระบบ</a>
@@ -38,12 +38,12 @@
       <div class="filter-panel" id="cartPanelScreen">
         <div class="cart-header mb-3">
           <div>
-            <h5 class="mb-1">รายการอุปกรณ์ในชุดงาน</h5>
+            <h5 class="mb-1">รายการที่เลือก</h5>
             <div class="small text-muted">รายการอุปกรณ์ที่เลือกสำหรับงานนี้</div>
           </div>
           <div class="d-flex align-items-center gap-2">
             <div class="small text-muted" id="cartMetaText">0 รายการในชุด</div>
-            <button id="openAddModalBtn" class="btn btn-dark add-circle-btn print-hidden" type="button" title="เพิ่มอุปกรณ์">+</button>
+            <button id="openAddModalBtn" class="btn btn-dark add-circle-btn print-hidden" type="button" title="เพิ่มรายการที่เลือก">+</button>
           </div>
         </div>
 
@@ -55,7 +55,7 @@
 
     <div class="col-md-4 print-hidden">
       <div class="set-summary-box cart-summary-box">
-        <h5>สรุปชุดอุปกรณ์</h5>
+        <h5>สรุปรายการที่เลือก</h5>
         <div class="spec-row"><span>จำนวนรายการ</span><span id="sumCount">0</span></div>
         <div class="spec-row"><span>จำนวนชิ้นรวม</span><span id="sumQty">0</span></div>
         <div class="spec-row"><span>กำลังไฟที่กินรวม</span><span id="sumPower">0 W</span></div>
@@ -75,11 +75,11 @@
         <div class="spec-row"><span>กระแสไฟที่ต้องใช้</span><span id="sumCurrent">0 A</span></div>
         <hr>
         <div class="d-grid gap-2">
-          <button id="bookSetBtn" class="btn btn-dark w-100">จองชุดนี้</button>
+          <button id="bookSetBtn" class="btn btn-dark w-100">จองรายการที่เลือก</button>
           <button id="savePdfBtn" class="btn btn-outline-dark w-100">บันทึก / พิมพ์ PDF</button>
           <button id="clearSetBtn" class="btn btn-outline-danger w-100">ล้างชุดทั้งหมด</button>
         </div>
-        <div class="small text-muted mt-3">"จองชุดนี้" จะแตกชุดเป็นรายชิ้นแล้วพาไปหน้าปฏิทินจอง — ระบบไม่มี "ชุด" เป็นก้อนที่มีสต็อกของตัวเอง จึงต้องจองเป็นชิ้น ๆ เสมอ<br>ปุ่มพิมพ์ PDF: กดแล้วเลือก Save as PDF ในหน้าพิมพ์ได้ทันที</div>
+        <div class="small text-muted mt-3">"จองรายการที่เลือก" จะส่งอุปกรณ์ทุกชิ้นในรายการแล้วพาไปหน้าปฏิทินจอง — ระบบไม่มี "ชุด" เป็นก้อนที่มีสต็อกของตัวเอง จึงต้องจองเป็นชิ้น ๆ เสมอ<br>ปุ่มพิมพ์ PDF: กดแล้วเลือก Save as PDF ในหน้าพิมพ์ได้ทันที</div>
       </div>
     </div>
   </div>

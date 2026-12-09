@@ -19,6 +19,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     (window.ItemGroups ? window.ItemGroups.ready() : Promise.resolve(null))]);
 
   const accessories = AccessoryStore.getAll();
+  const openRepairsByFixture = new Map();
+  let repairReadError = '';
+  if (window.sb) {
+    const { data, error } = await window.sb.from('repair_records').select('fixture_id').neq('status', 'repaired');
+    if (error) repairReadError = error.message || String(error);
+    else (data || []).forEach((row) => {
+      const id = Number(row.fixture_id);
+      if (id > 0) openRepairsByFixture.set(id, (openRepairsByFixture.get(id) || 0) + 1);
+    });
+  } else repairReadError = 'Supabase client unavailable';
   const tomorrowBookedByKey = new Map();
   let tomorrowAvailabilityReady = false;
   let tomorrowAvailabilityError = '';
@@ -59,11 +69,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const booking = bookingOf(f);
     const reserved = booking ? booking.reserved : Number(f.reserved || 0);
     const inUse = booking ? booking.outCount : Number(f.inUse || 0);
+    const damaged = Number(openRepairsByFixture.get(Number(f.id)) || 0);
+    const netStock = Math.max(available - damaged, 0);
+    const bookingAlreadyExcludesRepairs = booking && booking.stock !== null && booking.stock !== undefined
+      && Number(booking.stock) === netStock;
     const remaining = (booking && booking.available !== null && booking.available !== undefined)
-      ? booking.available
-      : Math.max(available - reserved - inUse, 0);
+      ? Math.max(Number(booking.available) - (bookingAlreadyExcludesRepairs ? 0 : damaged), 0)
+      : Math.max(available - reserved - inUse - damaged, 0);
     const unknown = booking ? !!booking.stockUnknown : !String(f.stock || '').trim();
-    return { available, reserved, inUse, remaining, unknown };
+    return { available, reserved, inUse, damaged, remaining, unknown };
   }
 
   // สถานะหนึ่งค่าต่อแถว — ใช้ทั้งวาดตารางและนับในแผงกรอง
@@ -198,6 +212,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       bookingStatusEl.textContent = 'ยอดจองอ่านจากระบบจองจริง'
         + ` — วันนี้มีของติดจอง ${c.withBooking} รายการ`
         + (tomorrowAvailabilityReady ? ' · คอลัมน์ติดจองพรุ่งนี้เป็นยอดของวันถัดไป' : ' · ไม่สามารถอ่านยอดติดจองพรุ่งนี้ได้')
+        + (repairReadError ? ' · อ่านข้อมูลรายการซ่อมไม่ได้' : '')
         + (c.unknownStock ? ` · ยังมี ${c.unknownStock} รายการที่ไม่ระบุจำนวน (จองไม่ได้)` : '');
     } else {
       bookingStatusEl.className = 'small mb-3 text-warning';
@@ -223,7 +238,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!visibleRows.length) {
       // ต้องบอกตรง ๆ ว่าไม่เจอ — ปล่อยให้ตารางว่างทำให้ดูเหมือนหน้าพัง
       const tr = document.createElement('tr');
-      tr.innerHTML = '<td colspan="7"><div class="alert alert-warning mb-0">ไม่พบข้อมูลตามตัวกรองที่เลือก</div></td>';
+      tr.innerHTML = '<td colspan="8"><div class="alert alert-warning mb-0">ไม่พบข้อมูลตามตัวกรองที่เลือก</div></td>';
       tbody.appendChild(tr);
       return;
     }
@@ -246,6 +261,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         </td>
         <td>${n.available}</td>
         <td>${n.reserved}</td>
+        <td>${n.damaged}</td>
         <td>${tomorrowAvailabilityReady ? (tomorrowBookedByKey.get(`fixture:${f.id}`) || 0) : '—'}</td>
         <td class="fw-bold">${n.remaining}</td>
       `;
@@ -256,7 +272,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         detailTr.className = 'inventory-detail-row';
         detailTr.style.display = isOpen ? '' : 'none';
         detailTr.innerHTML = `
-          <td colspan="7">
+          <td colspan="8">
             <div class="inventory-accessory-box">
               <div class="small text-muted mb-2"><strong>Accessories ของ ${f.brand} ${f.model}</strong></div>
               <ul class="inventory-accessory-list mb-0">
