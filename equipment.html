@@ -16,7 +16,7 @@
       <a class="nav-link text-light" href="index.html">แดชบอร์ด</a>
       <a class="nav-link text-light active" href="equipment.html">อุปกรณ์</a>
       <a class="nav-link text-light" href="accessories.html">อุปกรณ์เสริม</a>
-      <a class="nav-link text-light" href="setbuilder.html">จัดชุดอุปกรณ์</a>
+      <a class="nav-link text-light" href="setbuilder.html">รายการที่เลือก</a>
       <a class="nav-link text-light" href="inventory.html">สถานะสต็อก</a>
       <a class="nav-link text-light" href="booking.html">จองอุปกรณ์</a>
       <a class="nav-link text-light" href="admin.html">เข้าสู่ระบบ</a>
@@ -303,7 +303,7 @@ function accessoryDetailLinks(fixture) {
 
 function fixtureBookLinkHtml(item) {
   const link = bookLinkHtml('fixture', item.id);
-  return link ? link.replace('data-book-link', `data-book-link data-fixture-bundle-book data-fixture-id="${Number(item.id)}"`) : '';
+  return link ? link.replace('class="book-link"', 'class="book-link equipment-card-book-link"').replace('data-book-link', `data-book-link data-fixture-bundle-book data-fixture-id="${Number(item.id)}"`) : '';
 }
 
 function remainingSetStock(item) {

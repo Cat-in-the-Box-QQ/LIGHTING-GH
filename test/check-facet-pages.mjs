@@ -231,7 +231,7 @@ console.log('\n[A] inventory.html — แผงติ๊ก + กลุ่ม "�
     d.getElementById('inventoryBody').textContent.slice(0, 80));
   ok('★ โหมดไทย: แถบเมนูเป็นไทยหมด (เดิมเขียนอังกฤษตายตัวจึงไม่ยอมเปลี่ยน)',
     JSON.stringify([...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()))
-      === JSON.stringify(['แดชบอร์ด', 'อุปกรณ์', 'อุปกรณ์เสริม', 'จัดชุดอุปกรณ์', 'สถานะสต็อก', 'จองอุปกรณ์', 'เข้าสู่ระบบ']),
+      === JSON.stringify(['แดชบอร์ด', 'อุปกรณ์', 'อุปกรณ์เสริม', 'รายการที่เลือก', 'สถานะสต็อก', 'จองอุปกรณ์', 'เข้าสู่ระบบ']),
     [...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()).join('/'));
   ok('★ ชื่อหน้าบนแท็บเป็นไทย', /สถานะสต็อก/.test(d.title), d.title);
 
@@ -283,7 +283,7 @@ console.log('\n[B] inventory.html — โหมดอังกฤษ');
   // ตอนนี้เขียนเป็นไทยแล้ว โหมดอังกฤษต้องได้คำอังกฤษกลับคืน และชื่อหน้าบนแท็บก็ต้องแปลตาม
   ok('★ แถบเมนูเป็นอังกฤษครบทุกป้าย (โหมดไทยจะได้ป้ายไทย)',
     JSON.stringify([...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()))
-      === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Set Builder', 'Inventory', 'Booking', 'Sign in']),
+      === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Selected items', 'Inventory', 'Booking', 'Sign in']),
     [...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()).join('/'));
   ok('★ ชื่อหน้าบนแท็บเบราว์เซอร์ (document.title) เป็นอังกฤษ',
     !THAI_RE.test(d.title) && /Gear Head/.test(d.title), d.title);
@@ -309,6 +309,9 @@ console.log('\n[C] accessories.html — แผงติ๊ก (ไทย)');
   ok('การ์ดอุปกรณ์เสริมแสดงภาพจากฟิลด์ image', cardCount() > 0
     && [...d.querySelectorAll('#accessoryGrid .accessory-card')].every((card) => !!card.querySelector('.accessory-card-image')
       && !!card.querySelector('.accessory-card-image').getAttribute('src')));
+  ok('การ์ดอุปกรณ์เสริมมีช่องจำนวนและปุ่ม + เพิ่มลงรายการที่เลือก', cardCount() > 0
+    && [...d.querySelectorAll('#accessoryGrid .accessory-card')].every((card) => !!card.querySelector('.accessory-add-qty')
+      && !!card.querySelector('.add-accessory-to-set-btn')));
   ok('ภาพการ์ดมีสไตล์จัดขนาด ใช้พื้นหลังสีขาว และ object-fit', /\.accessory-card-image\s*\{[^}]*background:\s*#fff[^}]*object-fit:\s*contain/.test(fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8')));
 
   const stock = facetOptions(d, 'noStockRecord');
@@ -378,7 +381,7 @@ console.log('\n[D] accessories.html — โหมดอังกฤษ');
   // ตอนนี้เขียนเป็นไทยแล้ว โหมดอังกฤษต้องได้คำอังกฤษกลับคืน และชื่อหน้าบนแท็บก็ต้องแปลตาม
   ok('★ แถบเมนูเป็นอังกฤษครบทุกป้าย (โหมดไทยจะได้ป้ายไทย)',
     JSON.stringify([...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()))
-      === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Set Builder', 'Inventory', 'Booking', 'Sign in']),
+      === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Selected items', 'Inventory', 'Booking', 'Sign in']),
     [...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()).join('/'));
   ok('★ ชื่อหน้าบนแท็บเบราว์เซอร์ (document.title) เป็นอังกฤษ',
     !THAI_RE.test(d.title) && /Gear Head/.test(d.title), d.title);
@@ -456,7 +459,7 @@ console.log('\n[F] setbuilder.html — โหมดอังกฤษ');
   // ตอนนี้เขียนเป็นไทยแล้ว โหมดอังกฤษต้องได้คำอังกฤษกลับคืน และชื่อหน้าบนแท็บก็ต้องแปลตาม
   ok('★ แถบเมนูเป็นอังกฤษครบทุกป้าย (โหมดไทยจะได้ป้ายไทย)',
     JSON.stringify([...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()))
-      === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Set Builder', 'Inventory', 'Booking', 'Sign in']),
+      === JSON.stringify(['Dashboard', 'Equipment', 'Accessories', 'Selected items', 'Inventory', 'Booking', 'Sign in']),
     [...d.querySelectorAll('.navbar .nav-link')].map((a) => a.textContent.trim()).join('/'));
   ok('★ ชื่อหน้าบนแท็บเบราว์เซอร์ (document.title) เป็นอังกฤษ',
     !THAI_RE.test(d.title) && /Gear Head/.test(d.title), d.title);

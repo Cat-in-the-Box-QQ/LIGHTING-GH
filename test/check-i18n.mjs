@@ -882,7 +882,7 @@ console.log('\n[24] ป้ายอังกฤษที่เขียนตา
     'Stock', 'Category', 'Brand', 'Hidden', 'Visible', 'Accessory', 'Accessories',
     'Fixtures', 'Fixture', 'Wireless', 'Beam Angle', 'White Light', 'Color Light',
     'IP Rating', 'Battery', 'Battery Capacity', 'Dimensions', 'Weight', 'Power',
-    'Status', 'Group', 'Dashboard', 'Equipment', 'Set Builder', 'Inventory',
+    'Status', 'Group', 'Dashboard', 'Equipment', 'Selected items', 'Inventory',
     'Booking', 'Sign in', 'Qty', 'Sources', 'Changes', 'Verification Status',
     'Reserved', 'In Use', 'Stock Note', 'Stock Count', 'Set Count', 'Units / Set',
     'PDF Page', 'Color Tag', 'Compatible Fixture IDs', 'Name', 'Image',

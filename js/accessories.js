@@ -376,6 +376,13 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="d-flex flex-wrap gap-1 mb-2">${item.category ? badgesHtmlFromCommaList(item.category, 'badge-type', { short: true }) : ''}</div>
           ${stockPill || bookingLine ? '' : `<div class="small text-muted mb-2">ยังไม่ระบุจำนวน</div>`}
           <div class="small"><strong>ใช้กับ:</strong> ${compatibleLinks}</div>
+          <div class="card-add-row accessory-add-row">
+            <div class="card-add-controls">
+              <input type="number" min="1" max="${Math.max(0, getStockCount(item) - Number(readCurrentSet().find((entry) => String(entry.id) === `a${item.id}`)?.qty || 0))}" value="1" class="form-control form-control-sm accessory-add-qty" data-id="${Number(item.id)}" aria-label="จำนวนที่เพิ่ม">
+              <button type="button" class="btn btn-dark btn-sm add-accessory-to-set-btn" data-id="${Number(item.id)}" aria-label="เพิ่มลงรายการที่เลือก">+</button>
+              ${hasSetOption(item) ? `<label class="form-check form-check-inline card-set-toggle mb-0"><input type="checkbox" class="form-check-input accessory-add-as-set" data-id="${Number(item.id)}" checked><span class="form-check-label">ชุด</span></label>` : ''}
+            </div>
+          </div>
           ${adminUnlocked() ? `<div class="small text-danger mt-2">ผู้ดูแลระบบ: คลิกเพื่อแก้ไข / ซ่อน / ลบ</div>` : ''}
           ${stockPill ? `<div class="card-stock-row">${stockPill}</div>` : ''}
           ${bookingLine ? `<div class="card-booking-row">${bookingLine}</div>` : ''}
@@ -386,8 +393,64 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     listEl.querySelectorAll('.accessory-card').forEach((card) => {
       card.addEventListener('click', (ev) => {
-        if (ev.target.closest('a')) return;
+        if (ev.target.closest('a, button, input, label')) return;
         showDetail(card.dataset.id);
+      });
+    });
+
+    listEl.querySelectorAll('.accessory-add-as-set').forEach((toggle) => {
+      toggle.addEventListener('click', (event) => event.stopPropagation());
+      toggle.addEventListener('change', (event) => {
+        event.stopPropagation();
+        const card = toggle.closest('.accessory-card');
+        const input = card?.querySelector('.accessory-add-qty');
+        const item = AccessoryStore.getById(toggle.dataset.id);
+        if (!input || !item) return;
+        const already = Number(readCurrentSet().find((entry) => String(entry.id) === `a${item.id}`)?.qty || 0);
+        const units = getUnitsPerSet(item) || 1;
+        const remaining = Math.max(getStockCount(item) - already, 0);
+        const max = toggle.checked ? Math.floor(remaining / units) : remaining;
+        input.max = String(max);
+        if (Number(input.value) > max) input.value = String(max);
+      });
+    });
+
+    listEl.querySelectorAll('.accessory-add-qty').forEach((input) => {
+      input.addEventListener('click', (event) => event.stopPropagation());
+      input.addEventListener('input', (event) => {
+        event.stopPropagation();
+        if (input.value === '') return;
+        const item = AccessoryStore.getById(input.dataset.id);
+        const asSet = input.closest('.accessory-card')?.querySelector('.accessory-add-as-set')?.checked === true;
+        const already = Number(readCurrentSet().find((entry) => String(entry.id) === `a${item.id}`)?.qty || 0);
+        const remaining = Math.max(getStockCount(item) - already, 0);
+        const max = asSet ? Math.floor(remaining / (getUnitsPerSet(item) || 1)) : remaining;
+        if (Number(input.value) > max) {
+          input.value = String(max);
+          flashStatus('เกินจำนวนคงเหลือ', false);
+        }
+      });
+    });
+
+    listEl.querySelectorAll('.add-accessory-to-set-btn').forEach((button) => {
+      button.addEventListener('click', async (event) => {
+        event.stopPropagation();
+        const item = AccessoryStore.getById(button.dataset.id);
+        const card = button.closest('.accessory-card');
+        const input = card?.querySelector('.accessory-add-qty');
+        if (!item || !input) return;
+        const asSet = card.querySelector('.accessory-add-as-set')?.checked === true;
+        const requested = Math.max(Number(input.value) || 1, 1);
+        const already = Number(readCurrentSet().find((entry) => String(entry.id) === `a${item.id}`)?.qty || 0);
+        const remaining = Math.max(getStockCount(item) - already, 0);
+        const max = asSet ? Math.floor(remaining / (getUnitsPerSet(item) || 1)) : remaining;
+        if (requested > max) {
+          input.value = String(max);
+          flashStatus('เกินจำนวนคงเหลือ', false);
+          return;
+        }
+        const quantity = asSet ? requested * (getUnitsPerSet(item) || 1) : requested;
+        await addAccessoryToSet(item.id, quantity);
       });
     });
 
