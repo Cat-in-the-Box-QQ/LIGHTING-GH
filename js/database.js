@@ -53,6 +53,7 @@ const DB = (function () {
     ['image', 'image'],
     ['pdfPage', 'pdf_page'],
     ['accessories', 'accessories'],
+    ['accessorySetContents', 'accessory_set_contents'],
     ['compatibleText', 'compatible_text'],
     ['hidden', 'hidden'],
     ['reserved', 'reserved'],
@@ -86,6 +87,18 @@ const DB = (function () {
   }
 
   // ============================ helpers ร่วม ============================
+  function normalizeAccessorySetContents(value) {
+    let contents = value;
+    if (typeof contents === 'string') {
+      try { contents = JSON.parse(contents); } catch (error) { contents = []; }
+    }
+    if (!Array.isArray(contents)) return [];
+    return contents.map((row) => ({
+      accessoryId: Number(row?.accessoryId ?? row?.accessory_id ?? row?.id),
+      quantity: Math.max(1, Math.trunc(Number(row?.quantity ?? row?.qty) || 1)),
+    })).filter((row) => Number.isFinite(row.accessoryId) && row.accessoryId > 0);
+  }
+
   function normalizeAccessories(value) {
     if (Array.isArray(value)) return value.map((x) => String(x ?? '').trim()).filter(Boolean);
     if (typeof value !== 'string') return [];
@@ -298,10 +311,12 @@ const DB = (function () {
     item.reserved = Number(item.reserved || 0);
     item.inUse = Number(item.inUse || 0);
     item.accessories = normalizeAccessories(item.accessories);
+    item.accessorySetContents = normalizeAccessorySetContents(item.accessorySetContents);
     return finalize(item);
   }
 
   function finalize(item) {
+    item.accessorySetContents = normalizeAccessorySetContents(item.accessorySetContents);
     const linked = compatMap.get(Number(item.id)) || [];
     const merged = [...new Set([...normalizeAccessories(item.accessories), ...linked])];
     item.accessories = merged;

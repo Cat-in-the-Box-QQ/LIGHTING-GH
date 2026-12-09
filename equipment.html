@@ -244,6 +244,8 @@ function buildAccessoryItems(accessories) {
       ip: null,
       battery: null,
       stock: item.stock || null,
+      unitsPerSet: item.unitsPerSet || null,
+      stockNote: item.stockNote || null,
       stockCount: item.stock ? getStockCount(item) : 0,
       stockNote: null,
       dimensions: null,
@@ -269,21 +271,39 @@ function escapeMarkup(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-function accessoryDetailLinks(fixture) {
+function fixtureAccessoryRows(fixture) {
   const accessories = AccessoryStore.getAll();
   const fixtureId = Number(fixture?.id);
   const names = Array.isArray(fixture?.accessories) ? fixture.accessories : [];
   const linked = accessories.filter((a) => Array.isArray(a.compatibleWith)
     && a.compatibleWith.some((id) => Number(id) === fixtureId));
-  // รองรับรายการเดิมที่เชื่อมด้วยชื่อ; ID-compatible เป็นตัวหลักและกันชื่อซ้ำ.
   names.forEach((name) => {
-    const match = accessories.find((a) => String(a.name || '').trim() === String(name || '').trim());
+    const match = accessories.find((a) => String(a.name || '').trim().toLowerCase() === String(name || '').trim().toLowerCase());
     if (match && !linked.some((a) => Number(a.id) === Number(match.id))) linked.push(match);
+    else if (!match && !linked.some((a) => String(a.name || '').trim().toLowerCase() === String(name || '').trim().toLowerCase())) {
+      linked.push({ id: null, name: String(name || ''), unitsPerSet: null });
+    }
   });
   return linked.map((item) => {
+    const saved = (fixture?.accessorySetContents || []).find((row) => Number(row.accessoryId) === Number(item.id));
+    return { ...item, quantity: Math.max(1, Number(saved?.quantity) || Number(item.unitsPerSet) || 1) };
+  });
+}
+
+function accessoryDetailLinks(fixture) {
+  return fixtureAccessoryRows(fixture).map((item) => {
     const id = Number(item.id);
-    return `<li><a href="/accessories.html?item=${id}#accessory-card-${id}">${escapeMarkup(item.name || '')}</a></li>`;
+    const label = id ? `<a href="/accessories.html?item=${id}#accessory-card-${id}">${escapeMarkup(item.name || '')}</a>` : escapeMarkup(item.name || '');
+    const count = isAdminUnlocked() && id
+      ? `<input type="number" min="1" step="1" class="form-control form-control-sm fixture-bundle-qty" data-accessory-id="${id}" value="${item.quantity}" aria-label="จำนวน ${escapeMarkup(item.name)} ในชุด">`
+      : `${item.quantity} ตัว/ชุด`;
+    return `<li class="d-flex align-items-center justify-content-between gap-2"><span>${label}</span><span class="d-inline-flex align-items-center gap-1"><span class="text-muted small">ตัว/ชุด</span>${count}</span></li>`;
   }).join('');
+}
+
+function fixtureBookLinkHtml(item) {
+  const link = bookLinkHtml('fixture', item.id);
+  return link ? link.replace('data-book-link', `data-book-link data-fixture-bundle-book data-fixture-id="${Number(item.id)}"`) : '';
 }
 
 function remainingSetStock(item) {
@@ -320,7 +340,13 @@ function addToSet(item, qty = 1) {
     return false;
   }
   addFixtureToCurrentSet(key, safeQty);
-  flashStatus(`เพิ่ม ${item.brand || item.name || ''} ${item.model || ''} จำนวน ${safeQty} เข้าชุดแล้ว`);
+  if (item.source === 'fixture') {
+    fixtureAccessoryRows(item).forEach((accessory) => {
+      if (!Number(accessory.id)) return;
+      addFixtureToCurrentSet(`a${accessory.id}`, Number(accessory.quantity) * safeQty);
+    });
+  }
+  flashStatus(`เพิ่ม ${item.brand || item.name || ''} ${item.model || ''} จำนวน ${safeQty} เข้าชุด${item.source === 'fixture' ? ' พร้อมอุปกรณ์ในชุด' : ''}แล้ว`);
   return true;
 }
 
@@ -561,6 +587,12 @@ function showDetail(key) {
       <div class="row g-3">
         <div class="col-md-5">
           <img src="${item.image || ''}" class="img-fluid rounded" alt="${item.model}" onerror="this.onerror=null;this.src='images/placeholder.svg'">
+          <div class="filter-panel mt-3">
+            <h6 class="mb-2">อุปกรณ์ในชุด</h6>
+            ${Array.isArray(item.accessories) && item.accessories.length
+              ? `<ul class="mb-0 small">${accessoryDetailLinks(item)}</ul>`
+              : `<div class="text-muted small">ไม่มีข้อมูลอุปกรณ์ในชุด</div>`}
+          </div>
         </div>
         <div class="col-md-7">
           <div class="spec-row"><span>รหัส (ID) / หมวดหมู่</span><span data-i18n-skip>#${item.id} · ${itemTypeLabel(item)}</span></div>
@@ -578,18 +610,28 @@ function showDetail(key) {
           ${specRowHtml('แบตเตอรี่', batteryStatusText(item), isAdminUnlocked() ? item.id : null, 'battery')}
           <div class="spec-row"><span>ค่า IP (กันน้ำ/ฝุ่น)</span><span>${tagDetailHtml(item.ip)}</span></div>
           <div class="spec-row"><span>จำนวนในคลัง</span><span>${stockCount}${item.stockNote ? ` · ${item.stockNote}` : ''}</span></div>
-          <div class="filter-panel mt-3">
-            <h6 class="mb-2">อุปกรณ์เสริม</h6>
-            ${Array.isArray(item.accessories) && item.accessories.length
-              ? `<ul class="mb-0 small">${accessoryDetailLinks(item)}</ul>`
-              : `<div class="text-muted small">ไม่มีข้อมูลอุปกรณ์เสริม</div>`}
-          </div>
           ${isAdminUnlocked() ? fixtureVerificationHtml(item.id) : ''}
         </div>
       </div>`;
   }
 
   if (item.source === 'fixture') {
+    document.querySelectorAll('#detailBody .fixture-bundle-qty').forEach((input) => {
+      input.addEventListener('click', (event) => event.stopPropagation());
+      input.addEventListener('change', async () => {
+        const accessoryId = Number(input.dataset.accessoryId);
+        const quantity = Math.max(1, Math.trunc(Number(input.value) || 1));
+        const contents = [...(item.accessorySetContents || []).filter((row) => Number(row.accessoryId) !== accessoryId), { accessoryId, quantity }];
+        try {
+          await DB.update(item.id, { accessorySetContents: contents });
+          await reloadCatalogData();
+          showDetail(`fixture-${item.id}`);
+          flashStatus('บันทึกจำนวนอุปกรณ์ในชุดแล้ว');
+        } catch (error) {
+          flashStatus(describeSaveError(error), false);
+        }
+      });
+    });
     document.querySelectorAll('#detailBody a[href*="/accessories.html?item="]').forEach((link) => {
       link.addEventListener('click', (event) => {
         event.preventDefault();
@@ -708,7 +750,7 @@ function render() {
             <div class="card-add-row">
               ${isSetAddableItem(item) ? `<div class="card-add-controls"><input type="number" min="1" max="${maxAddQuantity(item, hasSetOption(item))}" value="1" class="form-control form-control-sm add-qty-input" data-key="${item._key}"><button class="btn btn-dark btn-sm add-to-set-btn" data-key="${item._key}">+</button>${hasSetOption(item) ? `<label class="form-check form-check-inline card-set-toggle mb-0"><input type="checkbox" class="form-check-input add-as-set-input" data-key="${item._key}" checked><span class="form-check-label">ชุด</span></label>` : ''}</div>` : ''}
               ${bookingLineHtml('fixture', item.id)}
-              ${bookLinkHtml('fixture', item.id)}
+              ${fixtureBookLinkHtml(item)}
               ${stockPillHtml(item)}
             </div>
           </div>
@@ -720,6 +762,28 @@ function render() {
 
   // ลิงก์ "จอง" บนการ์ดต้องไม่เปิด modal รายละเอียดของการ์ดไปด้วย
   bindBookLinks(grid);
+  grid.querySelectorAll('.fixture-bundle-book').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      const card = link.closest('.fixture-card');
+      const item = getItemByKey(`fixture-${Number(link.dataset.fixtureId)}`);
+      const qtyInput = card?.querySelector('.add-qty-input');
+      const asSet = card?.querySelector('.add-as-set-input')?.checked === true;
+      const requested = Math.max(Number(qtyInput?.value) || 1, 1);
+      const maxAllowed = maxAddQuantity(item, asSet);
+      if (requested > maxAllowed) {
+        if (qtyInput) qtyInput.value = String(maxAllowed);
+        flashStatus(`เกินจำนวนที่มี สูงสุด ${maxAllowed}${asSet ? ' ชุด' : ' ชิ้น'}`, false);
+        return;
+      }
+      const fixtureQty = asSet && getUnitsPerSet(item) ? requested * getUnitsPerSet(item) : requested;
+      const tokens = [`fixture-${item.id}*${fixtureQty}`];
+      fixtureAccessoryRows(item).forEach((accessory) => {
+        if (Number(accessory.id)) tokens.push(`accessory-${accessory.id}*${Number(accessory.quantity) * fixtureQty}`);
+      });
+      location.href = `booking.html?book=${encodeURIComponent(tokens.join(','))}`;
+    });
+  });
 
   grid.querySelectorAll('.add-to-set-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {

@@ -29,10 +29,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   // แถวที่ส่งเข้าตัวกรอง: แนบชื่อรุ่นที่ใช้ด้วยกันไว้ให้ค้นเจอด้วย
   // (เดิมค้นได้จากชื่อ fixture ในช่องค้น แต่ตัวกรองไม่รู้ว่าของชิ้นนั้นใช้กับอะไร)
   function facetRows() {
-    return visibleItems(accessories, adminUnlocked()).map((item) => ({
-      ...item,
-      _compatibleText: fixtureNames(item.compatibleWith || []).join(' '),
-    }));
+    const fixtures = DB.getAll().filter((fixture) => inferItemType(fixture) !== 'accessory');
+    return visibleItems(accessories, adminUnlocked()).map((item) => {
+      const linkedById = fixtureNames(item.compatibleWith || []);
+      const itemName = String(item.name || '').trim().toLowerCase();
+      const linkedByLegacyName = fixtures.filter((fixture) => Array.isArray(fixture.accessories)
+        && fixture.accessories.some((name) => String(name || '').trim().toLowerCase() === itemName));
+      const linked = [...new Map([...linkedById, ...linkedByLegacyName].map((fixture) => [Number(fixture.id), fixture])).values()];
+      return {
+        ...item,
+        _compatibleText: linked.map((fixture) => `${fixture.brand || ''} ${fixture.model || ''}`.trim()).join(' '),
+      };
+    });
   }
 
   function facetSpec() {
@@ -266,7 +274,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="spec-row"><span>แบรนด์</span><span>${htmlEsc(item.brand || '-')}</span></div>
       <div class="spec-row"><span>ประเภท</span><span>${item.category ? badgesHtmlFromCommaList(item.category) : '-'}</span></div>
       <div class="spec-row"><span>สถานะ</span><span>${item.hidden ? 'ถูกซ่อน' : 'แสดง'}</span></div>
-      <div class="spec-row"><span>จำนวนในคลัง</span><span>${item.stock || '-'}</span></div>
+      <div class="spec-row"><span>จำนวนในคลัง</span><span>${htmlEsc(item.stock || '-')}</span></div>
+      ${hasSetOption(item) ? `<div class="spec-row"><span>จำนวนต่อชุด</span><span>${getUnitsPerSet(item)} ชิ้น</span></div>` : ''}
+      ${item.stockNote ? `<div class="spec-row"><span>หมายเหตุ</span><span>${htmlEsc(item.stockNote)}</span></div>` : ''}
       <div class="filter-panel mt-3">
         <h6 class="mb-2">ใช้กับอุปกรณ์</h6>
         ${compatible.length
@@ -307,7 +317,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ช่องค้นต้องเจอชื่อรุ่นที่ใช้ด้วยกันด้วย (เช่นค้น "600d" แล้วเจอสายที่ต่อกับโคมรุ่นนั้น)
     // filterFixtures() อ่าน f.compatibleText อยู่แล้ว จึงแนบค่าที่คำนวณไว้เข้าไปให้
     const q = (facet ? facet.raw().q : (searchEl.value || '')).trim();
-    let filtered = filterFixtures(facetRows(), filtersFromFacetState(facet ? facet.raw() : null, { includeHidden: true }))
+    const filters = filtersFromFacetState(facet ? facet.raw() : null, { includeHidden: true });
+    // Defer q filtering to the full text below so linked fixture names are included too.
+    filters.q = '';
+    let filtered = filterFixtures(facetRows(), filters)
       .filter((item) => {
         if (!q) return true;
         const hay = `${item.name} ${item.brand || ''} ${item.category || ''} ${item._compatibleText || ''}`.toLowerCase();

@@ -46,8 +46,9 @@ create table if not exists public.fixtures (
   image              text,
   pdf_page           bigint,
   -- text[] อ่านง่ายสุดใน Supabase; โค้ดรองรับทั้ง array, jsonb และ text ธรรมดา
-  accessories        text[] default '{}',
-  compatible_text    text,
+  accessories       text[] default '{}',
+  accessory_set_contents jsonb default '[]'::jsonb,
+  compatible_text   text,
   hidden             boolean default false,
   reserved           numeric default 0,
   in_use             numeric default 0,
@@ -83,6 +84,7 @@ alter table public.fixtures add column if not exists dimensions         text;
 alter table public.fixtures add column if not exists image              text;
 alter table public.fixtures add column if not exists pdf_page           bigint;
 alter table public.fixtures add column if not exists accessories        text[] default '{}';
+alter table public.fixtures add column if not exists accessory_set_contents jsonb default '[]'::jsonb;
 alter table public.fixtures add column if not exists compatible_text    text;
 alter table public.fixtures add column if not exists hidden             boolean default false;
 alter table public.fixtures add column if not exists reserved           numeric default 0;
@@ -100,6 +102,8 @@ create table if not exists public.accessories (
   brand          text,
   category       text,
   stock          text,
+  units_per_set  bigint,
+  stock_note     text,
   image          text,
   pdf_page       bigint,
   -- เก็บ id ของ fixture ที่ใช้ร่วมกันได้
@@ -112,6 +116,8 @@ alter table public.accessories add column if not exists name            text;
 alter table public.accessories add column if not exists brand           text;
 alter table public.accessories add column if not exists category        text;
 alter table public.accessories add column if not exists stock           text;
+alter table public.accessories add column if not exists units_per_set   bigint;
+alter table public.accessories add column if not exists stock_note      text;
 alter table public.accessories add column if not exists image           text;
 alter table public.accessories add column if not exists pdf_page        bigint;
 alter table public.accessories add column if not exists compatible_with bigint[] default '{}';
