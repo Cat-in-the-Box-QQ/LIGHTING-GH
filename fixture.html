@@ -90,14 +90,39 @@ document.addEventListener("DOMContentLoaded", async () => {
   const stockLine = f.stockNote ? `${stockCount} Pieces · ${f.stockNote}` : `${stockCount} Pieces`;
   const canBuild = isSetAddableItem(f);
   const colorBadgeClass = colorTagClass(f);
+  const accessoryNames = Array.isArray(f.accessories) ? f.accessories : [];
+  const linkedAccessories = AccessoryStore.getAll().filter((accessory) =>
+    (accessory.compatibleWith || []).some((fixtureId) => Number(fixtureId) === Number(f.id))
+    || accessoryNames.some((name) => String(name).trim().toLowerCase() === String(accessory.name || '').trim().toLowerCase()));
+  const setAccessories = [...new Map(linkedAccessories.map((accessory) => [Number(accessory.id), accessory])).values()];
+  accessoryNames.forEach((name) => {
+    if (!setAccessories.some((accessory) => String(accessory.name || '').trim().toLowerCase() === String(name || '').trim().toLowerCase())) {
+      setAccessories.push({ name, unitsPerSet: null });
+    }
+  });
+  const setAccessoryList = setAccessories.length
+    ? `<ul class="small mb-0">${setAccessories.map((accessory) => {
+      const name = String(accessory.name || '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+      const saved = (f.accessorySetContents || []).find((row) => Number(row.accessoryId) === Number(accessory.id));
+      const quantity = Number(saved?.quantity) || Number(accessory.unitsPerSet) || 1;
+      const quantityControl = isAdminUnlocked() && Number(accessory.id)
+        ? `<input type="number" min="0" step="1" class="form-control form-control-sm fixture-bundle-qty" data-accessory-id="${Number(accessory.id)}" value="${quantity}" aria-label="จำนวน ${name} ในชุด">`
+        : `${quantity} ตัว/ชุด`;
+      return `<li class="d-flex align-items-center justify-content-between gap-2"><span>${name}</span><span class="d-inline-flex align-items-center gap-1"><span class="text-muted small">ตัว/ชุด</span>${quantityControl}</span></li>`;
+    }).join('')}</ul>`
+    : '<div class="small text-muted">ไม่มีข้อมูลอุปกรณ์ในชุด</div>';
 
   el.innerHTML = `
-    <a href="equipment.html" class="btn btn-sm btn-outline-secondary mb-3">&larr; กลับไปหน้ารายการ</a>
+    <a href="equipment.html" class="btn btn-sm btn-outline-secondary mb-3 fixture-back-link">&larr; กลับไปหน้ารายการ</a>
     <div id="detailStatus" class="small text-success inline-status mb-2"></div>
     <div class="row g-3">
       <div class="col-md-5">
         <div class="filter-panel h-100">
           <img src="${f.image || ''}" class="img-fluid rounded shadow-sm mb-3" alt="${f.model}" onerror="this.onerror=null;this.src='images/placeholder.svg'">
+          <div class="filter-panel mb-3">
+            <h6 class="mb-2">อุปกรณ์ในชุด</h6>
+            ${setAccessoryList}
+          </div>
           <div class="d-flex gap-2 flex-wrap mb-3 align-items-center">
             ${canBuild ? `<input type="number" min="1" value="1" id="detailQtyInput" class="form-control form-control-sm qty-inline">` : ''}
             ${canBuild ? `<button id="addToSetBtn" class="btn btn-dark btn-sm">+</button>` : ''}
@@ -134,22 +159,55 @@ document.addEventListener("DOMContentLoaded", async () => {
         ${specRowHtml('แบตเตอรี่', batteryStatusText(f), isAdminUnlocked() ? f.id : null, 'battery')}
         <div class="spec-row"><span>ค่า IP (กันน้ำ/ฝุ่น)</span><span>${tagDetailHtml(f.ip)}</span></div>
 
-        <div class="filter-panel mt-3">
-          <h5 class="mb-2">อุปกรณ์เสริม</h5>
-          ${Array.isArray(f.accessories) && f.accessories.length
-            ? `<ul class="mb-0 small">${f.accessories.map((item) => `<li>${item}</li>`).join('')}</ul>`
-            : `<div class="text-muted small">ไม่มีข้อมูลอุปกรณ์เสริม</div>`}
-        </div>
-
         <div id="fixtureVerificationMount">${isAdminUnlocked() ? fixtureVerificationHtml(f.id) : ''}</div>
       </div>
     </div>`;
+
+  el.querySelectorAll('.fixture-bundle-qty').forEach((input) => {
+    input.addEventListener('change', async () => {
+      const accessoryId = Number(input.dataset.accessoryId);
+      const quantity = Math.max(1, Math.trunc(Number(input.value) || 1));
+      input.value = String(quantity);
+      const contents = [...(f.accessorySetContents || []).filter((row) => Number(row.accessoryId) !== accessoryId), { accessoryId, quantity }];
+      try {
+        await DB.update(f.id, { accessorySetContents: contents });
+        f.accessorySetContents = contents;
+        document.getElementById('detailStatus').textContent = 'บันทึกจำนวนอุปกรณ์ในชุดแล้ว';
+      } catch (error) {
+        document.getElementById('detailStatus').textContent = describeSaveError(error);
+        document.getElementById('detailStatus').className = 'small text-danger inline-status mb-2';
+      }
+    });
+  });
+
+  const backLink = el.querySelector('.fixture-back-link');
+  if (backLink) {
+    backLink.addEventListener('click', (event) => {
+      const referrer = document.referrer;
+      let cameFromSameSite = false;
+      try { cameFromSameSite = !!referrer && new URL(referrer).origin === location.origin; } catch (error) { /* fallback link below */ }
+      if (cameFromSameSite && history.length > 1) {
+        event.preventDefault();
+        history.back();
+      }
+    });
+  }
+
+  function addFixtureBundleToCurrentSet(quantity) {
+    addFixtureToCurrentSet(f.id, quantity);
+    setAccessories.forEach((accessory) => {
+      if (!Number(accessory.id)) return;
+      const saved = (f.accessorySetContents || []).find((row) => Number(row.accessoryId) === Number(accessory.id));
+      const perFixture = Math.max(1, Number(saved?.quantity) || Number(accessory.unitsPerSet) || 1);
+      addFixtureToCurrentSet(`a${accessory.id}`, perFixture * quantity);
+    });
+  }
 
   const addBtn = document.getElementById('addToSetBtn');
   if (addBtn) {
     addBtn.addEventListener('click', () => {
       const qty = Math.max(Number(document.getElementById('detailQtyInput')?.value) || 1, 1);
-      addFixtureToCurrentSet(f.id, qty);
+      addFixtureBundleToCurrentSet(qty);
       const status = document.getElementById('detailStatus');
       status.textContent = `เพิ่ม ${f.brand} ${f.model} จำนวน ${qty} เข้าชุดแล้ว`;
       flashAddSuccess(addBtn);
@@ -162,7 +220,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     addSetBtn.addEventListener('click', () => {
       const setUnits = getUnitsPerSet(f) || 1;
       const setCount = Math.max(Number(document.getElementById('detailQtyInput')?.value) || 1, 1);
-      addFixtureToCurrentSet(f.id, setUnits * setCount);
+      addFixtureBundleToCurrentSet(setUnits * setCount);
       const status = document.getElementById('detailStatus');
       status.textContent = `เพิ่ม ${f.brand} ${f.model} จำนวน ${setCount} ชุด (${setUnits * setCount} ชิ้น) แล้ว`;
       flashAddSuccess(addSetBtn);

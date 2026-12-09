@@ -345,6 +345,14 @@ console.log('\n[C] accessories.html — แผงติ๊ก (ไทย)');
   await settle(600);
   ok('★ ค้นชื่อ accessory ได้', /พบ \d+ จาก 72 รายการ/.test(d.getElementById('accessoryResult').textContent),
     d.getElementById('accessoryResult').textContent);
+  si.value = 'Aladdin Bi-Flex 1';
+  si.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await settle(600);
+  const fixtureAccessoryCards = [...d.querySelectorAll('#accessoryGrid .accessory-card')];
+  ok('ค้นชื่อไฟแล้วแสดงอุปกรณ์เสริมที่ผูกกับไฟนั้นครบ', fixtureAccessoryCards.length === 5
+    && ['200W Dimmer Unit', 'Metal Frame', 'Diffuser', '2 m Extension Cable', '5 m Extension Cable']
+      .every((name) => fixtureAccessoryCards.some((card) => card.textContent.includes(name))),
+    `${fixtureAccessoryCards.length} รายการ · ${d.getElementById('accessoryResult').textContent}`);
   w.close();
 }
 

@@ -37,8 +37,10 @@ function accessoryEditorHtml(accessory = {}, formId = 'accessoryEditorForm', opt
           <div class="col-md-6"><label class="form-label small mb-0">แบรนด์ (brand)</label><input class="form-control" name="brand" value="${editorEscape(accessory.brand)}"></div>
           ${acCatFieldHtml(accessory.categoryKey)}
           <div class="col-md-4"><label class="form-label small mb-0">จำนวนในคลัง (stock)</label><input class="form-control" name="stock" value="${editorEscape(accessory.stock)}"></div>
+          <div class="col-md-4"><label class="form-label small mb-0">จำนวนต่อชุด (unitsPerSet)</label><input type="number" min="1" step="1" class="form-control" name="unitsPerSet" value="${editorEscape(accessory.unitsPerSet ?? '')}" placeholder="เช่น 4"></div>
           <div class="col-md-4"><label class="form-label small mb-0">หน้าในไฟล์ PDF (pdfPage)</label><input type="number" class="form-control" name="pdfPage" value="${editorEscape(accessory.pdfPage ?? '')}"></div>
           <div class="col-md-12"><label class="form-label small mb-0">รหัสอุปกรณ์ที่ใช้ร่วมกัน (compatibleWith)</label><input class="form-control" name="compatibleWith" value="${editorEscape(compatible)}"><div class="small text-muted mt-1">ใส่รหัสของอุปกรณ์ คั่นด้วยจุลภาค เช่น 28,29,30</div></div>
+          <div class="col-md-12"><label class="form-label small mb-0">หมายเหตุ (stockNote)</label><textarea class="form-control" name="stockNote" rows="2" placeholder="หมายเหตุเพิ่มเติมเกี่ยวกับจำนวนหรือการจัดชุด">${editorEscape(accessory.stockNote || '')}</textarea></div>
           <div class="col-md-12"><label class="form-label small mb-0">รูป (image)</label><input class="form-control" name="image" value="${editorEscape(accessory.image)}"></div>
         </div>
         ${acCatManagerHtml(formId)}
@@ -95,6 +97,8 @@ function bindAccessoryEditor(formId, accessoryId, onSaved, options = {}) {
         brand: form.elements.brand.value.trim() || null,
         category: form.elements.category ? (form.elements.category.value.trim() || null) : (oldItem?.category || 'Accessory'),
         stock: form.elements.stock.value.trim() || null,
+        unitsPerSet: form.elements.unitsPerSet.value.trim() === '' ? null : Math.max(1, Number(form.elements.unitsPerSet.value.trim()) || 1),
+        stockNote: form.elements.stockNote.value.trim() || null,
         pdfPage: form.elements.pdfPage.value.trim() === '' ? null : Number(form.elements.pdfPage.value.trim()),
         image: form.elements.image.value.trim() || null,
         compatibleWith: form.elements.compatibleWith.value

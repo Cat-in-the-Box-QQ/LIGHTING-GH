@@ -18,6 +18,8 @@ const AccessoryStore = (() => {
     // หมวดหมู่ที่ admin ย้ายให้รายชิ้นจากการ์ด — ว่าง = ให้ระบบเดาจาก category เดิม
     ['categoryKey', 'category_key'],
     ['stock', 'stock'],
+    ['unitsPerSet', 'units_per_set'],
+    ['stockNote', 'stock_note'],
     ['image', 'image'],
     ['pdfPage', 'pdf_page'],
     ['compatibleWith', 'compatible_with'],
@@ -60,6 +62,9 @@ const AccessoryStore = (() => {
       ...item,
       id: Number(item.id),
       compatibleWith: toIdArray(item.compatibleWith ?? item.compatible_with),
+      unitsPerSet: item.unitsPerSet === null || item.unitsPerSet === undefined || item.unitsPerSet === ''
+        ? null : Math.max(1, Number(item.unitsPerSet) || 1),
+      stockNote: item.stockNote ?? item.stock_note ?? null,
       hidden: item.hidden === true || item.hidden === 'true',
       pdfPage: item.pdfPage === null || item.pdfPage === undefined || item.pdfPage === ''
         ? null
@@ -249,6 +254,8 @@ const AccessoryStore = (() => {
       brand: '',
       category: 'Accessory',
       stock: null,
+      unitsPerSet: null,
+      stockNote: null,
       image: '',
       pdfPage: null,
       compatibleWith: [],
