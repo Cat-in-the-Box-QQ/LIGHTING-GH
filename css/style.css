@@ -3133,3 +3133,26 @@ body.bk-open { overflow: hidden; }
   .bk-pick-card { grid-template-columns: minmax(0, 1fr) auto auto; }
   .bk-pick-card .bk-pick-name, .bk-pick-card .bk-stock { grid-column: 1 / -1; }
 }
+.bk-catalogue-backdrop { position: fixed; inset: 0; z-index: 1065; display: grid; place-items: center; padding: 1rem; background: rgba(10,15,25,.62); }
+.bk-catalogue-modal { width: min(100%, 1040px); max-height: min(88dvh, 900px); display: flex; flex-direction: column; overflow: hidden; border-radius: 1rem; background: #f8f9fa; box-shadow: 0 1rem 3rem rgba(0,0,0,.28); }
+.bk-catalogue-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1rem; border-bottom: 1px solid #dee2e6; background: #fff; }
+.bk-catalogue-head h4 { margin: 0; font-size: 1.1rem; }
+.bk-catalogue-modal .bk-picker-bar { display: flex; flex-wrap: wrap; gap: .6rem; padding: .75rem 1rem; background: #fff; }
+.bk-catalogue-modal .bk-search { flex: 1 1 16rem; }
+.bk-catalogue-modal .bk-pick-list { overflow: auto; align-content: start; }
+.bk-catalogue-modal .bk-pick-card { grid-template-columns: 72px minmax(0,1fr) auto auto; }
+.bk-catalogue-modal .bk-pick-image { width: 72px; height: 64px; grid-row: span 3; object-fit: contain; border-radius: .5rem; background: #eef0f2; }
+.bk-catalogue-modal .bk-pick-card .bk-pick-name,
+.bk-catalogue-modal .bk-pick-card .bk-stock { grid-column: 2 / -1; }
+.bk-pick-quantity { display: flex; align-items: center; gap: .35rem; font-size: .8rem; }
+.bk-catalogue-modal .bk-pick-quantity input { width: 4.5rem; }
+@media (max-width: 575.98px) {
+  .bk-catalogue-backdrop { padding: .35rem; }
+  .bk-catalogue-modal { max-height: calc(100dvh - .7rem); border-radius: .7rem; }
+  .bk-catalogue-modal .bk-pick-card { grid-template-columns: 56px minmax(0,1fr) auto; gap: .35rem; }
+  .bk-catalogue-modal .bk-pick-image { width: 56px; height: 56px; grid-row: span 2; }
+  .bk-catalogue-modal .bk-pick-card .bk-pick-name { grid-column: 2 / -1; }
+  .bk-catalogue-modal .bk-pick-card .bk-stock { grid-column: 2 / -1; }
+  .bk-catalogue-modal .bk-pick-quantity { grid-column: 2; }
+}
+.bk-catalogue-backdrop.is-hidden { display: none; }

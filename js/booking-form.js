@@ -115,6 +115,7 @@ const BookingForm = (() => {
       saving: false,
       message: null,           // {kind:'error'|'ok'|'info', text}
       query: '',
+      pickerOpen: false,
       tab: 'fixture',
       savedBookingId: null,
       // ปฏิทินที่เรียกฟอร์มมาอาจกำลังแสดงข้อมูลตัวอย่างอยู่ — ต้องบอกให้ชัด
@@ -150,6 +151,29 @@ const BookingForm = (() => {
       ]);
 
       st.catalogue = Array.isArray(catalogue) ? catalogue : [];
+      // The stock view intentionally contains no presentation fields. Enrich cards from the
+      // public catalog tables when available; availability remains sourced from the view/RPC.
+      if (window.sb && typeof window.sb.from === 'function') {
+        const enrich = async (table, type, fields, idField) => {
+          try {
+            const { data, error } = await window.sb.from(table).select(fields);
+            if (error) return;
+            const byId = new Map((data || []).map((row) => [String(row.id), row]));
+            st.catalogue.filter((item) => item.itemType === type).forEach((item) => {
+              const row = byId.get(String(item.itemId));
+              if (row) {
+                item.brand = row.brand || row.name || '';
+                item.image = row.image || '';
+                item.model = row.model || row.name || item.itemName;
+              }
+            });
+          } catch (e) { /* presentation enrichment is optional */ }
+        };
+        await Promise.all([
+          enrich('fixtures', 'fixture', 'id,brand,model,image'),
+          enrich('accessories', 'accessory', 'id,name,image'),
+        ]);
+      }
       st.byKey = new Map(st.catalogue.map((c) => [key(c.itemType, c.itemId), c]));
       st.today = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : '';
       if (!st.date) st.date = st.today || '';
@@ -533,7 +557,7 @@ const BookingForm = (() => {
     return st.catalogue.filter((c) => {
       if (groupOfRow(c) !== tab) return false;
       if (!q) return true;
-      return String(c.itemName).toLowerCase().includes(q);
+      return [c.itemName, c.brand, c.model].some((value) => String(value || '').toLowerCase().includes(q));
     });
   }
 
@@ -618,32 +642,44 @@ const BookingForm = (() => {
       const s = stockLabelFor(c.itemType, c.itemId);
       const line = st.lines.get(key(c.itemType, c.itemId));
       const blocked = max === null || max <= 0;
+      const generatedImage = c.itemType === 'fixture'
+        ? `images/NEW%20PRODUCT/Fixture/${encodeURIComponent(`${c.brand || ''} ${c.model || c.itemName}`.trim())}.jpg`
+        : 'images/placeholder.svg';
+      const rawImage = String(c.image || '').trim();
+      const image = /^(https?:|\/\/|data:image\/)/i.test(rawImage)
+        ? rawImage
+        : (rawImage && !/^[a-z][a-z0-9+.-]*:/i.test(rawImage) ? rawImage.replace(/^\/+/, '') : generatedImage);
+      const availableRaw = max === null ? 'ยังไม่ระบุจำนวน' : `จองได้ ${max} ชิ้น`;
+      const availableText = window.I18N ? window.I18N.translate(availableRaw) : availableRaw;
       return `<div class="bk-pick-row bk-pick-card${line ? ' is-picked' : ''}${blocked ? ' is-blocked' : ''}">
-        <span class="bk-pick-name" title="${esc(c.itemName)}">${esc(c.itemName)}</span>
-        <span class="bk-stock ${esc(s.cls)}">${esc(s.text)}</span>
-        ${line ? `<span class="bk-pick-in">ในใบจอง ${esc(line.quantity)}</span>` : ''}
-        <label class="bk-pick-quantity"><span class="visually-hidden">จำนวน ${esc(c.itemName)}</span>
-          <input type="number" class="form-control form-control-sm" min="1" max="${max === null ? 0 : esc(max)}" value="1" data-bk-pick-qty="${esc(c.itemType)}:${esc(c.itemId)}" ${blocked ? 'disabled' : ''}>
+        <img class="bk-pick-image" src="${esc(image)}" alt="" loading="lazy">
+        <strong class="bk-pick-name" title="${esc(c.itemName)}">${esc(c.itemName)}</strong>
+        ${line ? `<span class="bk-pick-in visually-hidden">ในใบจอง ${esc(line.quantity)}</span>` : ''}
+        <span class="bk-stock ${esc(s.cls)}">${esc(availableText)}</span>
+        <span class="visually-hidden bk-stock-detail">${esc(s.text)}</span>
+        <label class="bk-pick-quantity"><span>จำนวน</span>
+          <input type="number" class="form-control form-control-sm" min="1" max="${max === null ? 0 : esc(max)}" value="${line ? esc(line.quantity) : '1'}" data-bk-pick-qty="${esc(c.itemType)}:${esc(c.itemId)}" ${blocked ? 'disabled' : ''}>
         </label>
         <button type="button" class="bk-add" data-bk="add" data-type="${esc(c.itemType)}" data-id="${esc(c.itemId)}"
-                ${blocked ? 'disabled' : ''}
-                title="${blocked ? (max === null ? 'ยังไม่ระบุจำนวนในสต็อก — จองไม่ได้' : 'ถูกจองเต็มแล้ววันนี้') : 'เพิ่มจำนวนลงใบจอง'}">เพิ่ม</button>
+                ${blocked ? 'disabled' : ''} title="${blocked ? (max === null ? 'ยังไม่ระบุจำนวนในสต็อก — จองไม่ได้' : 'ถูกจองเต็มแล้ววันนี้') : 'เพิ่มจำนวนลงใบจอง'}">เพิ่ม</button>
       </div>`;
     }).join('');
 
-    return `<div class="bk-picker">
-      <div class="bk-picker-bar">
-        <div class="btn-group btn-group-sm bk-tab-group" role="group" aria-label="ประเภทของ">
-          ${groups.map((g) => `<button type="button" class="btn btn-outline-dark${g.key === tab ? ' active' : ''}" data-bk="tab" data-tab="${esc(g.key)}" data-i18n-skip>${esc(groupLabel(g.key))} (${esc(g.count)})</button>`).join('')}
+    return `<div class="bk-catalogue-backdrop${st.pickerOpen ? '' : ' is-hidden'}" role="presentation">
+      <section class="bk-catalogue-modal" role="dialog" aria-modal="true" aria-label="เลือกรายการอุปกรณ์">
+        <header class="bk-catalogue-head"><h4>${window.I18N ? window.I18N.translate('เพิ่มอุปกรณ์ในใบจอง') : 'เพิ่มอุปกรณ์ในใบจอง'}</h4><button type="button" class="btn-close" data-bk="picker-close" aria-label="ปิด"></button></header>
+        <div class="bk-picker-bar">
+          <div class="btn-group btn-group-sm bk-tab-group" role="group" aria-label="ประเภทของ">
+            ${groups.map((g) => `<button type="button" class="btn btn-outline-dark${g.key === tab ? ' active' : ''}" data-bk="tab" data-tab="${esc(g.key)}" data-i18n-skip>${esc(groupLabel(g.key))} (${esc(g.count)})</button>`).join('')}
+          </div>
+          <input type="search" class="form-control form-control-sm bk-search" placeholder="${esc(window.I18N ? window.I18N.translate('ค้นหาชื่อหรือแบรนด์…') : 'ค้นหาชื่อหรือแบรนด์…')}" value="${esc(st.query)}" data-bk="search" aria-label="${esc(window.I18N ? window.I18N.translate('ค้นหาชื่อหรือแบรนด์') : 'ค้นหาชื่อหรือแบรนด์')}">
         </div>
-        <input type="search" class="form-control form-control-sm bk-search" placeholder="ค้นหาชื่ออุปกรณ์…"
-               value="${esc(st.query)}" data-bk="search" aria-label="ค้นหาอุปกรณ์">
-      </div>
-      <div class="bk-pick-list" data-bk="list">
-        ${st.catalogue.length === 0
-          ? `<div class="bk-pick-empty">ยังโหลดรายการจากคลังไม่ได้ — ต้องเข้าสู่ระบบก่อน</div>`
-          : (list.length === 0 ? `<div class="bk-pick-empty">ไม่พบรายการที่ตรงกับ "${esc(st.query)}"</div>` : rows)}
-      </div>
+        <div class="bk-pick-list" data-bk="list">
+          ${st.catalogue.length === 0
+            ? `<div class="bk-pick-empty">ยังโหลดรายการจากคลังไม่ได้ — ต้องเข้าสู่ระบบก่อน</div>`
+            : (list.length === 0 ? `<div class="bk-pick-empty">ไม่พบรายการที่ตรงกับ "${esc(st.query)}"</div>` : rows)}
+        </div>
+      </section>
     </div>`;
   }
 
@@ -669,20 +705,37 @@ const BookingForm = (() => {
     return parts.join(', ');
   }
 
-  function unavailableDates() {
-    const blocked = [];
-    if (!st.dailyAvailability) return blocked;
+  function shortageDetails() {
+    const issues = [];
+    if (!st.dailyAvailability) return issues;
     st.dailyAvailability.forEach((rows, date) => {
-      for (const line of st.lines.values()) {
+      st.lines.forEach((line) => {
         const row = rows.get(key(line.itemType, line.itemId));
-        if (row && !row.stockUnknown && row.available !== null && row.available !== undefined
-            && line.quantity > num(row.available, 0)) {
-          blocked.push(date);
-          break;
+        if (!row || row.stockUnknown || row.available === null || row.available === undefined) return;
+        const missing = line.quantity - num(row.available, 0);
+        if (missing > 0) {
+          const item = st.byKey.get(key(line.itemType, line.itemId));
+          issues.push({ date, name: (item && item.itemName) || line.itemName, missing });
         }
-      }
+      });
     });
-    return blocked;
+    return issues;
+  }
+
+  function unavailableDates() {
+    return [...new Set(shortageDetails().map((issue) => issue.date))];
+  }
+
+  function shortageSummary() {
+    const byItem = new Map();
+    shortageDetails().forEach((issue) => {
+      const k = issue.name;
+      const current = byItem.get(k) || { name: issue.name, missing: 0, dates: [] };
+      current.missing = Math.max(current.missing, issue.missing);
+      current.dates.push(issue.date);
+      byItem.set(k, current);
+    });
+    return [...byItem.values()];
   }
 
   function calendarPickerHtml(canEdit) {
@@ -733,15 +786,22 @@ const BookingForm = (() => {
     const i18n = window.I18N;
     const prefix = i18n ? i18n.translate('อุปกรณ์ในใบจองมีจำนวนไม่พอในวันที่') : 'อุปกรณ์ในใบจองมีจำนวนไม่พอในวันที่';
     const suffix = i18n ? i18n.translate('วันที่ไม่พร้อมถูกทำเครื่องหมายสีแดงในปฏิทิน') : 'วันที่ไม่พร้อมถูกทำเครื่องหมายสีแดงในปฏิทิน';
-    const text = `${prefix} ${dates.map(thDateLong).join(', ')} — ${suffix}`;
-    return `<div class="bk-msg bk-msg-err" role="alert" data-i18n-skip>${esc(text)}</div>`;
+    const items = shortageSummary().map((issue) => {
+      const raw = `${issue.name} — ขาด ${issue.missing} ชิ้น (${[...new Set(issue.dates)].map(thDateLong).join(', ')})`;
+      return `<li>${esc(i18n ? i18n.translate(raw) : raw)}</li>`;
+    }).join('');
+    return `<div class="bk-msg bk-msg-err" role="alert" data-i18n-skip><div>${esc(prefix)} ${dates.map(thDateLong).join(', ')} — ${esc(suffix)}</div><ul class="mb-0">${items}</ul></div>`;
   }
 
   function publishAvailabilityWarning() {
     const dates = unavailableDates();
     const i18n = window.I18N;
+    const details = shortageSummary().map((issue) => {
+      const raw = `${issue.name}: ขาด ${issue.missing} ชิ้น (${[...new Set(issue.dates)].map(thDateLong).join(', ')})`;
+      return i18n ? i18n.translate(raw) : raw;
+    }).join(' | ');
     const text = dates.length
-      ? `${i18n ? i18n.translate('แจ้งเตือน: ใบจองมีอุปกรณ์ไม่พอในวันที่') : 'แจ้งเตือน: ใบจองมีอุปกรณ์ไม่พอในวันที่'} ${dates.map(thDateLong).join(', ')} — ${i18n ? i18n.translate('กรุณาปรับจำนวนหรือวันที่ก่อนบันทึก') : 'กรุณาปรับจำนวนหรือวันที่ก่อนบันทึก'}`
+      ? `${i18n ? i18n.translate('แจ้งเตือน: ใบจองมีอุปกรณ์ไม่พอในวันที่') : 'แจ้งเตือน: ใบจองมีอุปกรณ์ไม่พอในวันที่'} ${dates.map(thDateLong).join(', ')} — ${details}`
       : '';
     try { window.dispatchEvent(new CustomEvent('booking:availability-warning', { detail: { text } })); } catch (e) { /* optional page-level notice */ }
   }
@@ -798,11 +858,12 @@ const BookingForm = (() => {
           ${cartHtml()}
         </div>
         <div class="bk-col-pick">
-          <div class="bk-sec-title">เลือกจากคลัง <span class="bk-badge">${st.catalogue.length} รายการ</span></div>
-          ${pickerHtml()}
+          <button type="button" class="btn btn-outline-dark" data-bk="picker-open">＋ ${window.I18N ? window.I18N.translate('เพิ่มอุปกรณ์') : 'เพิ่มอุปกรณ์'}</button>
+          <span class="bk-badge">${window.I18N ? window.I18N.translate('ในคลัง') : 'ในคลัง'} ${st.catalogue.length} ${window.I18N ? window.I18N.translate('รายการ') : 'รายการ'}</span>
         </div>
       </div>
 
+      ${pickerHtml()}
       ${messageHtml()}`;
   }
 
@@ -834,8 +895,21 @@ const BookingForm = (() => {
 
   // ---- ผูกเหตุการณ์ (delegate ทั้งแผง จึงไม่ต้องผูกใหม่ทุกครั้งที่ render) ----
   function bind() {
+    overlayEl.addEventListener('error', (ev) => {
+      const image = ev.target;
+      if (image && image.matches && image.matches('.bk-pick-image') && !image.dataset.fallbackApplied) {
+        image.dataset.fallbackApplied = '1';
+        image.src = 'images/placeholder.svg';
+      }
+    }, true);
+
     overlayEl.addEventListener('click', async (ev) => {
       const t = ev.target;
+      if (t && t.classList && t.classList.contains('bk-catalogue-backdrop')) {
+        st.pickerOpen = false;
+        render();
+        return;
+      }
       if (!t || typeof t.closest !== 'function') return;
 
       if (t.closest('[data-bk="close"]') || (t === overlayEl && overlayEl.dataset.backdropClose === '1')) {
@@ -850,7 +924,9 @@ const BookingForm = (() => {
       const type = el.getAttribute('data-type') || '';
       const id = Number(el.getAttribute('data-id'));
 
-      if (action === 'add') {
+      if (action === 'picker-open') { ev.preventDefault(); st.pickerOpen = true; render(); }
+      else if (action === 'picker-close') { ev.preventDefault(); st.pickerOpen = false; render(); }
+      else if (action === 'add') {
         ev.preventDefault();
         const pickKey = key(type, id);
         const qtyInput = [...overlayEl.querySelectorAll('[data-bk-pick-qty]')]
@@ -972,7 +1048,11 @@ const BookingForm = (() => {
     });
 
     overlayEl.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); close({ saved: false }); }
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        if (st.pickerOpen) { st.pickerOpen = false; render(); }
+        else close({ saved: false });
+      }
       // Enter ในช่องกรอก = บันทึก (ยกเว้น textarea)
       if (ev.key === 'Enter' && ev.target && ev.target.tagName !== 'TEXTAREA'
           && ev.target.getAttribute && ['job', 'loc'].includes(ev.target.getAttribute('data-bk'))) {

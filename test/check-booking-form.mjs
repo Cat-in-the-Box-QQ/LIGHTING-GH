@@ -492,7 +492,8 @@ console.log('\n[17] XSS — ข้อมูลจากฐานข้อมู�
   const body = bodyHtmlOf(sbx);
   ok('ชื่อรายการอันตรายถูก escape', !body.includes('<img src=x'), body.slice(0, 200));
   ok('payload ถูก escape เป็นข้อความ ไม่ใช่แท็กจริง', body.includes('&lt;img src=x onerror=&quot;'), body.slice(0, 240));
-  ok('ไม่มีแท็ก img จริงในฟอร์ม', !/<img/i.test(body));
+  ok('การ์ดแสดงภาพสินค้าเป็นแท็ก img จริง', /<img class="bk-pick-image"/.test(body));
+  ok('ค่า src ของภาพไม่เปิดทางให้ชื่ออุปกรณ์แทรก HTML', !/<img[^>]*src="[^"]*<img/i.test(body));
   // ต้องไล่ทีละ "แท็กจริง" แล้วลอกค่า attribute ออกก่อน — ถ้าสแกนทั้งก้อน
   // ข้อความที่ถูก escape แล้ว (&lt;img ... onerror=&quot;) จะทำให้ตรวจพลาดว่าเจอ
   const realTags = body.match(/<[a-z][^>]*>/gi) || [];

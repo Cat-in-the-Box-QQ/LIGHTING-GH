@@ -276,6 +276,13 @@ const I18N = (() => {
     "สถานะสต็อก": "Inventory",
     "จองอุปกรณ์": "Booking",
     "booking.newEquipmentBooking": "Book equipment",
+    "เพิ่มอุปกรณ์ในใบจอง": "Add equipment to booking",
+    "เลือกรายการอุปกรณ์": "Choose equipment",
+    "ค้นหาชื่อหรือแบรนด์…": "Search name or brand…",
+    "ค้นหาชื่อหรือแบรนด์": "Search name or brand",
+    "จองได้": "Available to book",
+    "ในคลัง": "In catalog",
+    "ขาด": "Short",
     "อุปกรณ์ในใบจองมีจำนวนไม่พอในวันที่": "Some equipment in this booking is unavailable on",
     "วันที่ไม่พร้อมถูกทำเครื่องหมายสีแดงในปฏิทิน": "Unavailable dates are marked red in the calendar",
     "แจ้งเตือน: ใบจองมีอุปกรณ์ไม่พอในวันที่": "Warning: equipment in this booking is unavailable on",
@@ -1005,6 +1012,10 @@ const I18N = (() => {
   // ตอนใช้งาน แม่แบบไทยจะถูกแปลงเป็น regex (ทั้งประโยค ต้องตรงกับทั้งข้อความ)
   // เรียงตามความยาวจากมากไปน้อย เพื่อให้ประโยคเฉพาะเจาะจงชนะประโยคสั้น
   const PATTERN_PAIRS = [
+    ["จองได้ {} ชิ้น", "{} pcs available to book"],
+    ["ขาด {} ชิ้น ({})", "Short {} pcs ({})"],
+    ["{}: ขาด {} ชิ้น ({})", "{}: short {} pcs ({})"],
+    ["{} — ขาด {} ชิ้น ({})", "{} — short {} pcs ({})"],
     ["เกินจำนวนที่มี สูงสุด {} ชุด", "Over stock limit; maximum {} sets"],
     ["เกินจำนวนที่มี สูงสุด {} ชิ้น", "Over stock limit; maximum {} items"],
     ["ใบงานเดียว · {} วัน", "One job · {} days"],
