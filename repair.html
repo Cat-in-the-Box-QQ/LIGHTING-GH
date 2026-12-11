@@ -52,33 +52,45 @@
             <h2 class="modal-title fs-5" id="repairAddTitle">เพิ่มรายการของเสีย</h2>
             <div class="small text-muted">เลือกไฟที่เสีย แล้วกรอกรหัสและอาการเสีย</div>
           </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+          <button type="button" id="repairModalClose" class="btn-close" aria-label="ปิด"></button>
         </div>
-        <div class="modal-body">
-          <label class="form-label" for="repairFixtureSearch">ค้นหาไฟจากชื่อ / แบรนด์ / รุ่น</label>
-          <input id="repairFixtureSearch" class="form-control mb-3" type="search" placeholder="พิมพ์ชื่อหรือรุ่นไฟ..." autocomplete="off">
-          <div id="repairFixtureOptions" class="repair-fixture-options mb-3" role="radiogroup" aria-label="เลือกรายการไฟ"></div>
-          <input type="hidden" id="repairFixtureId" name="fixtureId">
-          <div id="repairSelectedFixture" class="small text-muted mb-3">ยังไม่ได้เลือกไฟ</div>
-          <div class="row g-3">
-            <div class="col-md-5">
-              <label class="form-label" for="repairFixtureCode">รหัสไฟที่เสีย</label>
-              <input id="repairFixtureCode" name="fixtureCode" class="form-control" maxlength="120" placeholder="เช่น รหัสทรัพย์สิน / Serial No." required>
+        <div class="modal-body repair-modal-body">
+          <div id="repairFormView">
+            <input type="hidden" id="repairFixtureId" name="fixtureId">
+            <label class="form-label mb-2" for="openFixturePicker">อุปกรณ์ไฟที่เสีย</label>
+            <button id="openFixturePicker" type="button" class="btn btn-outline-secondary w-100 text-start repair-selected-choice">
+              <span id="repairSelectedFixture">ยังไม่ได้เลือกไฟ</span>
+              <span aria-hidden="true">⌄</span>
+            </button>
+            <div class="row g-3 mt-1">
+              <div class="col-md-5">
+                <label class="form-label" for="repairFixtureCode">รหัสไฟที่เสีย</label>
+                <input id="repairFixtureCode" name="fixtureCode" class="form-control" maxlength="120" placeholder="เช่น รหัสทรัพย์สิน / Serial No." required>
+              </div>
+              <div class="col-md-7">
+                <label class="form-label" for="repairSymptom">อาการเสีย</label>
+                <input id="repairSymptom" name="symptom" class="form-control" maxlength="240" placeholder="เช่น เปิดไม่ติด, หรี่แสงเอง" required>
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="repairNote">หมายเหตุเพิ่มเติม</label>
+                <textarea id="repairNote" name="note" class="form-control" rows="3" maxlength="2000" placeholder="รายละเอียดเพิ่มเติม เช่น สิ่งที่ตรวจแล้วหรืออุปกรณ์ที่เกี่ยวข้อง"></textarea>
+              </div>
             </div>
-            <div class="col-md-7">
-              <label class="form-label" for="repairSymptom">อาการเสีย</label>
-              <input id="repairSymptom" name="symptom" class="form-control" maxlength="240" placeholder="เช่น เปิดไม่ติด, หรี่แสงเอง" required>
-            </div>
-            <div class="col-12">
-              <label class="form-label" for="repairNote">หมายเหตุเพิ่มเติม</label>
-              <textarea id="repairNote" name="note" class="form-control" rows="3" maxlength="2000" placeholder="รายละเอียดเพิ่มเติม เช่น สิ่งที่ตรวจแล้วหรืออุปกรณ์ที่เกี่ยวข้อง"></textarea>
-            </div>
+            <div id="repairFormError" class="small text-danger mt-2" role="alert"></div>
           </div>
-          <div id="repairFormError" class="small text-danger mt-2" role="alert"></div>
+          <section id="repairPickerView" class="d-none" aria-label="เลือกอุปกรณ์ไฟ">
+            <label class="form-label" for="repairFixtureSearch">ค้นหาไฟจากชื่อ / แบรนด์ / รุ่น</label>
+            <input id="repairFixtureSearch" class="form-control repair-fixture-search" type="search" placeholder="พิมพ์ชื่อหรือรุ่นไฟ..." autocomplete="off">
+            <div id="repairFixtureOptions" class="repair-fixture-options mt-3" role="radiogroup" aria-label="เลือกรายการไฟ"></div>
+          </section>
         </div>
-        <div class="modal-footer">
+        <div class="modal-footer repair-form-actions" id="repairFormActions">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">ยกเลิก</button>
           <button id="repairSaveBtn" type="submit" class="btn btn-danger">บันทึกรายการเสีย</button>
+        </div>
+        <div class="modal-footer repair-picker-actions d-none" id="repairPickerActions">
+          <button id="repairPickerBack" type="button" class="btn btn-outline-secondary">กลับไปกรอกข้อมูล</button>
+          <button id="repairPickerConfirm" type="button" class="btn btn-dark" disabled>ตกลง เลือกอุปกรณ์</button>
         </div>
       </form>
     </div>

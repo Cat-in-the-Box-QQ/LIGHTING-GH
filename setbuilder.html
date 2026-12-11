@@ -130,6 +130,7 @@
 <script src="js/supabase-client.js"></script>
 <script src="js/item-groups.js"></script>
 <script src="js/database.js"></script>
+<script src="js/repair-store.js"></script>
 <script src="js/accessory-store.js"></script>
 <script src="js/search.js"></script>
 <script src="js/facet-filter.js"></script>
@@ -172,6 +173,11 @@ function addFixture(key, qty = 1, closeModal = true) {
   }
   const safeQty = Math.max(Number(qty) || 1, 1);
   const existing = setItems.find((it) => String(it.id) === String(key));
+  const remaining = Math.max(getStockCount(rec) - Number(existing?.qty || 0), 0);
+  if (safeQty > remaining) {
+    flashBuilderStatus(`เพิ่มไม่ได้: คงเหลือให้เพิ่มอีก ${remaining} ชิ้น`, false);
+    return;
+  }
   if (existing) existing.qty += safeQty;
   else setItems.push({ id: String(key), qty: safeQty });
   persistSet();
@@ -451,9 +457,10 @@ function renderSet() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-  const [dbFixtures, accessories] = await Promise.all([DB.load(), AccessoryStore.load()]);
+  const [dbFixtures, accessories] = await Promise.all([DB.load(), AccessoryStore.load(), RepairStore.load()]);
 
-  dbFixtures.forEach((f) => {
+  dbFixtures.forEach((rawFixture) => {
+    const f = RepairStore.applyToFixture(rawFixture);
     const key = String(f.id);
     itemById.set(key, { ...f, _key: key, _kind: 'fixture' });
   });
