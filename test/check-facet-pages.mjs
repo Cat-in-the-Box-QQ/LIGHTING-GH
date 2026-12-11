@@ -750,6 +750,34 @@ console.log('\n[H] ลำดับตัวเลือกต้อง "นิ�
   en.w.close();
 }
 
+console.log('\n[G] repair.html — responsive picker selection and return');
+{
+  const { w, errs } = await boot('repair.html');
+  const d = w.document;
+  ok('repair page script runs and populates fixture options', errs.length === 0
+    && d.querySelectorAll('#repairFixtureOptions .repair-fixture-option').length > 0,
+    errs.slice(0, 2).join(' | ') || String(d.querySelectorAll('#repairFixtureOptions .repair-fixture-option').length));
+  d.getElementById('openRepairAdd').click();
+  d.getElementById('openFixturePicker').click();
+  const search = d.getElementById('repairFixtureSearch');
+  search.value = 'Aladdin';
+  search.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await settle(250);
+  const options = [...d.querySelectorAll('#repairFixtureOptions .repair-fixture-option')];
+  ok('fixture search filters the popup options', options.length > 0 && options.every((option) => /Aladdin/i.test(option.textContent)));
+  options[0]?.querySelector('input').click();
+  ok('selecting an option enables explicit confirm without closing the picker', !d.getElementById('repairPickerConfirm').disabled
+    && !d.getElementById('repairPickerView').classList.contains('d-none'));
+  d.getElementById('repairPickerConfirm').click();
+  ok('confirm returns to repair details and keeps selected light', d.getElementById('repairFormView').classList.contains('d-none') === false
+    && /Aladdin/.test(d.getElementById('repairSelectedFixture').textContent));
+  d.getElementById('openFixturePicker').click();
+  w.dispatchEvent(new w.PopStateEvent('popstate'));
+  ok('mobile/browser back returns to the form and preserves the search text', d.getElementById('repairPickerView').classList.contains('d-none')
+    && search.value === 'Aladdin');
+  w.close();
+}
+
 console.log('');
 if (fails.length) { console.log(`ไม่ผ่าน ${fails.length} ข้อ:`); fails.forEach((f) => console.log('  ✗ ' + f)); }
 console.log(`ผ่าน ${pass} ข้อ`);

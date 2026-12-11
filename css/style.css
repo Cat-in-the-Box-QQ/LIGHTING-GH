@@ -3057,3 +3057,61 @@ body.bk-open { overflow: hidden; }
   .repair-card-image { height: 150px; }
   .repair-fixture-options { grid-template-columns: 1fr; }
 }
+
+#repairAddModal .modal-dialog { max-width: 760px; }
+#repairAddModal .modal-content { max-height: calc(100dvh - 2rem); }
+#repairAddModal .repair-modal-body { overflow-y: auto; overscroll-behavior: contain; }
+#repairAddModal .repair-fixture-search { position: sticky; top: -.5rem; z-index: 2; background-color: #fff; }
+#repairAddModal .repair-fixture-options { max-height: min(42dvh, 380px); overscroll-behavior: contain; }
+#repairAddModal .modal-footer { position: sticky; bottom: 0; z-index: 3; background: #fff; border-top: 1px solid #dee2e6; }
+.repair-selected-choice { display: flex; justify-content: space-between; align-items: center; min-height: 48px; white-space: normal; }
+@media (max-width: 575.98px) {
+  #repairAddModal .modal-dialog { margin: 10dvh .75rem; }
+  #repairAddModal .modal-content { max-height: 80dvh; }
+  #repairAddModal .repair-fixture-search { font-size: 16px; }
+  #repairAddModal .repair-fixture-options { grid-template-columns: 1fr; max-height: 40dvh; }
+  #repairAddModal .modal-footer { gap: .5rem; }
+  #repairAddModal .repair-picker-actions button { flex: 1 1 auto; }
+}
+
+/* Shared mobile baseline: consistent spacing, readable controls, and no page overflow. */
+@media (max-width: 767.98px) {
+  html { scroll-padding-top: 1rem; }
+  body { overflow-x: hidden; }
+  .container, .container-fluid { padding-left: 1rem; padding-right: 1rem; }
+  .navbar { padding-top: .55rem; padding-bottom: .55rem; }
+  .navbar .container, .navbar .container-fluid { gap: .5rem; }
+  .navbar-brand { font-size: 1.05rem; white-space: normal; }
+  h1, .h1 { font-size: clamp(1.45rem, 6vw, 1.9rem); line-height: 1.25; }
+  h2, .h2 { font-size: clamp(1.25rem, 5vw, 1.55rem); line-height: 1.3; }
+  h3, .h3 { font-size: 1.15rem; }
+  .btn, .form-control, .form-select, .page-link { min-height: 44px; }
+  .btn-sm { min-height: 40px; }
+  input[type="checkbox"], input[type="radio"] { min-width: 1.1rem; min-height: 1.1rem; }
+  .row { --bs-gutter-x: 1rem; --bs-gutter-y: 1rem; }
+  .card, .stat-card, .filter-panel { border-radius: 12px; }
+  .modal-dialog { margin: .5rem; }
+  .modal-content { max-height: calc(100dvh - 1rem); }
+  .modal-body { max-height: calc(100dvh - 10rem); overscroll-behavior: contain; }
+  .table-responsive { -webkit-overflow-scrolling: touch; }
+  table { min-width: 36rem; }
+  .pagination { flex-wrap: wrap; gap: .2rem; }
+  .pagination .page-link { padding: .55rem .7rem; }
+  .fixture-card:hover { transform: none; }
+  .fixture-card img { height: clamp(150px, 48vw, 210px); }
+  .card-add-controls { flex-wrap: wrap; }
+  .card-add-controls .form-control { width: 4.5rem; }
+  .d-flex.gap-2.flex-wrap > .form-control,
+  .d-flex.gap-2.flex-wrap > .form-select { flex: 1 1 9rem; }
+}
+
+@media (max-width: 575.98px) {
+  .container, .container-fluid { padding-left: .75rem; padding-right: .75rem; }
+  .mb-4 { margin-bottom: 1.15rem !important; }
+  .stat-card { padding: 1rem; }
+  .stat-card .stat-value { font-size: 1.55rem; }
+  .btn-group:not(.pagination .btn-group) { flex-wrap: wrap; }
+  .table-responsive { margin-left: -.25rem; margin-right: -.25rem; }
+  .modal-dialog { margin: .35rem; }
+  .modal-body { max-height: calc(100dvh - 8.5rem); }
+}

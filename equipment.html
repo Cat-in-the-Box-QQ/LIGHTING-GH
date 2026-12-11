@@ -135,6 +135,7 @@
 <script src="js/setbuilder-helper.js"></script>
 <script src="js/accessory-store.js"></script>
 <script src="js/booking-store.js"></script>
+<script src="js/repair-store.js"></script>
 <script src="js/verification-store.js"></script>
 <script src="js/admin-auth.js"></script>
 <script src="js/inline-fixture-editor.js"></script>
@@ -393,8 +394,9 @@ function renderPagination(totalPages) {
 }
 
 async function reloadCatalogData() {
-  const [fixtures, accessories] = await Promise.all([DB.load(), AccessoryStore.load()]);
-  allFixtures = buildFixtureItems(fixtures.filter((fixture) => inferItemType(fixture) !== 'accessory'));
+  const [fixtures, accessories] = await Promise.all([DB.load(), AccessoryStore.load(), RepairStore.load()]);
+  allFixtures = buildFixtureItems(fixtures.filter((fixture) => inferItemType(fixture) !== 'accessory')
+    .map((fixture) => RepairStore.applyToFixture(fixture)));
   allAccessoryItems = buildAccessoryItems(accessories);
 }
 
@@ -546,14 +548,18 @@ function showDetail(key) {
     linkBtn.style.display = 'none';
   }
 
-  document.getElementById('detailAddBtn').style.display = isSetAddableItem(item) ? 'inline-flex' : 'none';
+  const detailAddBtn = document.getElementById('detailAddBtn');
+  detailAddBtn.style.display = isSetAddableItem(item) ? 'inline-flex' : 'none';
+  detailAddBtn.disabled = item.source === 'fixture' && getStockCount(item) <= 0;
   const setModeWrap = document.getElementById('detailSetModeWrap');
   const setModeInput = document.getElementById('detailSetModeInput');
   const hasSet = isSetAddableItem(item) && hasSetOption(item);
   setModeWrap.style.display = hasSet ? 'inline-flex' : 'none';
   setModeInput.checked = hasSet;
+  setModeInput.disabled = item.source === 'fixture' && getStockCount(item) <= 0;
   const detailQtyInput = document.getElementById('detailQtyInput');
   detailQtyInput.style.display = isSetAddableItem(item) ? 'block' : 'none';
+  detailQtyInput.disabled = item.source === 'fixture' && getStockCount(item) <= 0;
   detailQtyInput.value = 1;
   syncQuantityLimit(detailQtyInput, item, hasSet);
 
@@ -609,7 +615,8 @@ function showDetail(key) {
           <div class="spec-row"><span>แสงสี</span><span>${item.color || '-'}</span></div>
           ${specRowHtml('แบตเตอรี่', batteryStatusText(item), isAdminUnlocked() ? item.id : null, 'battery')}
           <div class="spec-row"><span>ค่า IP (กันน้ำ/ฝุ่น)</span><span>${tagDetailHtml(item.ip)}</span></div>
-          <div class="spec-row"><span>จำนวนในคลัง</span><span>${stockCount}${item.stockNote ? ` · ${item.stockNote}` : ''}</span></div>
+          <div class="spec-row"><span>จำนวนพร้อมใช้</span><span>${stockCount}${item.stockNote ? ` · ${item.stockNote}` : ''}</span></div>
+          ${Number(item.damagedCount) > 0 ? `<div class="spec-row text-danger"><span>เสีย / รอซ่อม</span><span>${Number(item.damagedCount)} ชิ้น</span></div>` : ''}
           ${isAdminUnlocked() ? fixtureVerificationHtml(item.id) : ''}
         </div>
       </div>`;
@@ -748,7 +755,7 @@ function render() {
               ${shortBadgeHtml(item.stockNote, 'bg-light text-dark border')}
             </div>
             <div class="card-add-row">
-              ${isSetAddableItem(item) ? `<div class="card-add-controls"><input type="number" min="1" max="${maxAddQuantity(item, hasSetOption(item))}" value="1" class="form-control form-control-sm add-qty-input" data-key="${item._key}"><button class="btn btn-dark btn-sm add-to-set-btn" data-key="${item._key}">+</button>${hasSetOption(item) ? `<label class="form-check form-check-inline card-set-toggle mb-0"><input type="checkbox" class="form-check-input add-as-set-input" data-key="${item._key}" checked><span class="form-check-label">ชุด</span></label>` : ''}</div>` : ''}
+              ${isSetAddableItem(item) ? `<div class="card-add-controls"><input type="number" min="1" max="${maxAddQuantity(item, hasSetOption(item))}" value="1" class="form-control form-control-sm add-qty-input" data-key="${item._key}" ${getStockCount(item) <= 0 ? 'disabled' : ''}><button class="btn btn-dark btn-sm add-to-set-btn" data-key="${item._key}" ${getStockCount(item) <= 0 ? 'disabled title="ไม่มีของพร้อมใช้งาน"' : ''}>+</button>${hasSetOption(item) ? `<label class="form-check form-check-inline card-set-toggle mb-0"><input type="checkbox" class="form-check-input add-as-set-input" data-key="${item._key}" checked ${getStockCount(item) <= 0 ? 'disabled' : ''}><span class="form-check-label">ชุด</span></label>` : ''}</div>` : ''}
               ${bookingLineHtml('fixture', item.id)}
               ${fixtureBookLinkHtml(item)}
               ${stockPillHtml(item)}
@@ -946,9 +953,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ItemGroups.ready() ต้องอยู่ในก้อนเดียวกัน — ชื่อหมวดในแผงกรองและบนการ์ด
   // อ่านจากตาราง item_categories ที่ admin ตั้งไว้ ถ้าไม่รอจะได้ค่าตั้งต้นแล้วไม่ยอมเปลี่ยน
   // (ready() ไม่ reject เด็ดขาด อ่านไม่ได้ก็ใช้หมวดตั้งต้น หน้าเว็บไม่พัง)
-  const [fixtures, accessories] = await Promise.all([DB.load(), AccessoryStore.load(), VerificationStore.load(), AdminAuth.ready, BookingStore.load(),
+  const [fixtures, accessories] = await Promise.all([DB.load(), AccessoryStore.load(), VerificationStore.load(), AdminAuth.ready, BookingStore.load(), RepairStore.load(),
     (window.ItemGroups ? window.ItemGroups.ready() : Promise.resolve(null))]);
-  allFixtures = buildFixtureItems(fixtures.filter((item) => inferItemType(item) !== 'accessory'));
+  allFixtures = buildFixtureItems(fixtures.filter((item) => inferItemType(item) !== 'accessory')
+    .map((item) => RepairStore.applyToFixture(item)));
   allAccessoryItems = buildAccessoryItems(accessories);
 
   // สร้างตัวกรองก่อน แล้วค่อยอ่าน query string (รวมลิงก์เก่า ?type= / ?brand= / ?cat= / ?q=)

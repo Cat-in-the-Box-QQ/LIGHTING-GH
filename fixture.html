@@ -46,6 +46,7 @@
 <script src="js/supabase-config.js"></script>
 <script src="js/supabase-client.js"></script>
 <script src="js/database.js"></script>
+<script src="js/repair-store.js"></script>
 <script src="js/item-groups.js"></script>
 <script src="js/category-picker.js"></script>
 <script src="js/search.js"></script>
@@ -56,9 +57,9 @@
 <script src="js/inline-fixture-editor.js"></script>
 <script>
 document.addEventListener("DOMContentLoaded", async () => {
-  await Promise.all([DB.load(), AccessoryStore.load(), VerificationStore.load(), AdminAuth.ready]);
+  await Promise.all([DB.load(), AccessoryStore.load(), VerificationStore.load(), AdminAuth.ready, RepairStore.load()]);
   const id = new URLSearchParams(location.search).get("id");
-  const f = DB.getById(id);
+  const f = RepairStore.applyToFixture(DB.getById(id));
   const el = document.getElementById("content");
 
   function flashAddSuccess(button, doneLabel = '✓', delay = 900) {
@@ -125,13 +126,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
           <div class="d-flex gap-2 flex-wrap mb-3 align-items-center">
             ${canBuild ? `<input type="number" min="1" value="1" id="detailQtyInput" class="form-control form-control-sm qty-inline">` : ''}
-            ${canBuild ? `<button id="addToSetBtn" class="btn btn-dark btn-sm">+</button>` : ''}
-            ${canBuild && hasSetOption(f) ? `<button id="addSetBtn" class="btn btn-outline-dark btn-sm">+ ชุด</button>` : ''}
+            ${canBuild ? `<button id="addToSetBtn" class="btn btn-dark btn-sm" ${getStockCount(f) <= 0 ? 'disabled title="ไม่มีของพร้อมใช้งาน"' : ''}>+</button>` : ''}
+            ${canBuild && hasSetOption(f) ? `<button id="addSetBtn" class="btn btn-outline-dark btn-sm" ${getStockCount(f) <= 0 ? 'disabled title="ไม่มีของพร้อมใช้งาน"' : ''}>+ ชุด</button>` : ''}
             <span id="adminActionArea"></span>
           </div>
           <div class="spec-row"><span>รหัส (ID)</span><span>${f.id}</span></div>
           <div class="spec-row"><span>หมวดหมู่</span><span data-i18n-skip>${itemTypeLabel(f)}</span></div>
-          <div class="spec-row"><span>จำนวนในคลัง</span><span>${stockLine}</span></div>
+          <div class="spec-row"><span>จำนวนพร้อมใช้</span><span>${stockLine}</span></div>
+          ${Number(f.damagedCount) > 0 ? `<div class="spec-row text-danger"><span>เสีย / รอซ่อม</span><span>${Number(f.damagedCount)} ชิ้น</span></div>` : ''}
         <div class="d-flex flex-wrap gap-1 mt-2">${badgesHtmlFromCommaList(f.category || '-')}</div>
         </div>
       </div>

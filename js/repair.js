@@ -10,11 +10,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   const selectedLabel = document.getElementById('repairSelectedFixture');
   const form = document.getElementById('repairAddForm');
   const formError = document.getElementById('repairFormError');
+  const formView = document.getElementById('repairFormView');
+  const pickerView = document.getElementById('repairPickerView');
+  const formActions = document.getElementById('repairFormActions');
+  const pickerActions = document.getElementById('repairPickerActions');
+  const pickerConfirm = document.getElementById('repairPickerConfirm');
+  const modalClose = document.getElementById('repairModalClose');
+  const modalTitle = document.getElementById('repairAddTitle');
+  const modalSubtitle = document.querySelector('#repairAddModal .modal-header .small');
   const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('repairAddModal'));
   const fixtures = DB.getAll().filter((item) => inferItemType(item) !== 'accessory');
   let records = [];
   let filter = 'open';
   let selectedFixture = null;
+  let pendingFixture = null;
+  let pickerHistoryState = false;
 
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fixtureLabel = (item) => `${item.brand || ''} ${item.model || ''}`.trim();
@@ -30,23 +40,66 @@ document.addEventListener('DOMContentLoaded', async () => {
     const q = String(fixtureSearch.value || '').trim().toLowerCase();
     const shown = fixtures.filter((item) => !q || `${item.brand} ${item.model} ${item.id}`.toLowerCase().includes(q));
     fixtureOptions.innerHTML = shown.length ? shown.map((item) => `
-      <label class="repair-fixture-option ${selectedFixture?.id === item.id ? 'selected' : ''}">
-        <input type="radio" name="repairFixtureChoice" value="${item.id}" ${selectedFixture?.id === item.id ? 'checked' : ''}>
+      <label class="repair-fixture-option ${pendingFixture?.id === item.id ? 'selected' : ''}">
+        <input type="radio" name="repairFixtureChoice" value="${item.id}" ${pendingFixture?.id === item.id ? 'checked' : ''}>
         <span class="repair-fixture-option-image"><img src="${esc(item.image || 'images/placeholder.svg')}" alt="" onerror="this.onerror=null;this.src='images/placeholder.svg'"></span>
         <span class="repair-fixture-option-copy"><strong>${esc(fixtureLabel(item))}</strong><small>ID ${Number(item.id)} · ${esc(item.category || 'ไฟ')}</small></span>
       </label>`).join('') : '<div class="text-muted small p-3">ไม่พบรายการไฟ</div>';
     fixtureOptions.querySelectorAll('input[name="repairFixtureChoice"]').forEach((radio) => {
       radio.addEventListener('change', () => {
-        selectedFixture = fixtures.find((item) => Number(item.id) === Number(radio.value)) || null;
-        fixtureIdInput.value = selectedFixture ? String(selectedFixture.id) : '';
-        selectedLabel.textContent = selectedFixture ? `เลือกแล้ว: ${fixtureLabel(selectedFixture)} (ID ${selectedFixture.id})` : 'ยังไม่ได้เลือกไฟ';
-        if (selectedFixture && !document.getElementById('repairFixtureCode').value) {
-          document.getElementById('repairFixtureCode').value = String(selectedFixture.id);
-        }
-        renderFixtureOptions();
+        pendingFixture = fixtures.find((item) => Number(item.id) === Number(radio.value)) || null;
+        fixtureOptions.querySelectorAll('.repair-fixture-option').forEach((option) => {
+          option.classList.toggle('selected', option.querySelector('input')?.checked === true);
+        });
+        pickerConfirm.disabled = !pendingFixture;
       });
     });
   }
+
+  function showPicker() {
+    if (!pickerHistoryState) {
+      history.pushState({ ...(history.state || {}), repairPicker: true }, '', location.href);
+      pickerHistoryState = true;
+    }
+    pendingFixture = selectedFixture;
+    renderFixtureOptions();
+    pickerConfirm.disabled = !pendingFixture;
+    formView.classList.add('d-none');
+    formActions.classList.add('d-none');
+    pickerView.classList.remove('d-none');
+    pickerActions.classList.remove('d-none');
+    modalTitle.textContent = 'เลือกอุปกรณ์ไฟ';
+    modalSubtitle.textContent = 'ค้นหาแล้วเลือกจากรายการจริง จากนั้นกดตกลง';
+    setTimeout(() => {
+      fixtureSearch.focus({ preventScroll: true });
+      fixtureSearch.scrollIntoView({ block: 'nearest' });
+    }, 60);
+  }
+
+  function returnToRepairForm(commitSelection, fromPopstate = false) {
+    const popPickerHistory = pickerHistoryState && !fromPopstate;
+    pickerHistoryState = false;
+    if (commitSelection && pendingFixture) {
+      selectedFixture = pendingFixture;
+      fixtureIdInput.value = String(selectedFixture.id);
+      selectedLabel.textContent = `${fixtureLabel(selectedFixture)} (ID ${selectedFixture.id})`;
+      if (!document.getElementById('repairFixtureCode').value) {
+        document.getElementById('repairFixtureCode').value = String(selectedFixture.id);
+      }
+    }
+    pendingFixture = selectedFixture;
+    pickerView.classList.add('d-none');
+    pickerActions.classList.add('d-none');
+    formView.classList.remove('d-none');
+    formActions.classList.remove('d-none');
+    modalTitle.textContent = 'เพิ่มรายการของเสีย';
+    modalSubtitle.textContent = 'เลือกไฟที่เสีย แล้วกรอกรหัสและอาการเสีย';
+    if (popPickerHistory) history.back();
+  }
+
+  window.addEventListener('popstate', () => {
+    if (!pickerView.classList.contains('d-none')) returnToRepairForm(false, true);
+  });
 
   async function loadRecords() {
     if (!window.sb) throw new Error((window.SB_DIAG && window.SB_DIAG.error) || 'Supabase client ไม่พร้อมใช้งาน');
@@ -120,12 +173,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+  document.getElementById('openFixturePicker').addEventListener('click', showPicker);
+  pickerConfirm.addEventListener('click', () => returnToRepairForm(true));
+  document.getElementById('repairPickerBack').addEventListener('click', () => returnToRepairForm(false));
+  modalClose.addEventListener('click', () => {
+    if (!pickerView.classList.contains('d-none')) returnToRepairForm(false);
+    else modal.hide();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !pickerView.classList.contains('d-none')) {
+      event.preventDefault();
+      event.stopPropagation();
+      returnToRepairForm(false);
+    }
+  }, true);
+
   document.getElementById('openRepairAdd').addEventListener('click', () => {
     form.reset();
     selectedFixture = null;
+    pendingFixture = null;
+    fixtureSearch.value = '';
     fixtureIdInput.value = '';
     selectedLabel.textContent = 'ยังไม่ได้เลือกไฟ';
     formError.textContent = '';
+    returnToRepairForm(false);
     renderFixtureOptions();
   });
 
