@@ -3115,3 +3115,21 @@ body.bk-open { overflow: hidden; }
   .modal-dialog { margin: .35rem; }
   .modal-body { max-height: calc(100dvh - 8.5rem); }
 }
+
+/* Booking workflow: prominent entry point and equipment cards in the booking sheet. */
+#bookingCreateBtn { min-height: 48px; font-weight: 700; }
+.bk-pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .65rem; padding: .6rem; }
+.bk-pick-card { display: grid; grid-template-columns: 1fr auto; gap: .45rem .65rem; align-items: center; padding: .75rem; border: 1px solid #dee2e6; border-radius: .75rem; background: #fff; }
+.bk-pick-card.is-picked { border-color: #198754; box-shadow: 0 0 0 1px #198754 inset; }
+.bk-pick-card.is-blocked { background: #f8f9fa; opacity: .75; }
+.bk-pick-card .bk-pick-name { grid-column: 1 / -1; font-weight: 650; white-space: normal; }
+.bk-pick-card .bk-stock { grid-column: 1 / -1; }
+.bk-pick-quantity input { width: 5.5rem; }
+.bk-pick-card .bk-add { min-height: 40px; padding: .35rem .8rem; }
+.bk-calendar-day.is-unavailable { color: #842029; background: #f8d7da; border-color: #dc3545; }
+.bk-calendar-day.is-unavailable.is-selected { background: #dc3545; color: #fff; }
+@media (max-width: 575.98px) {
+  .bk-pick-list { grid-template-columns: 1fr; padding: .4rem; }
+  .bk-pick-card { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .bk-pick-card .bk-pick-name, .bk-pick-card .bk-stock { grid-column: 1 / -1; }
+}

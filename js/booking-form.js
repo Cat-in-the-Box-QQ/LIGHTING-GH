@@ -107,7 +107,8 @@ const BookingForm = (() => {
       originalItems: new Map(), // สต็อกที่ใบเดิมถืออยู่ เอามาบวกคืนเป็นเพดานตอนแก้รายการ
       catalogue: [],           // ทั้งคลัง
       byKey: new Map(),
-      avail: new Map(),        // "fixture:12" -> {stock,booked,available,stockUnknown}
+      avail: new Map(),        // "fixture:12" -> minimum stock across selected dates
+      dailyAvailability: new Map(), // ISO date -> Map(item key -> availability row)
       availOk: false,
       availError: null,
       loading: false,
@@ -210,6 +211,7 @@ const BookingForm = (() => {
       return;
     }
     const perDay = results.map((r) => new Map((r.rows || []).map((row) => [key(row.itemType, row.itemId), row])));
+    st.dailyAvailability = new Map(dates.map((date, index) => [date, perDay[index]]));
     const merged = new Map();
     perDay[0].forEach((first, k) => {
       const rows = perDay.map((m) => m.get(k)).filter(Boolean);
@@ -616,13 +618,16 @@ const BookingForm = (() => {
       const s = stockLabelFor(c.itemType, c.itemId);
       const line = st.lines.get(key(c.itemType, c.itemId));
       const blocked = max === null || max <= 0;
-      return `<div class="bk-pick-row${line ? ' is-picked' : ''}${blocked ? ' is-blocked' : ''}">
+      return `<div class="bk-pick-row bk-pick-card${line ? ' is-picked' : ''}${blocked ? ' is-blocked' : ''}">
         <span class="bk-pick-name" title="${esc(c.itemName)}">${esc(c.itemName)}</span>
         <span class="bk-stock ${esc(s.cls)}">${esc(s.text)}</span>
         ${line ? `<span class="bk-pick-in">ในใบจอง ${esc(line.quantity)}</span>` : ''}
+        <label class="bk-pick-quantity"><span class="visually-hidden">จำนวน ${esc(c.itemName)}</span>
+          <input type="number" class="form-control form-control-sm" min="1" max="${max === null ? 0 : esc(max)}" value="1" data-bk-pick-qty="${esc(c.itemType)}:${esc(c.itemId)}" ${blocked ? 'disabled' : ''}>
+        </label>
         <button type="button" class="bk-add" data-bk="add" data-type="${esc(c.itemType)}" data-id="${esc(c.itemId)}"
                 ${blocked ? 'disabled' : ''}
-                title="${blocked ? (max === null ? 'ยังไม่ระบุจำนวนในสต็อก — จองไม่ได้' : 'ถูกจองเต็มแล้ววันนี้') : 'เพิ่มลงใบจอง'}">+</button>
+                title="${blocked ? (max === null ? 'ยังไม่ระบุจำนวนในสต็อก — จองไม่ได้' : 'ถูกจองเต็มแล้ววันนี้') : 'เพิ่มจำนวนลงใบจอง'}">เพิ่ม</button>
       </div>`;
     }).join('');
 
@@ -664,6 +669,22 @@ const BookingForm = (() => {
     return parts.join(', ');
   }
 
+  function unavailableDates() {
+    const blocked = [];
+    if (!st.dailyAvailability) return blocked;
+    st.dailyAvailability.forEach((rows, date) => {
+      for (const line of st.lines.values()) {
+        const row = rows.get(key(line.itemType, line.itemId));
+        if (row && !row.stockUnknown && row.available !== null && row.available !== undefined
+            && line.quantity > num(row.available, 0)) {
+          blocked.push(date);
+          break;
+        }
+      }
+    });
+    return blocked;
+  }
+
   function calendarPickerHtml(canEdit) {
     if (!st.calendarOpen) return '';
     const [year, month] = String(st.calendarMonth || st.date || st.today).slice(0, 7).split('-').map(Number);
@@ -679,8 +700,9 @@ const BookingForm = (() => {
     for (let day = 1; day <= daysInMonth; day++) {
       const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const selected = st.draftDates.includes(iso);
+      const conflict = unavailableDates().includes(iso);
       const disabled = !canEdit || (st.today && iso < st.today);
-      cells.push(`<button type="button" class="bk-calendar-day${selected ? ' is-selected' : ''}" data-bk="calendar-day" data-date="${iso}"
+      cells.push(`<button type="button" class="bk-calendar-day${selected ? ' is-selected' : ''}${conflict ? ' is-unavailable' : ''}" data-bk="calendar-day" data-date="${iso}"
         aria-pressed="${selected}" ${disabled ? 'disabled' : ''}>${day}</button>`);
     }
     return `<div class="bk-calendar-popover" role="dialog" aria-label="เลือกวันที่จอง">
@@ -705,6 +727,25 @@ const BookingForm = (() => {
     st.calendarMonth = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-01`;
   }
 
+  function availabilityWarningHtml() {
+    const dates = unavailableDates();
+    if (!dates.length) return '';
+    const i18n = window.I18N;
+    const prefix = i18n ? i18n.translate('อุปกรณ์ในใบจองมีจำนวนไม่พอในวันที่') : 'อุปกรณ์ในใบจองมีจำนวนไม่พอในวันที่';
+    const suffix = i18n ? i18n.translate('วันที่ไม่พร้อมถูกทำเครื่องหมายสีแดงในปฏิทิน') : 'วันที่ไม่พร้อมถูกทำเครื่องหมายสีแดงในปฏิทิน';
+    const text = `${prefix} ${dates.map(thDateLong).join(', ')} — ${suffix}`;
+    return `<div class="bk-msg bk-msg-err" role="alert" data-i18n-skip>${esc(text)}</div>`;
+  }
+
+  function publishAvailabilityWarning() {
+    const dates = unavailableDates();
+    const i18n = window.I18N;
+    const text = dates.length
+      ? `${i18n ? i18n.translate('แจ้งเตือน: ใบจองมีอุปกรณ์ไม่พอในวันที่') : 'แจ้งเตือน: ใบจองมีอุปกรณ์ไม่พอในวันที่'} ${dates.map(thDateLong).join(', ')} — ${i18n ? i18n.translate('กรุณาปรับจำนวนหรือวันที่ก่อนบันทึก') : 'กรุณาปรับจำนวนหรือวันที่ก่อนบันทึก'}`
+      : '';
+    try { window.dispatchEvent(new CustomEvent('booking:availability-warning', { detail: { text } })); } catch (e) { /* optional page-level notice */ }
+  }
+
   function bodyHtml() {
     const p = currentPerson();
     const canEdit = !!(p && p.loggedIn && p.id);
@@ -715,6 +756,7 @@ const BookingForm = (() => {
     }
 
     return `${personBlock()}
+      ${availabilityWarningHtml()}
       ${st.demoContext ? `<div class="bk-msg bk-msg-info">ℹ️ ปฏิทินข้างบนกำลังแสดง <strong>ข้อมูลตัวอย่าง</strong> — แต่ใบจองนี้และยอดคงเหลือในฟอร์มนี้มาจาก <strong>ฐานข้อมูลจริง</strong> (สลับปุ่มมุมขวาบนเป็น "ข้อมูลจริง" เพื่อเห็นยอดตรงกัน)</div>` : ''}
       ${!st.availOk && st.availError ? `<div class="bk-msg bk-msg-info">⚠️ ${esc(st.availError)} — ฟอร์มจะยึดจำนวนสต็อกทั้งคลังเป็นเพดานชั่วคราว และฐานข้อมูลจะตรวจซ้ำอีกครั้งตอนบันทึก</div>` : ''}
       <div class="bk-fields">
@@ -787,6 +829,7 @@ const BookingForm = (() => {
     if (title) title.textContent = st.editBookingId ? 'แก้ไขใบจองอุปกรณ์' : (st.savedBookingId ? 'บันทึกใบจองแล้ว' : 'สร้างใบจองอุปกรณ์');
     if (body) body.innerHTML = bodyHtml();
     if (foot) foot.innerHTML = footHtml();
+    publishAvailabilityWarning();
   }
 
   // ---- ผูกเหตุการณ์ (delegate ทั้งแผง จึงไม่ต้องผูกใหม่ทุกครั้งที่ render) ----
@@ -807,7 +850,13 @@ const BookingForm = (() => {
       const type = el.getAttribute('data-type') || '';
       const id = Number(el.getAttribute('data-id'));
 
-      if (action === 'add') { ev.preventDefault(); addLine(type, id, 1); }
+      if (action === 'add') {
+        ev.preventDefault();
+        const pickKey = key(type, id);
+        const qtyInput = [...overlayEl.querySelectorAll('[data-bk-pick-qty]')]
+          .find((input) => input.getAttribute('data-bk-pick-qty') === pickKey);
+        addLine(type, id, Math.max(1, num(qtyInput && qtyInput.value, 1)));
+      }
       else if (action === 'inc') {
         ev.preventDefault();
         const line = st.lines.get(key(type, id));
