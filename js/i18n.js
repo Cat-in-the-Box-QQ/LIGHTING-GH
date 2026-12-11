@@ -280,6 +280,7 @@ const I18N = (() => {
     "เลือกรายการอุปกรณ์": "Choose equipment",
     "ค้นหาชื่อหรือแบรนด์…": "Search name or brand…",
     "ค้นหาชื่อหรือแบรนด์": "Search name or brand",
+    "ประเภทอุปกรณ์": "Equipment type",
     "จองได้": "Available to book",
     "ในคลัง": "In catalog",
     "ขาด": "Short",

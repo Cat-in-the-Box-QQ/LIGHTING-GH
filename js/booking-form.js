@@ -116,6 +116,8 @@ const BookingForm = (() => {
       message: null,           // {kind:'error'|'ok'|'info', text}
       query: '',
       pickerOpen: false,
+      selectedPickerGroups: new Set(),
+      selectedPickerBrands: new Set(),
       tab: 'fixture',
       savedBookingId: null,
       // ปฏิทินที่เรียกฟอร์มมาอาจกำลังแสดงข้อมูลตัวอย่างอยู่ — ต้องบอกให้ชัด
@@ -556,6 +558,8 @@ const BookingForm = (() => {
     const tab = resolveTab();
     return st.catalogue.filter((c) => {
       if (groupOfRow(c) !== tab) return false;
+      if (st.selectedPickerGroups.size && !st.selectedPickerGroups.has(groupOfRow(c))) return false;
+      if (st.selectedPickerBrands.size && !st.selectedPickerBrands.has(String(c.brand || '').trim())) return false;
       if (!q) return true;
       return [c.itemName, c.brand, c.model].some((value) => String(value || '').toLowerCase().includes(q));
     });
@@ -632,6 +636,22 @@ const BookingForm = (() => {
     </table>`;
   }
 
+  function pickerFacetHtml() {
+    const groupCounts = new Map();
+    const brandCounts = new Map();
+    st.catalogue.forEach((item) => {
+      const group = groupOfRow(item);
+      groupCounts.set(group, (groupCounts.get(group) || 0) + 1);
+      const brand = String(item.brand || '').trim();
+      if (brand) brandCounts.set(brand, (brandCounts.get(brand) || 0) + 1);
+    });
+    const checkGroup = (kind, value, label, count, selected) => `<label class="bk-facet-option"><input type="checkbox" data-bk="picker-facet" data-facet="${kind}" data-value="${esc(value)}" ${selected ? 'checked' : ''}><span>${esc(label)}</span><small>${count}</small></label>`;
+    return `<div class="bk-facet-groups">
+      <fieldset class="bk-facet-set"><legend>${window.I18N ? window.I18N.translate('ประเภทอุปกรณ์') : 'ประเภทอุปกรณ์'}</legend>${[...groupCounts].map(([value, count]) => checkGroup('group', value, groupLabel(value), count, st.selectedPickerGroups.has(value))).join('')}</fieldset>
+      <fieldset class="bk-facet-set"><legend>${window.I18N ? window.I18N.translate('แบรนด์') : 'แบรนด์'}</legend><div class="bk-facet-brands">${[...brandCounts].sort(([a], [b]) => a.localeCompare(b)).map(([value, count]) => checkGroup('brand', value, value, count, st.selectedPickerBrands.has(value))).join('')}</div></fieldset>
+    </div>`;
+  }
+
   function pickerHtml() {
     const groups = groupsInCatalogue();
     const tab = resolveTab();
@@ -674,6 +694,7 @@ const BookingForm = (() => {
           </div>
           <input type="search" class="form-control form-control-sm bk-search" placeholder="${esc(window.I18N ? window.I18N.translate('ค้นหาชื่อหรือแบรนด์…') : 'ค้นหาชื่อหรือแบรนด์…')}" value="${esc(st.query)}" data-bk="search" aria-label="${esc(window.I18N ? window.I18N.translate('ค้นหาชื่อหรือแบรนด์') : 'ค้นหาชื่อหรือแบรนด์')}">
         </div>
+        ${pickerFacetHtml()}
         <div class="bk-pick-list" data-bk="list">
           ${st.catalogue.length === 0
             ? `<div class="bk-pick-empty">ยังโหลดรายการจากคลังไม่ได้ — ต้องเข้าสู่ระบบก่อน</div>`
@@ -925,6 +946,14 @@ const BookingForm = (() => {
       const id = Number(el.getAttribute('data-id'));
 
       if (action === 'picker-open') { ev.preventDefault(); st.pickerOpen = true; render(); }
+      else if (action === 'picker-facet') {
+        const input = el;
+        const facet = input.getAttribute('data-facet');
+        const value = String(input.getAttribute('data-value') || '');
+        const selected = facet === 'brand' ? st.selectedPickerBrands : st.selectedPickerGroups;
+        if (selected.has(value)) selected.delete(value); else selected.add(value);
+        render();
+      }
       else if (action === 'picker-close') { ev.preventDefault(); st.pickerOpen = false; render(); }
       else if (action === 'add') {
         ev.preventDefault();
