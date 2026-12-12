@@ -118,6 +118,8 @@ const BookingForm = (() => {
       pickerOpen: false,
       selectedPickerGroups: new Set(),
       selectedPickerBrands: new Set(),
+      mobileFiltersOpen: false,
+      mobileFilterFabPosition: null,
       tab: 'fixture',
       savedBookingId: null,
       // ปฏิทินที่เรียกฟอร์มมาอาจกำลังแสดงข้อมูลตัวอย่างอยู่ — ต้องบอกให้ชัด
@@ -645,7 +647,7 @@ const BookingForm = (() => {
       const brand = String(item.brand || '').trim();
       if (brand) brandCounts.set(brand, (brandCounts.get(brand) || 0) + 1);
     });
-    const checkGroup = (kind, value, label, count, selected) => `<label class="bk-facet-option"><input type="checkbox" data-bk="picker-facet" data-facet="${kind}" data-value="${esc(value)}" ${selected ? 'checked' : ''}><span>${esc(label)}</span><small>${count}</small></label>`;
+    const checkGroup = (kind, value, label, count, selected) => `<label class="bk-facet-option"><input type="checkbox" data-picker-facet="${kind}" data-value="${esc(value)}" ${selected ? 'checked' : ''}><span>${esc(label)}</span><small>${count}</small></label>`;
     return `<div class="bk-facet-groups">
       <fieldset class="bk-facet-set"><legend>${window.I18N ? window.I18N.translate('ประเภทอุปกรณ์') : 'ประเภทอุปกรณ์'}</legend>${[...groupCounts].map(([value, count]) => checkGroup('group', value, groupLabel(value), count, st.selectedPickerGroups.has(value))).join('')}</fieldset>
       <fieldset class="bk-facet-set"><legend>${window.I18N ? window.I18N.translate('แบรนด์') : 'แบรนด์'}</legend><div class="bk-facet-brands">${[...brandCounts].sort(([a], [b]) => a.localeCompare(b)).map(([value, count]) => checkGroup('brand', value, value, count, st.selectedPickerBrands.has(value))).join('')}</div></fieldset>
@@ -688,13 +690,17 @@ const BookingForm = (() => {
     return `<div class="bk-catalogue-backdrop${st.pickerOpen ? '' : ' is-hidden'}" role="presentation">
       <section class="bk-catalogue-modal" role="dialog" aria-modal="true" aria-label="เลือกรายการอุปกรณ์">
         <header class="bk-catalogue-head"><h4>${window.I18N ? window.I18N.translate('เพิ่มอุปกรณ์ในใบจอง') : 'เพิ่มอุปกรณ์ในใบจอง'}</h4><button type="button" class="btn-close" data-bk="picker-close" aria-label="ปิด"></button></header>
-        <div class="bk-picker-bar">
-          <div class="btn-group btn-group-sm bk-tab-group" role="group" aria-label="ประเภทของ">
-            ${groups.map((g) => `<button type="button" class="btn btn-outline-dark${g.key === tab ? ' active' : ''}" data-bk="tab" data-tab="${esc(g.key)}" data-i18n-skip>${esc(groupLabel(g.key))} (${esc(g.count)})</button>`).join('')}
+        <div class="bk-mobile-filter-popup${st.mobileFiltersOpen ? ' is-open' : ''}" data-bk-filter-popup>
+          <div class="bk-picker-bar">
+            <div class="btn-group btn-group-sm bk-tab-group" role="group" aria-label="ประเภทของ">
+              ${groups.map((g) => `<button type="button" class="btn btn-outline-dark${g.key === tab ? ' active' : ''}" data-bk="tab" data-tab="${esc(g.key)}" data-i18n-skip>${esc(groupLabel(g.key))} (${esc(g.count)})</button>`).join('')}
+            </div>
+            <input type="search" class="form-control form-control-sm bk-search" placeholder="${esc(window.I18N ? window.I18N.translate('ค้นหาชื่อหรือแบรนด์…') : 'ค้นหาชื่อหรือแบรนด์…')}" value="${esc(st.query)}" data-bk="search" aria-label="${esc(window.I18N ? window.I18N.translate('ค้นหาชื่อหรือแบรนด์') : 'ค้นหาชื่อหรือแบรนด์')}">
           </div>
-          <input type="search" class="form-control form-control-sm bk-search" placeholder="${esc(window.I18N ? window.I18N.translate('ค้นหาชื่อหรือแบรนด์…') : 'ค้นหาชื่อหรือแบรนด์…')}" value="${esc(st.query)}" data-bk="search" aria-label="${esc(window.I18N ? window.I18N.translate('ค้นหาชื่อหรือแบรนด์') : 'ค้นหาชื่อหรือแบรนด์')}">
+          ${pickerFacetHtml()}
+          <button type="button" class="btn btn-dark bk-mobile-filter-done" data-bk="mobile-filter-close">${window.I18N ? window.I18N.translate('แสดงผลลัพธ์') : 'แสดงผลลัพธ์'}</button>
         </div>
-        ${pickerFacetHtml()}
+        <button type="button" class="bk-filter-fab" data-bk="mobile-filter-toggle" aria-label="${esc(window.I18N ? window.I18N.translate('เปิดค้นหาและตัวกรอง') : 'เปิดค้นหาและตัวกรอง')}" aria-expanded="${st.mobileFiltersOpen}" ${st.mobileFilterFabPosition ? `style="left:${Math.round(st.mobileFilterFabPosition.left)}px;top:${Math.round(st.mobileFilterFabPosition.top)}px;right:auto;bottom:auto"` : ''}>⚙</button>
         <div class="bk-pick-list" data-bk="list">
           ${st.catalogue.length === 0
             ? `<div class="bk-pick-empty">ยังโหลดรายการจากคลังไม่ได้ — ต้องเข้าสู่ระบบก่อน</div>`
@@ -924,6 +930,46 @@ const BookingForm = (() => {
       }
     }, true);
 
+    overlayEl.addEventListener('change', (ev) => {
+      const input = ev.target;
+      if (!input || !input.matches || !input.matches('[data-picker-facet]')) return;
+      const facet = input.getAttribute('data-picker-facet');
+      const value = String(input.getAttribute('data-value') || '');
+      const selected = facet === 'brand' ? st.selectedPickerBrands : st.selectedPickerGroups;
+      if (input.checked) selected.add(value); else selected.delete(value);
+      render();
+    });
+
+    let dragState = null;
+    overlayEl.addEventListener('pointerdown', (ev) => {
+      const fab = ev.target && ev.target.closest && ev.target.closest('.bk-filter-fab');
+      if (!fab) return;
+      dragState = { fab, pointerId: ev.pointerId, x: ev.clientX, y: ev.clientY, rect: fab.getBoundingClientRect(), moved: false };
+      try { fab.setPointerCapture(ev.pointerId); } catch (e) { /* touch/mouse fallback */ }
+    });
+    overlayEl.addEventListener('pointermove', (ev) => {
+      if (!dragState || ev.pointerId !== dragState.pointerId) return;
+      const dx = ev.clientX - dragState.x;
+      const dy = ev.clientY - dragState.y;
+      if (Math.abs(dx) + Math.abs(dy) > 5) dragState.moved = true;
+      if (!dragState.moved) return;
+      ev.preventDefault();
+      const left = Math.max(8, Math.min(window.innerWidth - dragState.rect.width - 8, dragState.rect.left + dx));
+      const top = Math.max(8, Math.min(window.innerHeight - dragState.rect.height - 8, dragState.rect.top + dy));
+      dragState.fab.style.left = `${left}px`;
+      dragState.fab.style.top = `${top}px`;
+      dragState.fab.style.right = 'auto';
+      dragState.fab.style.bottom = 'auto';
+      st.mobileFilterFabPosition = { left, top };
+    });
+    const finishFabDrag = (ev) => {
+      if (!dragState || ev.pointerId !== dragState.pointerId) return;
+      if (dragState.moved) dragState.fab.dataset.dragged = '1';
+      dragState = null;
+    };
+    overlayEl.addEventListener('pointerup', finishFabDrag);
+    overlayEl.addEventListener('pointercancel', finishFabDrag);
+
     overlayEl.addEventListener('click', async (ev) => {
       const t = ev.target;
       if (t && t.classList && t.classList.contains('bk-catalogue-backdrop')) {
@@ -946,15 +992,14 @@ const BookingForm = (() => {
       const id = Number(el.getAttribute('data-id'));
 
       if (action === 'picker-open') { ev.preventDefault(); st.pickerOpen = true; render(); }
-      else if (action === 'picker-facet') {
-        const input = el;
-        const facet = input.getAttribute('data-facet');
-        const value = String(input.getAttribute('data-value') || '');
-        const selected = facet === 'brand' ? st.selectedPickerBrands : st.selectedPickerGroups;
-        if (selected.has(value)) selected.delete(value); else selected.add(value);
+      else if (action === 'picker-close') { ev.preventDefault(); st.pickerOpen = false; render(); }
+      else if (action === 'mobile-filter-toggle') {
+        ev.preventDefault();
+        if (el.dataset.dragged === '1') { el.dataset.dragged = '0'; return; }
+        st.mobileFiltersOpen = !st.mobileFiltersOpen;
         render();
       }
-      else if (action === 'picker-close') { ev.preventDefault(); st.pickerOpen = false; render(); }
+      else if (action === 'mobile-filter-close') { ev.preventDefault(); st.mobileFiltersOpen = false; render(); }
       else if (action === 'add') {
         ev.preventDefault();
         const pickKey = key(type, id);
@@ -1079,7 +1124,8 @@ const BookingForm = (() => {
     overlayEl.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') {
         ev.preventDefault();
-        if (st.pickerOpen) { st.pickerOpen = false; render(); }
+        if (st.mobileFiltersOpen) { st.mobileFiltersOpen = false; render(); }
+        else if (st.pickerOpen) { st.pickerOpen = false; render(); }
         else close({ saved: false });
       }
       // Enter ในช่องกรอก = บันทึก (ยกเว้น textarea)

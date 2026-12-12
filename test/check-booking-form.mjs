@@ -234,6 +234,25 @@ await S3.win.BookingForm.open({ date: '2026-11-20' });
   ok('แท็บอุปกรณ์ไม่ปนอุปกรณ์เสริม', !body.includes('5 m Extension Cable'));
   ok('มีปุ่มสลับไปแท็บอุปกรณ์เสริม', body.includes('data-bk="tab"') && body.includes('อุปกรณ์เสริม (2)'));
   ok('ไม่มี undefined/NaN หลุดออกมา', !body.includes('undefined') && !body.includes('NaN'));
+  const facetMatch = body.match(/data-picker-facet="([^"]+)" data-value="([^"]+)"/);
+  ok('มีตัวกรองแบบ checkbox สำหรับติ๊กเลือก', !!facetMatch);
+  if (facetMatch) {
+    S3.doc.body.children[0].fire('change', {
+      target: {
+        matches: (selector) => selector === '[data-picker-facet]',
+        getAttribute: (name) => name === 'data-picker-facet' ? facetMatch[1] : (name === 'data-value' ? facetMatch[2] : null),
+        checked: true,
+      },
+    });
+    ok('ติ๊ก checkbox แล้วตัวกรองยังอยู่และค่าถูกเก็บ ไม่ปิด popup', bodyHtmlOf(S3).includes(`data-value="${facetMatch[2]}" checked`));
+    S3.doc.body.children[0].fire('change', {
+      target: {
+        matches: (selector) => selector === '[data-picker-facet]',
+        getAttribute: (name) => name === 'data-picker-facet' ? facetMatch[1] : (name === 'data-value' ? facetMatch[2] : null),
+        checked: false,
+      },
+    });
+  }
 }
 
 console.log('\n[4] รายการที่จองไม่ได้ ต้องกดไม่ได้และบอกเหตุผล');
