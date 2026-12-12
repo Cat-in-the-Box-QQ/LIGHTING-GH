@@ -3429,3 +3429,11 @@ body.bk-open { overflow: hidden; }
   .bk-catalogue-backdrop { background: rgba(20, 25, 32, .28); }
   .mobile-filter-panel.is-open { background: rgba(20, 25, 32, .24); }
 }
+
+@media (max-width: 767.98px) {
+  .modal-backdrop.show { opacity: .28; }
+  .modal-content, .modal-header, .modal-body, .modal-footer {
+    background-color: #fff;
+    color: #212529;
+  }
+}

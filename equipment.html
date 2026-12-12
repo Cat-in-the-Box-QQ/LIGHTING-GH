@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
-<link href="css/style.css?v=mobile-popup-backlight-20261212" rel="stylesheet">
+<link href="css/style.css?v=mobile-light-back-history-20261212" rel="stylesheet">
 </head>
 <body>
 
@@ -156,7 +156,18 @@ let currentModalItem = null;
 let returnToFixtureItem = null;
 let restoringFixtureModal = false;
 
-document.getElementById('detailModal').addEventListener('hide.bs.modal', (event) => {
+const detailModalEl = document.getElementById('detailModal');
+let detailModalHistoryOpen = false;
+let suppressDetailPopstate = false;
+let hidingDetailFromPopstate = false;
+detailModalEl.addEventListener('show.bs.modal', () => {
+  if (detailModalHistoryOpen) return;
+  try {
+    history.pushState({ ...(history.state || {}), __equipmentDetailModal: true }, '');
+    detailModalHistoryOpen = true;
+  } catch (e) { /* history unavailable in embedded preview */ }
+});
+detailModalEl.addEventListener('hide.bs.modal', (event) => {
   if (!returnToFixtureItem || restoringFixtureModal) return;
   event.preventDefault();
   const fixture = returnToFixtureItem;
@@ -164,6 +175,20 @@ document.getElementById('detailModal').addEventListener('hide.bs.modal', (event)
   restoringFixtureModal = true;
   showDetail(fixture._key);
   restoringFixtureModal = false;
+});
+detailModalEl.addEventListener('hide.bs.modal', (event) => {
+  if (event.defaultPrevented || hidingDetailFromPopstate || !detailModalHistoryOpen) return;
+  detailModalHistoryOpen = false;
+  suppressDetailPopstate = true;
+  try { history.back(); } catch (e) { suppressDetailPopstate = false; }
+});
+window.addEventListener('popstate', () => {
+  if (suppressDetailPopstate) { suppressDetailPopstate = false; return; }
+  if (!detailModalHistoryOpen) return;
+  detailModalHistoryOpen = false;
+  hidingDetailFromPopstate = true;
+  getDetailModalInstance().hide();
+  hidingDetailFromPopstate = false;
 });
 
 function currentPageSize() {
