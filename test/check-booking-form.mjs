@@ -234,6 +234,25 @@ await S3.win.BookingForm.open({ date: '2026-11-20' });
   ok('แท็บอุปกรณ์ไม่ปนอุปกรณ์เสริม', !body.includes('5 m Extension Cable'));
   ok('มีปุ่มสลับไปแท็บอุปกรณ์เสริม', body.includes('data-bk="tab"') && body.includes('อุปกรณ์เสริม (2)'));
   ok('ไม่มี undefined/NaN หลุดออกมา', !body.includes('undefined') && !body.includes('NaN'));
+  const facetMatch = body.match(/data-picker-facet="([^"]+)" data-value="([^"]+)"/);
+  ok('มีตัวกรองแบบ checkbox สำหรับติ๊กเลือก', !!facetMatch);
+  if (facetMatch) {
+    S3.doc.body.children[0].fire('change', {
+      target: {
+        matches: (selector) => selector === '[data-picker-facet]',
+        getAttribute: (name) => name === 'data-picker-facet' ? facetMatch[1] : (name === 'data-value' ? facetMatch[2] : null),
+        checked: true,
+      },
+    });
+    ok('ติ๊ก checkbox แล้วตัวกรองยังอยู่และค่าถูกเก็บ ไม่ปิด popup', bodyHtmlOf(S3).includes(`data-value="${facetMatch[2]}" checked`));
+    S3.doc.body.children[0].fire('change', {
+      target: {
+        matches: (selector) => selector === '[data-picker-facet]',
+        getAttribute: (name) => name === 'data-picker-facet' ? facetMatch[1] : (name === 'data-value' ? facetMatch[2] : null),
+        checked: false,
+      },
+    });
+  }
 }
 
 console.log('\n[4] รายการที่จองไม่ได้ ต้องกดไม่ได้และบอกเหตุผล');
@@ -492,7 +511,8 @@ console.log('\n[17] XSS — ข้อมูลจากฐานข้อมู�
   const body = bodyHtmlOf(sbx);
   ok('ชื่อรายการอันตรายถูก escape', !body.includes('<img src=x'), body.slice(0, 200));
   ok('payload ถูก escape เป็นข้อความ ไม่ใช่แท็กจริง', body.includes('&lt;img src=x onerror=&quot;'), body.slice(0, 240));
-  ok('ไม่มีแท็ก img จริงในฟอร์ม', !/<img/i.test(body));
+  ok('การ์ดแสดงภาพสินค้าเป็นแท็ก img จริง', /<img class="bk-pick-image"/.test(body));
+  ok('ค่า src ของภาพไม่เปิดทางให้ชื่ออุปกรณ์แทรก HTML', !/<img[^>]*src="[^"]*<img/i.test(body));
   // ต้องไล่ทีละ "แท็กจริง" แล้วลอกค่า attribute ออกก่อน — ถ้าสแกนทั้งก้อน
   // ข้อความที่ถูก escape แล้ว (&lt;img ... onerror=&quot;) จะทำให้ตรวจพลาดว่าเจอ
   const realTags = body.match(/<[a-z][^>]*>/gi) || [];

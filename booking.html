@@ -52,6 +52,8 @@
   </div>
 
   <div id="calBanner" class="mb-3" hidden></div>
+  <button type="button" id="bookingCreateBtn" class="btn btn-dark btn-lg mb-3">＋ <span data-i18n="booking.newEquipmentBooking">จองอุปกรณ์</span></button>
+  <div id="bookingAvailabilityNotice" class="alert alert-danger mb-3" role="status" hidden></div>
 
   <div id="calStats" class="row g-2 mb-3"></div>
 
@@ -160,6 +162,23 @@
     if (window.BookingCalendar && typeof window.BookingCalendar.init === 'function') {
       await window.BookingCalendar.init(opts);
     }
+
+    var createBtn = document.getElementById('bookingCreateBtn');
+    if (createBtn) createBtn.addEventListener('click', function () {
+      if (window.BookingForm) window.BookingForm.open({
+        date: '',
+        demoContext: !opts.provider || opts.provider.id !== 'live',
+        onSaved: function () { if (window.BookingCalendar) window.BookingCalendar.refresh(); },
+      });
+    });
+
+    window.addEventListener('booking:availability-warning', function (event) {
+      var notice = document.getElementById('bookingAvailabilityNotice');
+      if (!notice) return;
+      var detail = event && event.detail || {};
+      notice.hidden = !detail.text;
+      notice.textContent = detail.text || '';
+    });
 
     // ลิงก์มาจากการ์ดอุปกรณ์ / Set Builder -> เปิดฟอร์มจองต่อเลย
     if (bookParam && window.BookingForm) {
