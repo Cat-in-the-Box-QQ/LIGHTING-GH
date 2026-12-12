@@ -3450,3 +3450,17 @@ body.bk-open { overflow: hidden; }
   .bk-catalogue-backdrop { background: rgba(20, 25, 32, .14) !important; }
   .modal-backdrop.show { opacity: .14 !important; }
 }
+
+/* Merge the product photo visually into its white rounded card on phones. */
+@media (max-width: 767.98px) {
+  .fixture-card, .accessory-card, .bk-pick-card { background: #fff !important; }
+  .fixture-card > img,
+  .equipment-accessory-image,
+  .accessory-card-image,
+  .bk-pick-image {
+    background: #fff !important;
+    border-color: #fff !important;
+  }
+  .fixture-card > img { border-radius: 0; }
+  .bk-pick-image { padding: 0 !important; }
+}
