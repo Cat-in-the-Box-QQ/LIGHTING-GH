@@ -23,6 +23,47 @@ const BookingForm = (() => {
   let st = null;          // สถานะของฟอร์มที่เปิดอยู่
   let resolveClosed = null;
   let closedPromise = null;
+  const uiHistoryLayers = [];
+  let suppressUiPopstate = 0;
+  let uiToken = 0;
+
+  function pushUiHistory(layer) {
+    try {
+      if (!window.history || typeof window.history.pushState !== 'function') return;
+      window.history.pushState({ ...(window.history.state || {}), __bookingUi: layer, __bookingUiToken: ++uiToken }, '');
+      uiHistoryLayers.push(layer);
+    } catch (e) { /* history API can be unavailable in embedded previews */ }
+  }
+
+  function removeUiHistory(layer, fromPopstate = false) {
+    const index = uiHistoryLayers.lastIndexOf(layer);
+    if (index < 0) return;
+    uiHistoryLayers.splice(index, 1);
+    if (!fromPopstate) {
+      suppressUiPopstate++;
+      try { window.history.back(); } catch (e) { suppressUiPopstate--; }
+    }
+  }
+
+  function clearUiHistory(fromPopstate = false) {
+    const count = uiHistoryLayers.length;
+    uiHistoryLayers.length = 0;
+    if (!count || fromPopstate) return;
+    suppressUiPopstate++;
+    try { window.history.go(-count); } catch (e) { suppressUiPopstate--; }
+  }
+
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('popstate', () => {
+      if (suppressUiPopstate) { suppressUiPopstate--; return; }
+      const layer = uiHistoryLayers.pop();
+      if (!layer || !st) return;
+      if (layer === 'filters' && st.mobileFiltersOpen) st.mobileFiltersOpen = false;
+      else if (layer === 'catalogue' && st.pickerOpen) st.pickerOpen = false;
+      else if (layer === 'form') { close({ saved: false }, true); return; }
+      render();
+    });
+  }
 
   // ---- ตัวช่วยเล็ก ๆ -------------------------------------------------------
   function esc(v) {
@@ -994,15 +1035,29 @@ const BookingForm = (() => {
       const type = el.getAttribute('data-type') || '';
       const id = Number(el.getAttribute('data-id'));
 
-      if (action === 'picker-open') { ev.preventDefault(); st.pickerOpen = true; render(); }
-      else if (action === 'picker-close') { ev.preventDefault(); st.pickerOpen = false; render(); }
+      if (action === 'picker-open') {
+        ev.preventDefault();
+        if (!st.pickerOpen) pushUiHistory('catalogue');
+        st.pickerOpen = true; render();
+      }
+      else if (action === 'picker-close') {
+        ev.preventDefault();
+        if (st.pickerOpen) removeUiHistory('catalogue');
+        st.pickerOpen = false; render();
+      }
       else if (action === 'mobile-filter-toggle') {
         ev.preventDefault();
         if (el.dataset.dragged === '1') { el.dataset.dragged = '0'; return; }
+        if (!st.mobileFiltersOpen) pushUiHistory('filters');
+        else removeUiHistory('filters');
         st.mobileFiltersOpen = !st.mobileFiltersOpen;
         render();
       }
-      else if (action === 'mobile-filter-close') { ev.preventDefault(); st.mobileFiltersOpen = false; render(); }
+      else if (action === 'mobile-filter-close') {
+        ev.preventDefault();
+        if (st.mobileFiltersOpen) removeUiHistory('filters');
+        st.mobileFiltersOpen = false; render();
+      }
       else if (action === 'add') {
         ev.preventDefault();
         const pickKey = key(type, id);
@@ -1128,8 +1183,8 @@ const BookingForm = (() => {
     overlayEl.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') {
         ev.preventDefault();
-        if (st.mobileFiltersOpen) { st.mobileFiltersOpen = false; render(); }
-        else if (st.pickerOpen) { st.pickerOpen = false; render(); }
+        if (st.mobileFiltersOpen) { removeUiHistory('filters'); st.mobileFiltersOpen = false; render(); }
+        else if (st.pickerOpen) { removeUiHistory('catalogue'); st.pickerOpen = false; render(); }
         else close({ saved: false });
       }
       // Enter ในช่องกรอก = บันทึก (ยกเว้น textarea)
@@ -1206,6 +1261,7 @@ const BookingForm = (() => {
     </div>`;
     document.body.appendChild(overlayEl);
     document.body.classList.add('bk-open');
+    pushUiHistory('form');
     bind();
     render();
     const closed = whenClosed();
@@ -1215,8 +1271,9 @@ const BookingForm = (() => {
     return { closed, reopened: false };
   }
 
-  function close(result) {
+  function close(result, fromPopstate = false) {
     if (!overlayEl) return;
+    clearUiHistory(fromPopstate);
     const cb = st && st.onClose;
     const saved = !!(result && result.saved);
     const el = overlayEl;

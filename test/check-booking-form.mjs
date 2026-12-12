@@ -124,8 +124,26 @@ function makeSandbox({ role = 'crew', member = true, rpcError = null, availOk = 
     resetCache: () => {},
   };
   const storeLoads = [];
+  const windowListeners = new Map();
+  const historyEntries = [null];
+  let historyIndex = 0;
   const win = {
     sb,
+    addEventListener: (type, handler) => {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(handler);
+    },
+    dispatchEvent: (event) => { (windowListeners.get(event.type) || []).forEach((handler) => handler(event)); return true; },
+    history: {
+      get state() { return historyEntries[historyIndex]; },
+      pushState(state) { historyEntries.splice(historyIndex + 1); historyEntries.push(state); historyIndex++; },
+      go(delta) {
+        historyIndex = Math.max(0, Math.min(historyEntries.length - 1, historyIndex + Number(delta || 0)));
+        win.dispatchEvent({ type: 'popstate', state: historyEntries[historyIndex] });
+      },
+      back() { this.go(-1); },
+      userBack() { this.go(-1); },
+    },
     BookingLiveProvider: provider,
     BookingStore: { load: (o) => { storeLoads.push(o); return Promise.resolve(); } },
     AdminAuth: {
@@ -157,7 +175,7 @@ const switchTab = (sbx, tab) => click(sbx, 'tab', { 'data-tab': tab });
 const click = (sbx, action, attrs = {}) => sbx.doc.body.children[0].fire('click', {
   preventDefault() {},
   target: { closest: (sel) => (sel === '[data-bk]' || sel === `[data-bk="${action}"]`
-    ? { getAttribute: (k) => (k === 'data-bk' ? action : (attrs[k] ?? null)) }
+    ? { dataset: {}, getAttribute: (k) => (k === 'data-bk' ? action : (attrs[k] ?? null)) }
     : null) },
 });
 
@@ -468,7 +486,22 @@ console.log('\n[14] อ่านยอดรายวันจากฐานข
   ok('ของที่ไม่ระบุจำนวนก็ยังจองไม่ได้อยู่ดี', bodyHtmlOf(sbx).includes('ยังไม่ระบุจำนวน — จองไม่ได้'));
 }
 
-console.log('\n[15] ปิดฟอร์ม');
+console.log('\n[15] ปุ่มย้อนกลับของมือถือปิดชั้น popup ก่อน ไม่ย้อนออกจากหน้า');
+{
+  const sbx = makeSandbox();
+  await sbx.win.BookingForm.open({ date: '2026-11-20' });
+  click(sbx, 'picker-open');
+  click(sbx, 'mobile-filter-toggle');
+  sbx.win.history.userBack();
+  ok('ย้อนหนึ่งครั้งปิดแค่ popup ค้นหา/กรอง', bodyHtmlOf(sbx).includes('data-bk="mobile-filter-toggle"') && !/bk-mobile-filter-popup[^>]*is-open/.test(bodyHtmlOf(sbx)));
+  ok('ฟอร์มหลักยังเปิดอยู่', sbx.win.BookingForm.isOpen());
+  sbx.win.history.userBack();
+  ok('ย้อนครั้งที่สองปิด popup รายการอุปกรณ์', sbx.win.BookingForm.isOpen() && /bk-catalogue-backdrop[^>]*is-hidden/.test(bodyHtmlOf(sbx)));
+  sbx.win.history.userBack();
+  ok('ย้อนครั้งที่สามปิดใบจอง ไม่ย้อนออกจากหน้า', !sbx.win.BookingForm.isOpen() && sbx.doc.body.children.length === 0);
+}
+
+console.log('\n[16] ปิดฟอร์ม');
 {
   const sbx = makeSandbox();
   let closedWith = null;

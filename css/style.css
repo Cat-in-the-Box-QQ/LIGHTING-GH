@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --brand-dark: #12151c;
   --brand-accent: #ffb703;
   --card-bg: #ffffff;
@@ -3412,4 +3413,120 @@ body.bk-open { overflow: hidden; }
     background-color: #f4f5f7;
   }
   .fixture-card > img { padding: .35rem; }
+}
+
+/* Keep app surfaces light even when the phone/browser requests a dark color scheme. */
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: light !important; }
+  html, body { background-color: var(--page-bg, #f4f5f7) !important; color: #212529 !important; }
+  .bk-panel, .bk-catalogue-modal, .bk-mobile-filter-popup,
+  .mobile-filter-panel.is-open, .mobile-filter-panel.is-open .filter-panel,
+  .filter-panel, .filter-card, .bk-pick-card { background-color: #fff !important; color: #212529 !important; }
+  .form-control, .form-select, textarea { background-color: #fff; color: #212529; }
+}
+@media (max-width: 767.98px) {
+  .bk-backdrop { background: rgba(20, 25, 32, .32); }
+  .bk-catalogue-backdrop { background: rgba(20, 25, 32, .28); }
+  .mobile-filter-panel.is-open { background: rgba(20, 25, 32, .24); }
+}
+
+@media (max-width: 767.98px) {
+  .modal-backdrop.show { opacity: .28; }
+  .modal-content, .modal-header, .modal-body, .modal-footer {
+    background-color: #fff;
+    color: #212529;
+  }
+}
+
+/* Explicit phone surfaces: prevent Android/Chrome darkening catalog cards or modal sheets. */
+@media (max-width: 767.98px) {
+  html, body { color-scheme: only light !important; background: #f4f5f7 !important; color: #212529 !important; }
+  .fixture-card, .accessory-card, .equipment-card, .filter-panel, .stat-card,
+  .bk-panel, .bk-catalogue-modal, .modal-content, .cal-job, .booking-history-card {
+    background-color: #fff !important;
+    color: #212529 !important;
+  }
+  .bk-backdrop { background: rgba(20, 25, 32, .14) !important; }
+  .bk-catalogue-backdrop { background: rgba(20, 25, 32, .14) !important; }
+  .modal-backdrop.show { opacity: .14 !important; }
+}
+
+/* Merge the product photo visually into its white rounded card on phones. */
+@media (max-width: 767.98px) {
+  .fixture-card, .accessory-card, .bk-pick-card { background: #fff !important; }
+  .fixture-card > img,
+  .equipment-accessory-image,
+  .accessory-card-image,
+  .bk-pick-image {
+    background: #fff !important;
+    border-color: #fff !important;
+  }
+  .fixture-card > img { border-radius: 0; }
+  .bk-pick-image { padding: 0 !important; }
+  /* Portrait white devices (e.g. iPad Gen10) need more room to remain recognizable in the two-column phone grid. */
+  .fixture-card > img { height: 220px !important; padding: 0 !important; object-fit: contain !important; }
+}
+
+/* Consistent phone experience across every page: navigation, forms, cards, dialogs and tables. */
+@media (max-width: 767.98px) {
+  body { font-size: 15px; line-height: 1.5; }
+  .container, .container-fluid { width: 100%; max-width: 100%; }
+  .navbar { margin-bottom: .85rem !important; }
+  .navbar > .container, .navbar > .container-fluid { display: flex; flex-wrap: wrap; align-items: center; }
+  .navbar .container > .d-flex, .navbar .container-fluid > .d-flex {
+    width: 100%; flex-wrap: nowrap !important; gap: 1rem !important; overflow-x: auto; overflow-y: hidden;
+    padding: .2rem 0 .45rem; white-space: nowrap; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+  }
+  .navbar .nav-link { display: inline-flex; align-items: center; flex: 0 0 auto; min-height: 42px; padding: .35rem 0; }
+  .row { --bs-gutter-x: .85rem; --bs-gutter-y: .85rem; }
+  .btn, .form-control, .form-select, .page-link { min-height: 44px; }
+  .form-control, .form-select, textarea, input { font-size: 16px; }
+  .btn-sm { min-height: 42px; }
+  .btn-group { flex-wrap: wrap; }
+  .d-flex.justify-content-between { align-items: stretch; }
+  .d-flex.justify-content-between > .form-select,
+  .d-flex.justify-content-between > .form-control { flex: 1 1 9rem; min-width: 0; }
+  .table-responsive { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+  .table-responsive table { min-width: 38rem; }
+  .pagination { flex-wrap: wrap; justify-content: center; gap: .2rem; }
+  .card, .filter-panel, .stat-card, .fixture-card, .accessory-card, .repair-card { border-radius: .9rem; }
+  .fixture-card:hover, .cal-job.is-clickable:hover { transform: none; }
+  .fixture-card, .accessory-card, .repair-card, .stat-card { box-shadow: 0 2px 10px rgba(20,30,45,.08); }
+  .badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .alert { overflow-wrap: anywhere; }
+  .modal { --bs-modal-margin: 0; }
+  .modal-dialog, .modal-dialog-centered, .modal-dialog-scrollable {
+    width: 100%; max-width: none; height: 100dvh; min-height: 100dvh; margin: 0; align-items: stretch;
+  }
+  .modal-content { display: flex; flex-direction: column; width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .modal-header { position: sticky; top: 0; z-index: 2; flex: 0 0 auto; }
+  .modal-body { flex: 1 1 auto; max-height: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .modal-footer { position: sticky; bottom: 0; z-index: 2; flex: 0 0 auto; flex-wrap: wrap; gap: .5rem; padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+  .modal-footer > * { margin: 0; }
+  .bk-backdrop { inset: 0; align-items: stretch; padding: 0; }
+  .bk-panel { display: flex; flex-direction: column; width: 100%; min-height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .bk-head { position: sticky; top: 0; z-index: 3; flex: 0 0 auto; padding-top: max(.75rem, env(safe-area-inset-top)); }
+  .bk-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .bk-foot { position: sticky; bottom: 0; z-index: 3; flex: 0 0 auto; padding-bottom: max(.7rem, env(safe-area-inset-bottom)); background: #fff; }
+  .cal-toolbar, .cal-toolbar-group { flex-wrap: wrap; }
+  .cal-toolbar-group > * { max-width: 100%; }
+  .repair-page .repair-card-content { padding: .85rem; }
+  .repair-card-image { height: 190px; }
+  .setbuilder-page .cart-item { grid-template-columns: minmax(0, 1fr); }
+  .setbuilder-page .cart-item-side { grid-column: auto; }
+  #repairAddModal .modal-dialog { margin: 0; }
+  #repairAddModal .modal-content { max-height: 100dvh; }
+}
+
+@media (max-width: 575.98px) {
+  .container, .container-fluid { padding-left: .7rem; padding-right: .7rem; }
+  .navbar-brand { font-size: 1rem; }
+  .stat-card .stat-value { font-size: 1.45rem; }
+  .fixture-card .card-body, .repair-card-content { padding: .75rem; }
+  .card-add-row, .card-add-controls { gap: .45rem; }
+  .bk-cart { font-size: .82rem; }
+  .bk-cart th, .bk-cart td { padding: .45rem .3rem; }
+  .cal-toolbar .btn-group { width: auto; max-width: 100%; }
+  .cal-jump { width: min(100%, 12rem); }
+  .modal-footer > .btn { flex: 1 1 8rem; }
 }
