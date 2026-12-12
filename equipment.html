@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <title>อุปกรณ์ - Gear Head</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
-<link href="css/style.css?v=mobile-images-full-20261212" rel="stylesheet">
+<link href="css/style.css?v=mobile-popup-backlight-20261212" rel="stylesheet">
 </head>
 <body>
 
@@ -985,12 +986,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   const mobileFilterFab = document.getElementById('equipmentMobileFilterFab');
   const closeEquipmentFilters = document.getElementById('closeEquipmentFilters');
-  const setEquipmentFilterOpen = (open) => {
+  let equipmentFilterHistoryOpen = false;
+  let suppressEquipmentPopstate = false;
+  const setEquipmentFilterOpen = (open, fromPopstate = false) => {
+    const wasOpen = !!(mobileFilterPanel && mobileFilterPanel.classList.contains('is-open'));
+    if (wasOpen === !!open) return;
+    if (open) {
+      try { history.pushState({ ...(history.state || {}), __equipmentFilter: true }, ''); equipmentFilterHistoryOpen = true; } catch (e) { /* ignore embedded history restrictions */ }
+    } else if (equipmentFilterHistoryOpen && !fromPopstate) {
+      equipmentFilterHistoryOpen = false;
+      suppressEquipmentPopstate = true;
+      try { history.back(); } catch (e) { suppressEquipmentPopstate = false; }
+    } else equipmentFilterHistoryOpen = false;
     if (mobileFilterPanel) mobileFilterPanel.classList.toggle('is-open', !!open);
     if (mobileFilterFab) mobileFilterFab.setAttribute('aria-expanded', String(!!open));
     const toggle = document.getElementById('mobileFilterToggle');
     if (toggle && toggle.__setLabel) toggle.__setLabel(!!open);
   };
+  window.addEventListener('popstate', () => {
+    if (suppressEquipmentPopstate) { suppressEquipmentPopstate = false; return; }
+    if (equipmentFilterHistoryOpen) setEquipmentFilterOpen(false, true);
+  });
   if (mobileFilterFab && !mobileFilterFab.__filterBound) {
     mobileFilterFab.__filterBound = true;
     mobileFilterFab.addEventListener('click', () => {

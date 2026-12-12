@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --brand-dark: #12151c;
   --brand-accent: #ffb703;
   --card-bg: #ffffff;
@@ -3412,4 +3413,19 @@ body.bk-open { overflow: hidden; }
     background-color: #f4f5f7;
   }
   .fixture-card > img { padding: .35rem; }
+}
+
+/* Keep app surfaces light even when the phone/browser requests a dark color scheme. */
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: light !important; }
+  html, body { background-color: var(--page-bg, #f4f5f7) !important; color: #212529 !important; }
+  .bk-panel, .bk-catalogue-modal, .bk-mobile-filter-popup,
+  .mobile-filter-panel.is-open, .mobile-filter-panel.is-open .filter-panel,
+  .filter-panel, .filter-card, .bk-pick-card { background-color: #fff !important; color: #212529 !important; }
+  .form-control, .form-select, textarea { background-color: #fff; color: #212529; }
+}
+@media (max-width: 767.98px) {
+  .bk-backdrop { background: rgba(20, 25, 32, .32); }
+  .bk-catalogue-backdrop { background: rgba(20, 25, 32, .28); }
+  .mobile-filter-panel.is-open { background: rgba(20, 25, 32, .24); }
 }
