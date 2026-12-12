@@ -55,6 +55,7 @@
 
     <div class="col-md-9">
       <button id="mobileFilterToggle" class="btn btn-outline-dark btn-sm d-md-none w-100 mb-2" type="button">เปิดค้นหา / กรอง</button>
+      <button id="equipmentMobileFilterFab" class="equipment-filter-fab" type="button" aria-label="เปิดค้นหาและตัวกรอง">⚙</button>
       <!-- ตัวที่ติ๊กไว้โผล่เป็นป้ายที่นี่ กด ✕ ลบทีละตัวได้โดยไม่ต้องเปิดแผงกรอง -->
       <div id="facetPills" class="facet-pills" hidden></div>
       <div class="d-flex justify-content-between align-items-center mb-2 gap-2 flex-wrap">
@@ -982,12 +983,45 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (mobileFilterPanel) {
     facet.bindMobileToggle(document.getElementById('mobileFilterToggle'), mobileFilterPanel);
   }
+  const mobileFilterFab = document.getElementById('equipmentMobileFilterFab');
   const closeEquipmentFilters = document.getElementById('closeEquipmentFilters');
-  if (closeEquipmentFilters) closeEquipmentFilters.addEventListener('click', () => {
-    mobileFilterPanel?.classList.remove('is-open');
+  const setEquipmentFilterOpen = (open) => {
+    if (mobileFilterPanel) mobileFilterPanel.classList.toggle('is-open', !!open);
+    if (mobileFilterFab) mobileFilterFab.setAttribute('aria-expanded', String(!!open));
     const toggle = document.getElementById('mobileFilterToggle');
-    if (toggle && toggle.__setLabel) toggle.__setLabel(false);
-  });
+    if (toggle && toggle.__setLabel) toggle.__setLabel(!!open);
+  };
+  if (mobileFilterFab && !mobileFilterFab.__filterBound) {
+    mobileFilterFab.__filterBound = true;
+    mobileFilterFab.addEventListener('click', () => {
+      if (mobileFilterFab.dataset.dragged === '1') { mobileFilterFab.dataset.dragged = '0'; return; }
+      setEquipmentFilterOpen(!mobileFilterPanel?.classList.contains('is-open'));
+    });
+    let drag = null;
+    mobileFilterFab.addEventListener('pointerdown', (event) => {
+      drag = { x: event.clientX, y: event.clientY, rect: mobileFilterFab.getBoundingClientRect(), moved: false, id: event.pointerId };
+      try { mobileFilterFab.setPointerCapture(event.pointerId); } catch (e) { /* older touch browser */ }
+    });
+    mobileFilterFab.addEventListener('pointermove', (event) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const dx = event.clientX - drag.x; const dy = event.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
+      if (!drag.moved) return;
+      event.preventDefault();
+      const left = Math.max(8, Math.min(innerWidth - drag.rect.width - 8, drag.rect.left + dx));
+      const top = Math.max(8, Math.min(innerHeight - drag.rect.height - 8, drag.rect.top + dy));
+      mobileFilterFab.style.left = `${left}px`; mobileFilterFab.style.top = `${top}px`;
+      mobileFilterFab.style.right = 'auto'; mobileFilterFab.style.bottom = 'auto';
+    });
+    const finishDrag = (event) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      if (drag.moved) mobileFilterFab.dataset.dragged = '1';
+      drag = null;
+    };
+    mobileFilterFab.addEventListener('pointerup', finishDrag);
+    mobileFilterFab.addEventListener('pointercancel', finishDrag);
+  }
+  if (closeEquipmentFilters) closeEquipmentFilters.addEventListener('click', () => setEquipmentFilterOpen(false));
 
   const searchClear = document.getElementById('fSearchClear');
   if (searchClear) {
