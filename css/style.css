@@ -3463,4 +3463,6 @@ body.bk-open { overflow: hidden; }
   }
   .fixture-card > img { border-radius: 0; }
   .bk-pick-image { padding: 0 !important; }
+  /* Portrait white devices (e.g. iPad Gen10) need more room to remain recognizable in the two-column phone grid. */
+  .fixture-card > img { height: 220px !important; padding: 0 !important; object-fit: contain !important; }
 }
