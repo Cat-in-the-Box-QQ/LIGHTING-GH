@@ -3437,3 +3437,16 @@ body.bk-open { overflow: hidden; }
     color: #212529;
   }
 }
+
+/* Explicit phone surfaces: prevent Android/Chrome darkening catalog cards or modal sheets. */
+@media (max-width: 767.98px) {
+  html, body { color-scheme: only light !important; background: #f4f5f7 !important; color: #212529 !important; }
+  .fixture-card, .accessory-card, .equipment-card, .filter-panel, .stat-card,
+  .bk-panel, .bk-catalogue-modal, .modal-content, .cal-job, .booking-history-card {
+    background-color: #fff !important;
+    color: #212529 !important;
+  }
+  .bk-backdrop { background: rgba(20, 25, 32, .14) !important; }
+  .bk-catalogue-backdrop { background: rgba(20, 25, 32, .14) !important; }
+  .modal-backdrop.show { opacity: .14 !important; }
+}
