@@ -281,6 +281,8 @@ const I18N = (() => {
     "ค้นหาชื่อหรือแบรนด์…": "Search name or brand…",
     "ค้นหาชื่อหรือแบรนด์": "Search name or brand",
     "ประเภทอุปกรณ์": "Equipment type",
+    "ค้นหา / กรองอุปกรณ์": "Search / filter equipment",
+    "ปิดตัวกรอง": "Close filters",
     "แสดงผลลัพธ์": "Show results",
     "เปิดค้นหาและตัวกรอง": "Open search and filters",
     "จองได้": "Available to book",
