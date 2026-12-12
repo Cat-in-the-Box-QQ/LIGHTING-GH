@@ -30,7 +30,8 @@
     <div class="col-md-3">
       <div id="equipmentFiltersPanel" class="mobile-filter-panel">
         <div class="filter-panel">
-        <h6 class="mb-3">ค้นหา / กรอง</h6>
+        <div class="equipment-mobile-filter-head d-md-none"><strong>ค้นหา / กรองอุปกรณ์</strong><button id="closeEquipmentFilters" type="button" class="btn-close" aria-label="ปิดตัวกรอง"></button></div>
+        <h6 class="mb-3 d-none d-md-block">ค้นหา / กรอง</h6>
         <!-- รอบ 13: ผู้ใช้ขอ "เอาชนิดข้อมูลออก ใช้ประเภทแทน" และ "ปรับให้ใช้ตัวค้นหา
              ใช้งานง่ายกว่านี้ หรือแบบติกรายการ" — จึงเปลี่ยนจาก dropdown ทีละค่า
              เป็นกลุ่ม checkbox ที่ js/facet-filter.js วาดให้ตอนโหลดหน้า
@@ -981,6 +982,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (mobileFilterPanel) {
     facet.bindMobileToggle(document.getElementById('mobileFilterToggle'), mobileFilterPanel);
   }
+  const closeEquipmentFilters = document.getElementById('closeEquipmentFilters');
+  if (closeEquipmentFilters) closeEquipmentFilters.addEventListener('click', () => {
+    mobileFilterPanel?.classList.remove('is-open');
+    const toggle = document.getElementById('mobileFilterToggle');
+    if (toggle && toggle.__setLabel) toggle.__setLabel(false);
+  });
 
   const searchClear = document.getElementById('fSearchClear');
   if (searchClear) {

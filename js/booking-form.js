@@ -178,6 +178,10 @@ const BookingForm = (() => {
           enrich('accessories', 'accessory', 'id,name,image'),
         ]);
       }
+      if (!st.selectedPickerGroups.size) {
+        st.tab = resolveTab();
+        if (st.tab) st.selectedPickerGroups.add(st.tab);
+      }
       st.byKey = new Map(st.catalogue.map((c) => [key(c.itemType, c.itemId), c]));
       st.today = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : '';
       if (!st.date) st.date = st.today || '';
@@ -559,7 +563,6 @@ const BookingForm = (() => {
     const q = st.query.trim().toLowerCase();
     const tab = resolveTab();
     return st.catalogue.filter((c) => {
-      if (groupOfRow(c) !== tab) return false;
       if (st.selectedPickerGroups.size && !st.selectedPickerGroups.has(groupOfRow(c))) return false;
       if (st.selectedPickerBrands.size && !st.selectedPickerBrands.has(String(c.brand || '').trim())) return false;
       if (!q) return true;
@@ -1074,6 +1077,7 @@ const BookingForm = (() => {
         // รับเฉพาะกลุ่มที่มีจริง — ค่าแปลก ๆ (เช่น data-tab ที่ถูกแก้ใน DOM) ไม่ทำให้จอพัง
         const known = g ? g.isKnown(wanted) : (wanted === 'fixture' || wanted === 'accessory');
         st.tab = known ? wanted : resolveTab();
+        st.selectedPickerGroups = known ? new Set([wanted]) : new Set(st.tab ? [st.tab] : []);
         render();
       } else if (action === 'submit') { ev.preventDefault(); submit(); }
     });
