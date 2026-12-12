@@ -3395,3 +3395,21 @@ body.bk-open { overflow: hidden; }
 @media (min-width: 768px) {
   .equipment-filter-fab { display: none; }
 }
+
+/* On phones show the complete product image instead of cropping its edges. */
+@media (max-width: 575.98px) {
+  .fixture-card > img,
+  .equipment-card img,
+  .product-card img,
+  .accessory-card-image,
+  .equipment-accessory-image,
+  .selected-preview img,
+  .cart-item-image img,
+  .bk-pick-image,
+  .bk-cart-image {
+    object-fit: contain !important;
+    object-position: center;
+    background-color: #f4f5f7;
+  }
+  .fixture-card > img { padding: .35rem; }
+}
