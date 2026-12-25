@@ -215,7 +215,6 @@ create or replace function public.settle_booking(p_booking_id uuid)
 returns integer
 language plpgsql
 volatile
-security definer
 set search_path = public, pg_temp
 as $$
 declare
@@ -244,7 +243,6 @@ create or replace function public.settle_booking_group(p_booking_id uuid)
 returns integer
 language plpgsql
 volatile
-security definer
 set search_path = public, pg_temp
 as $$
 declare
