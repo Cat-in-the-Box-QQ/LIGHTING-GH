@@ -10,6 +10,7 @@ const suites = [
   ['Image references', 'check-images.mjs'],
   ['Data layer + AdminAuth', 'harness.mjs'],
   ['Member admin UI (เรนเดอร์จริงใน DOM ปลอม)', 'check-member-ui.mjs'],
+  ['Admin app-data backup snapshot validation', 'check-admin-backup.mjs'],
   ['Booking calendar (ปฏิทินจอง — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-calendar.mjs'],
   ['Booking job sheet (รายการเต็มของใบงาน — jsdom)', 'check-booking-jobsheet.mjs'],
   ['Booking form (ฟอร์มสร้างใบจองจริง — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-form.mjs'],

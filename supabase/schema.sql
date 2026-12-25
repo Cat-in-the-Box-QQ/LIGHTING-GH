@@ -139,7 +139,7 @@ create table if not exists public.members (
   full_name   text not null,
   email       text,
   phone       text,
-  role        text not null default 'crew' check (role in ('admin', 'crew')),
+  role        text not null default 'crew' check (role in ('admin', 'booking', 'crew')),
   active      boolean not null default true,
   note        text,
   created_at  timestamptz not null default now()
@@ -206,6 +206,23 @@ as $$
       and m.active = true
   );
 $$;
+
+-- Booking managers can operate reservations without receiving system-admin access.
+create or replace function public.is_booking_manager()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.members m
+     where m.auth_uid = auth.uid() and m.active = true
+       and m.role in ('admin', 'booking')
+  );
+$$;
+revoke all on function public.is_booking_manager() from public, anon;
+grant execute on function public.is_booking_manager() to authenticated;
 
 -- สร้างแถว members ให้อัตโนมัติเมื่อมีบัญชีใหม่ใน Authentication
 -- เพราะเบราว์เซอร์ถือแค่ publishable key จึงสร้างบัญชีและอ่าน auth.users ไม่ได้
@@ -322,14 +339,11 @@ create policy "repair records readable"
   on public.repair_records for select to anon, authenticated using (true);
 drop policy if exists "repair team can create records" on public.repair_records;
 create policy "repair team can create records"
-  on public.repair_records for insert to authenticated with check (exists (
-    select 1 from public.members m where m.auth_uid = auth.uid() and m.active = true
-  ));
+  on public.repair_records for insert to authenticated with check (public.is_booking_manager());
 drop policy if exists "repair team can update records" on public.repair_records;
 create policy "repair team can update records"
   on public.repair_records for update to authenticated
-  using (exists (select 1 from public.members m where m.auth_uid = auth.uid() and m.active = true))
-  with check (exists (select 1 from public.members m where m.auth_uid = auth.uid() and m.active = true));
+  using (public.is_booking_manager()) with check (public.is_booking_manager());
 grant select on public.repair_records to anon, authenticated;
 grant insert, update on public.repair_records to authenticated;
 grant usage, select on sequence public.repair_records_id_seq to authenticated;
@@ -339,7 +353,7 @@ drop policy if exists "members read own" on public.members;
 create policy "members read own"
   on public.members for select
   to authenticated
-  using (auth.uid() = auth_uid or public.is_admin());
+  using (auth.uid() = auth_uid or public.is_admin() or public.is_booking_manager());
 
 drop policy if exists "admin write members" on public.members;
 create policy "admin write members"

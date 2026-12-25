@@ -324,6 +324,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const st = MemberStore.status();
     const viewerRole = AdminAuth.getRole();
     const viewerIsAdmin = viewerRole === 'admin';
+    const viewerIsBooking = viewerRole === 'booking';
+    const viewerCanSeeRoster = viewerIsAdmin || viewerIsBooking;
     const viewerId = String((AdminAuth.getMember() || {}).id || '');
     const myEmail = String(AdminAuth.getEmail() || '').trim().toLowerCase();
     // "แถวของตัวเอง" เทียบทั้ง id และอีเมล — ในโหมด local แถวอาจไม่มี id ตรงกับ session
@@ -340,13 +342,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ตัวเทียบต้องให้ "ค่าน้อย = ขึ้นก่อน" จึงจัดอันดับเป็นเลขแล้วลบกัน
     // (เขียนกลับด้านจะได้ลำดับตรงข้ามโดยไม่ error — เคยพลาดมาแล้ว)
     const inactiveRank = (m) => (m.active === true ? 1 : 0);
-    const roleRank = (m) => (m.role === 'admin' ? 0 : 1);
+    const roleRank = (m) => (m.role === 'admin' ? 0 : m.role === 'booking' ? 1 : 2);
     const all = [...MemberStore.getAll()].sort((a, b) => (
       inactiveRank(a) - inactiveRank(b)
       || roleRank(a) - roleRank(b)
       || String(a.code || '').localeCompare(String(b.code || ''))
     ));
-    const visible = viewerIsAdmin ? all : all.filter(isSelfRow);
+    const visible = viewerCanSeeRoster ? all : all.filter(isSelfRow);
 
     // ---- แผงเตือนปัญหา ----
     const problems = [];
@@ -367,14 +369,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // ---- สรุปจำนวน ----
     if (summaryEl) {
-      if (!viewerIsAdmin) {
-        // crew เห็นแถวเดียวของตัวเอง — นับสรุปทั้งตารางไม่ได้ (RLS ไม่ส่งมา)
+      if (viewerIsBooking) {
+        summaryEl.textContent = `สิทธิ์ booking เห็นรายชื่อทีมงานเพื่อดูผู้จอง · booking ใช้งาน ${st.booking} คน`;
+      } else if (!viewerIsAdmin) {
         summaryEl.textContent = visible.length
           ? 'นี่คือบัญชีของคุณ — สิทธิ์ทีมงาน (crew) ใช้จองอุปกรณ์ได้อย่างเดียว'
           : 'ไม่พบบัญชีของคุณในตาราง members — ให้ผู้ดูแลระบบ (admin) ตรวจสอบ';
       } else {
         summaryEl.textContent = st.isSupabase
-          ? `ผู้ดูแลระบบ (admin) ใช้งาน ${st.admin} คน · ทีมงาน (crew) ใช้งาน ${st.crew} คน · ปิดใช้งาน ${st.inactive} คน · ทั้งหมด ${st.total} แถว`
+          ? `ผู้ดูแลระบบ (admin) ใช้งาน ${st.admin} คน · booking ใช้งาน ${st.booking} คน · ทีมงาน (crew) ใช้งาน ${st.crew} คน · ปิดใช้งาน ${st.inactive} คน · ทั้งหมด ${st.total} แถว`
           : `ยังไม่เชื่อมต่อกับ Supabase — แสดงข้อมูลจากเครื่องนี้เท่านั้น`;
       }
     }
@@ -470,10 +473,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       const tdRole = document.createElement('td');
       const roleBadge = document.createElement('span');
       // เดิม admin เป็นป้ายดำตัวหนังสือขาว — อ่านยากเหมือนกัน จึงใช้ป้ายพื้นอ่อนคนละโทน
-      roleBadge.className = m.role === 'admin' ? 'badge badge-role-admin' : 'badge badge-role-crew';
+      roleBadge.className = m.role === 'admin' ? 'badge badge-role-admin' : (m.role === 'booking' ? 'badge badge-role-booking' : 'badge badge-role-crew');
       // ค่า role ในตาราง members เป็นภาษาอังกฤษ (admin/crew) — แสดงเป็นไทยให้คนอ่านรู้เรื่อง
       // แต่เก็บค่าจริงไว้ใน title เพราะเวลาคุยกับฐานข้อมูลหรือดู migration ต้องใช้คำนั้น
-      roleBadge.textContent = m.role === 'admin' ? 'ผู้ดูแลระบบ' : (m.role === 'crew' ? 'ทีมงาน' : m.role);
+      roleBadge.textContent = m.role === 'admin' ? 'ผู้ดูแลระบบ' : (m.role === 'booking' ? 'booking' : (m.role === 'crew' ? 'ทีมงาน' : m.role));
       roleBadge.title = `ค่าในฐานข้อมูล: ${m.role}`;
       tdRole.appendChild(roleBadge);
       tr.appendChild(tdRole);
@@ -723,7 +726,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // สำคัญ: การซ่อนนี้ไม่ใช่กำแพงความปลอดภัย — RLS ต่างหากที่เป็นกำแพงจริง
   // (crew อ่าน members ได้แค่แถวตัวเอง และเขียน fixtures/accessories/members ไม่ได้เลย)
   // ที่ซ่อนเพราะไม่อยากให้เห็นปุ่มที่กดแล้วจะ error และไม่ต้องโหลดข้อมูลที่เขาไม่ได้ใช้
-  function applyRoleVisibility(isAdminViewer) {
+  function applyRoleVisibility(isAdminViewer, isBookingViewer) {
     const setVisible = (id, visible) => {
       const el = document.getElementById(id);
       if (el) el.style.display = visible ? '' : 'none';
@@ -734,12 +737,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     setVisible('verifyPanel', isAdminViewer);
     setVisible('tipsPanel', isAdminViewer);
     setVisible('dataPanel', isAdminViewer);
-    // ใบจองจัดการในประวัติร่วมกัน; ปุ่มเขียนจะแสดงเฉพาะแอดมินตาม RLS
+    setVisible('backupPanel', isAdminViewer);
+    // ใบจองจัดการในประวัติร่วมกันตาม role และ RLS
+
     setVisible('bookingHistoryPanel', true);
     // ในแผงทีมงาน: วิธีเพิ่มคน + ปุ่มตรวจซ้ำ เป็นของ admin
     setVisible('memberAdminHint', isAdminViewer);
     setVisible('refreshMembersBtn', isAdminViewer);
-    setVisible('memberCrewHint', !isAdminViewer);
+    setVisible('memberCrewHint', !isAdminViewer && !isBookingViewer);
   }
 
   // ---------------- เข้าหน้าหลัง login (admin เห็นทุกแผง / crew เห็นแผงเดียว) ----------------
@@ -748,7 +753,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function showApp() {
     const myRole = AdminAuth.getRole();
     const isAdminViewer = myRole === 'admin';
-    applyRoleVisibility(isAdminViewer);
+    const isBookingViewer = myRole === 'booking';
+    applyRoleVisibility(isAdminViewer, isBookingViewer);
 
     if (lockScreen) lockScreen.style.display = 'none';
     if (app) app.style.display = 'block';
@@ -761,8 +767,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const hintEl = document.getElementById('adminAppHint');
     if (hintEl) {
       hintEl.textContent = isAdminViewer
-        ? ' · ตอนนี้ปุ่ม "แก้ไข / ซ่อน / ลบ" จะปรากฏในกล่องรายละเอียดของอุปกรณ์และอุปกรณ์เสริม'
-        : ' · สิทธิ์ทีมงาน (crew) เห็นเฉพาะบัญชีของตัวเอง (ปุ่ม จอง จะพาไปหน้าปฏิทินจอง)';
+        ? ' · สิทธิ์ admin จัดการข้อมูลระบบและอุปกรณ์ได้'
+        : isBookingViewer
+          ? ' · สิทธิ์ booking จัดการใบจองทั้งหมดและรายการซ่อมได้'
+          : ' · สิทธิ์ทีมงาน (crew) เห็นบัญชีของตัวเองและใช้จองอุปกรณ์';
     }
 
     // โชว์สิทธิ์ + รหัสประจำตัวจากตาราง members
@@ -773,9 +781,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       roleEl.textContent = '';
       if (myRole) {
         const badge = document.createElement('span');
-        badge.className = myRole === 'admin' ? 'badge badge-role-admin' : 'badge badge-role-crew';
+        badge.className = myRole === 'admin' ? 'badge badge-role-admin' : (myRole === 'booking' ? 'badge badge-role-booking' : 'badge badge-role-crew');
         // โชว์สิทธิ์เป็นไทย (รอบ 14) แต่เก็บค่าดิบของฐานข้อมูลไว้ใน title ให้ admin เทียบได้
-        const roleTh = myRole === 'admin' ? 'ผู้ดูแลระบบ' : myRole === 'crew' ? 'ทีมงาน' : String(myRole);
+        const roleTh = myRole === 'admin' ? 'ผู้ดูแลระบบ' : myRole === 'booking' ? 'ผู้จัดการจอง' : myRole === 'crew' ? 'ทีมงาน' : String(myRole);
         const code = AdminAuth.getMemberCode();
         badge.textContent = code ? `${roleTh} · ${code}` : roleTh;
         badge.setAttribute('title', `ค่าในฐานข้อมูล: ${myRole}`);
@@ -798,17 +806,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     await refreshMembers();
 
     // ส่วนประวัติของ crew เป็นมุมอ่านอย่างเดียวจากตารางเดียวกับประวัติย้อนหลังของ admin
-    if (!isAdminViewer && window.BookingHistory && typeof window.BookingHistory.init === 'function') {
+    if (!isAdminViewer && !isBookingViewer && window.BookingHistory && typeof window.BookingHistory.init === 'function') {
       try { await window.BookingHistory.init(); }
       catch (e) { console.error('[booking-history] init failed', e); }
     }
 
     // งานของ admin ล้วน ๆ — crew ข้ามไปเลย ไม่ต้องยิง query ที่เขาไม่มีสิทธิ์แก้
     // (แผงพวกนี้ถูกซ่อนไว้ใน applyRoleVisibility แล้ว)
-    if (isAdminViewer) {
-      await refreshData();
+    if (isAdminViewer || isBookingViewer) {
+      if (isAdminViewer) await refreshData();
 
-      // แผงจัดการใบจอง — โหลดเฉพาะ admin เพราะทุกปุ่มในแผงนี้เป็นงานเขียน
+      // แผงจัดการใบจอง — โหลดเฉพาะผู้มีสิทธิ์ admin/booking เพราะทุกปุ่มเป็นงานเขียน
       // (crew อ่านใบจองของคนอื่นไม่เห็นอยู่แล้ว จึงโหลดไปก็เจอแต่ error)
       // ถ้ายังไม่ได้รัน migration แผงจะฟ้องตรง ๆ ว่าต้องรันไฟล์ไหน ไม่เงียบ
       if (window.BookingAdmin && typeof window.BookingAdmin.init === 'function') {
@@ -820,6 +828,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
       }
 
+      if (isAdminViewer) {
       const summary = VerificationStore.getSummary();
       if (summary) {
         const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value ?? '-'; };
@@ -836,6 +845,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderConnectionPanel();
       await renderHiddenList();
       await renderDataSummary();
+      }
     }
 
     if (appBound) return;

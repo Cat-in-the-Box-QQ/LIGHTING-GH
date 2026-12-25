@@ -179,6 +179,7 @@ img {
 /* ป้ายสิทธิ์ในตารางทีมงาน — ยังแยกออกว่าใครเป็นอะไร (คนละโทนสี)
    แต่อ่านง่ายแบบเดียวกับป้ายชนิด (เดิม admin เป็นป้ายดำตัวหนังสือขาว) */
 .badge-role-admin,
+.badge-role-booking,
 .badge-role-crew {
   font-weight: 600;
   font-size: .82em;
@@ -227,6 +228,12 @@ img {
   background: #e7f0ff !important;
   color: #14396e !important;
   border: 1px solid #a9c6f5 !important;
+}
+
+.badge-role-booking {
+  background: #fff3cd !important;
+  color: #664d03 !important;
+  border: 1px solid #ffecb5 !important;
 }
 
 .badge-role-crew {

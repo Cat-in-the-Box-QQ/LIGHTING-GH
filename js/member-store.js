@@ -240,6 +240,7 @@ const MemberStore = (() => {
     return {
       total: members.length,
       admin: members.filter((m) => m.active && m.role === 'admin').length,
+      booking: members.filter((m) => m.active && m.role === 'booking').length,
       crew: members.filter((m) => m.active && m.role === 'crew').length,
       inactive: members.filter((m) => !m.active).length,
     };
@@ -289,7 +290,8 @@ const MemberStore = (() => {
   }
 
   async function setRole(id, role) {
-    return update(id, { role: String(role || '').toLowerCase() === 'admin' ? 'admin' : 'crew' });
+    const normalized = String(role || '').toLowerCase();
+    return update(id, { role: ['admin', 'booking'].includes(normalized) ? normalized : 'crew' });
   }
 
   function status() {

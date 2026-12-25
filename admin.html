@@ -150,6 +150,21 @@
       </div>
     </div>
 
+    <div class="filter-panel mt-3" id="backupPanel" style="display:none;">
+      <h5 class="mb-2" data-i18n="สำรองและกู้คืนข้อมูลเว็บ">สำรองและกู้คืนข้อมูลเว็บ</h5>
+      <div class="small text-muted mb-2" data-i18n="บันทึกข้อมูลเว็บเป็นไฟล์บนเครื่องนี้ หรือ Restore จากไฟล์สำรอง">บันทึกข้อมูลเว็บเป็นไฟล์บนเครื่องนี้ หรือ Restore จากไฟล์สำรอง</div>
+      <div class="alert alert-warning small py-2">
+        <span data-i18n="ไฟล์สำรองมีข้อมูลสมาชิกและรายการงาน เก็บไว้ในที่ปลอดภัย">ไฟล์สำรองมีข้อมูลสมาชิกและรายการงาน เก็บไว้ในที่ปลอดภัย</span>
+        <span data-i18n="Restore จะแทนที่ข้อมูลเว็บปัจจุบันทั้งหมด และไม่รวมรหัสผ่าน/บัญชี Auth หรือการตั้งค่าระบบ Supabase">Restore จะแทนที่ข้อมูลเว็บปัจจุบันทั้งหมด และไม่รวมรหัสผ่าน/บัญชี Auth หรือการตั้งค่าระบบ Supabase</span>
+      </div>
+      <div class="d-flex gap-2 flex-wrap align-items-center">
+        <button id="downloadAppBackupBtn" class="btn btn-outline-dark btn-sm" type="button" data-i18n="ดาวน์โหลด Backup">ดาวน์โหลด Backup</button>
+        <input id="restoreAppBackupFile" class="form-control form-control-sm" type="file" accept="application/json,.json" style="max-width:320px;" aria-label="ไฟล์ Backup">
+        <button id="restoreAppBackupBtn" class="btn btn-danger btn-sm" type="button" disabled data-i18n="Restore จากไฟล์">Restore จากไฟล์</button>
+      </div>
+      <div id="appBackupStatus" class="small mt-2" role="status" aria-live="polite"></div>
+    </div>
+
     <div class="filter-panel mt-3" id="memberPanel">
       <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-2">
         <div>
@@ -260,6 +275,7 @@
 <script src="js/booking-admin.js"></script>
 <script src="js/booking-history.js"></script>
 <script src="js/my-bookings.js"></script>
+<script src="js/admin-backup.js"></script>
 <script src="js/inline-fixture-editor.js"></script>
 <script src="js/inline-accessory-editor.js"></script>
 <script src="js/inline-member-editor.js"></script>
