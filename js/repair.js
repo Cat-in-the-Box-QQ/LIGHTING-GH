@@ -25,6 +25,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   let selectedFixture = null;
   let pendingFixture = null;
   let pickerHistoryState = false;
+  const repairRole = AdminAuth?.getRole?.() || null;
+  const canManageRepairs = repairRole === 'admin' || repairRole === 'booking';
+  const addRepairButton = document.getElementById('openRepairAdd');
+  if (addRepairButton) addRepairButton.classList.toggle('d-none', !canManageRepairs);
 
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fixtureLabel = (item) => `${item.brand || ''} ${item.model || ''}`.trim();
@@ -133,7 +137,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div class="repair-symptom"><strong>อาการเสีย</strong><p class="mb-0">${esc(row.symptom || '-')}</p></div>
             ${row.note ? `<div class="repair-note"><strong>หมายเหตุ</strong><p class="mb-0">${esc(row.note)}</p></div>` : ''}
             <div class="small text-muted mt-3">แจ้งเมื่อ ${esc(formatDate(row.created_at))}${repaired && row.repaired_at ? ` · ซ่อมเสร็จ ${esc(formatDate(row.repaired_at))}` : ''}</div>
-            ${!repaired ? `<button class="btn btn-success w-100 mt-3 repair-done-btn" type="button" data-id="${Number(row.id)}">ยืนยันซ่อมเสร็จ</button>` : ''}
+            ${!repaired && canManageRepairs ? `<button class="btn btn-success w-100 mt-3 repair-done-btn" type="button" data-id="${Number(row.id)}">ยืนยันซ่อมเสร็จ</button>` : ''}
           </div>
         </article>
       </div>`;

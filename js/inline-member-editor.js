@@ -23,6 +23,7 @@ function memberEditorHtml(member = {}, formId = 'memberEditorForm', options = {}
   const title = options.title || 'แก้ไขทีมงานและสิทธิ์';
   const submitLabel = options.submitLabel || 'บันทึก';
   const isAdmin = m.role === 'admin';
+  const isBooking = m.role === 'booking';
   const activeId = `${formId}-active`;
 
   return `
@@ -56,8 +57,9 @@ function memberEditorHtml(member = {}, formId = 'memberEditorForm', options = {}
           <div class="col-md-4">
             <label class="form-label small mb-0">สิทธิ์</label>
             <select class="form-select" name="role">
-              <option value="crew" data-i18n-skip${isAdmin ? '' : ' selected'}>ทีมงาน (crew) — จองได้อย่างเดียว</option>
-              <option value="admin" data-i18n-skip${isAdmin ? ' selected' : ''}>ผู้ดูแลระบบ (admin) — แก้ไขข้อมูลได้</option>
+              <option value="crew" data-i18n-skip${!isAdmin && !isBooking ? ' selected' : ''}>ทีมงาน (crew) — จองของตัวเอง</option>
+              <option value="booking" data-i18n-skip${isBooking ? ' selected' : ''}>booking — จัดการใบจองและงานซ่อม</option>
+              <option value="admin" data-i18n-skip${isAdmin ? ' selected' : ''}>ผู้ดูแลระบบ (admin) — จัดการระบบ</option>
             </select>
           </div>
           <div class="col-md-4 d-flex align-items-end">
@@ -129,7 +131,7 @@ function bindMemberEditor(formId, memberId, onSaved, options = {}) {
       fullName: form.elements.fullName.value.trim(),
       phone: form.elements.phone.value.trim(),
       note: form.elements.note.value.trim(),
-      role: form.elements.role.value === 'admin' ? 'admin' : 'crew',
+      role: ['admin', 'booking'].includes(form.elements.role.value) ? form.elements.role.value : 'crew',
       active: form.elements.active.checked === true,
     };
 

@@ -1009,6 +1009,16 @@ const I18N = (() => {
     "กำลังโหลดใบจองของคุณ…": "Loading your bookings…",
     "ยืนยันจบงานและบันทึกว่าคืนของครบทุกวันที่เลือกแล้ว?": "Finish this job and confirm all items from all selected dates have been returned?",
     "โหลดใบจองไม่สำเร็จ": "Failed to load bookings",
+    "สำรองและกู้คืนข้อมูลเว็บ": "Back up and restore website data",
+    "บันทึกข้อมูลเว็บเป็นไฟล์บนเครื่องนี้ หรือ Restore จากไฟล์สำรอง": "Download website data to this device, or restore it from a backup file",
+    "ไฟล์สำรองมีข้อมูลสมาชิกและรายการงาน เก็บไว้ในที่ปลอดภัย": "The backup contains member and job data. Store it securely.",
+    "Restore จะแทนที่ข้อมูลเว็บปัจจุบันทั้งหมด และไม่รวมรหัสผ่าน/บัญชี Auth หรือการตั้งค่าระบบ Supabase": "Restore replaces all current website data. It does not include passwords, Auth accounts, or Supabase settings.",
+    "ดาวน์โหลด Backup": "Download backup",
+    "Restore จากไฟล์": "Restore from file",
+    "ผู้จัดการจอง": "Booking manager",
+    "ไฟล์ Backup": "Backup file",
+    "· สิทธิ์ admin จัดการข้อมูลระบบและอุปกรณ์ได้": "· Admin can manage system data and equipment",
+    "· สิทธิ์ booking จัดการใบจองทั้งหมดและรายการซ่อมได้": "· Booking can manage all reservations and repair records",
   };
 
   // ---- พจนานุกรม: ข้อความที่มีค่าเปลี่ยนได้ --------------------------------
@@ -1017,6 +1027,8 @@ const I18N = (() => {
   // ตอนใช้งาน แม่แบบไทยจะถูกแปลงเป็น regex (ทั้งประโยค ต้องตรงกับทั้งข้อความ)
   // เรียงตามความยาวจากมากไปน้อย เพื่อให้ประโยคเฉพาะเจาะจงชนะประโยคสั้น
   const PATTERN_PAIRS = [
+    ["สิทธิ์ booking เห็นรายชื่อทีมงานเพื่อดูผู้จอง · booking ใช้งาน {} คน", "Booking role can see the staff roster · {} booking users active"],
+    ["booking ใช้งาน {} คน", "{} booking users active"],
     ["จองได้ {} ชิ้น", "{} pcs available to book"],
     ["ขาด {} ชิ้น ({})", "Short {} pcs ({})"],
     ["{}: ขาด {} ชิ้น ({})", "{}: short {} pcs ({})"],
