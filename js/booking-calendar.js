@@ -288,6 +288,7 @@ const BookingCalendar = (() => {
             outCount: 0,
             lines: 0,
             people: [],
+            jobs: [],
           });
         }
         const row = itemMap.get(key);
@@ -296,16 +297,30 @@ const BookingCalendar = (() => {
         row.lines += 1;
         qtyTotal += qty;
         if (pid && !row.people.includes(pid)) row.people.push(pid);
+        const jobId = String(b.id || '');
+        if (!row.jobs.some((job) => job.id === jobId)) {
+          row.jobs.push({ id: jobId, name: b.jobName || 'ไม่ระบุชื่องาน', personName: b.personName || '' });
+        }
         if (b.status === 'checked_out' || b.status === 'overdue') row.outCount += qty;
       });
     });
 
-    const items = [...itemMap.values()].map((row) => ({
-      ...row,
-      available: row.stock === null ? null : Math.max(row.stock - row.booked, 0),
-      stockUnknown: row.stock === null,
-      soldOut: row.stock !== null && row.stock - row.booked <= 0,
-    }));
+    const repairsByItem = day?.repairsByItem || state.data?.repairsByItem || {};
+    const isUpcoming = !!day?.iso && String(day.iso).slice(0, 10) >= todayISO();
+    const items = [...itemMap.values()].map((row) => {
+      const repairs = (repairsByItem[`${row.itemType}:${row.itemId}`] || [])
+        .filter((repair) => !repair.createdAt || String(repair.createdAt).slice(0, 10) <= String(day?.iso || ''));
+      const shortage = isUpcoming && row.stock !== null ? Math.max(row.booked - row.stock, 0) : 0;
+      return {
+        ...row,
+        available: row.stock === null ? null : Math.max(row.stock - row.booked, 0),
+        stockUnknown: row.stock === null,
+        soldOut: row.stock !== null && row.stock - row.booked <= 0,
+        shortage,
+        repairs,
+        repairCount: repairs.length,
+      };
+    });
 
     return {
       iso: day ? day.iso : null,
@@ -317,6 +332,7 @@ const BookingCalendar = (() => {
       qtyTotal,
       items,
       soldOutItems: items.filter((i) => i.soldOut),
+      shortageItems: items.filter((i) => i.shortage > 0),
       unknownItems: items.filter((i) => i.stockUnknown),
       hasOverdue: bookings.some((b) => b.status === 'overdue'),
     };
@@ -479,19 +495,19 @@ const BookingCalendar = (() => {
       const s = daySummary(iso);
       bookingTotal += s.bookingCount;
       qtyTotal += s.qtyTotal;
-      if (s.soldOutItems.length) soldOutDays += 1;
+      if (s.soldOutItems.length || s.shortageItems.length) soldOutDays += 1;
       if (s.hasOverdue) overdueCount += 1;
       if (s.peopleCount > 1) multiPeopleDays += 1;
-      if (s.bookingCount) busy.push({ iso, count: s.bookingCount, soldOut: s.soldOutItems.length });
+      if (s.bookingCount) busy.push({ iso, count: s.bookingCount, soldOut: s.soldOutItems.length, shortage: s.shortageItems.length });
     });
 
-    busy.sort((a, b) => b.soldOut - a.soldOut || b.count - a.count);
+    busy.sort((a, b) => b.shortage - a.shortage || b.soldOut - a.soldOut || b.count - a.count);
     const busiest = busy[0];
 
     const cards = [
       { label: `ใบจองปี ${thYear(state.anchorISO)}`, value: bookingTotal.toLocaleString('th-TH'), sub: `${isos.length} วันที่มีการจอง` },
       { label: 'ชิ้นที่ถูกจองรวม', value: qtyTotal.toLocaleString('th-TH'), sub: `คลังมี ${state.data.itemCount || 0} รายการ` },
-      { label: 'วันที่ของหมด', value: soldOutDays.toLocaleString('th-TH'), sub: 'ถูกจองจนไม่เหลือ', tone: soldOutDays ? 'bad' : 'good' },
+      { label: 'วันที่มีของไม่พอ/เต็ม', value: soldOutDays.toLocaleString('th-TH'), sub: 'รวมวันที่มีงานซ่อมกระทบยอดจอง', tone: soldOutDays ? 'bad' : 'good' },
       { label: 'วันที่หลายคนจองตรงกัน', value: multiPeopleDays.toLocaleString('th-TH'), sub: overdueCount ? `มีของค้างคืน ${overdueCount} วัน` : 'ไม่มีของค้างคืน', tone: overdueCount ? 'warn' : 'good' },
     ];
 
@@ -504,7 +520,7 @@ const BookingCalendar = (() => {
         </div>
       </div>`).join('') + (busiest ? `
       <div class="col-12">
-        <div class="cal-stat-note">วันที่แน่นที่สุดของปี <button type="button" class="btn btn-sm btn-link p-0" data-cal-action="select" data-iso="${escapeHtml(busiest.iso)}">${escapeHtml(thDateLong(busiest.iso))}</button> — ${busiest.count} ใบจอง${busiest.soldOut ? ` · ของหมด ${busiest.soldOut} รายการ` : ''}</div>
+        <div class="cal-stat-note">วันที่แน่นที่สุดของปี <button type="button" class="btn btn-sm btn-link p-0" data-cal-action="select" data-iso="${escapeHtml(busiest.iso)}">${escapeHtml(thDateLong(busiest.iso))}</button> — ${busiest.count} ใบจอง${busiest.shortage ? ` · ขาด ${busiest.shortage} รายการ` : busiest.soldOut ? ` · ของหมด ${busiest.soldOut} รายการ` : ''}</div>
       </div>` : '');
   }
 
@@ -533,7 +549,7 @@ const BookingCalendar = (() => {
       <div class="cal-legend-key">
         <span class="cal-key-item"><span class="cal-key-swatch cal-key-free"></span>ว่าง</span>
         <span class="cal-key-item"><span class="cal-key-swatch cal-key-multi"></span>หลายคนจองวันเดียวกัน (ช่องแบ่งสี)</span>
-        <span class="cal-key-item"><span class="cal-key-swatch cal-key-full"></span>กรอบแดง = มีรายการถูกจองจนหมด</span>
+        <span class="cal-key-item"><span class="cal-key-swatch cal-key-full"></span>กรอบ/พื้นแดง = ของไม่พอหรือถูกจองจนเต็ม · กดดูวันที่เพื่อเช็กยอดขาด/งานซ่อม</span>
         <span class="cal-key-item"><span class="cal-key-swatch cal-key-overdue"></span>กรอบแดงปรุ = มีของค้างคืน</span>
         <span class="cal-key-item"><span class="cal-key-swatch cal-key-today"></span>กรอบเหลือง = วันนี้</span>
       </div>`;
@@ -545,6 +561,7 @@ const BookingCalendar = (() => {
     if (iso === todayISO()) cls.push('is-today');
     if (iso === state.selectedISO) cls.push('is-selected');
     if (!summary.bookingCount) cls.push('is-free');
+    else if (summary.shortageItems?.length) cls.push('is-shortage', 'is-full');
     else if (summary.soldOutItems.length) cls.push('is-full');
     else cls.push('is-booked');
     if (summary.hasOverdue) cls.push('is-overdue');
@@ -560,7 +577,14 @@ const BookingCalendar = (() => {
     else {
       titleParts.push(`${summary.bookingCount} ใบจอง · ${summary.peopleCount} คน · ${summary.qtyTotal} ชิ้น`);
       summary.bookings.forEach((b) => titleParts.push(`${b.personName}: ${b.jobName}`));
-      if (summary.soldOutItems.length) titleParts.push(`⚠ ของหมด ${summary.soldOutItems.length} รายการ: ${summary.soldOutItems.map((i) => i.itemName).join(', ')}`);
+      if (summary.shortageItems?.length) {
+        summary.shortageItems.forEach((item) => {
+          const repairNote = item.repairs.map((repair) => [repair.symptom, repair.note].filter(Boolean).join(' — ')).filter(Boolean).join('; ');
+          titleParts.push(`⚠ ${item.itemName} ขาด ${item.shortage} ชิ้น${item.repairCount ? ` · ส่งซ่อม ${item.repairCount} ชิ้น${repairNote ? ` (${repairNote})` : ''}` : ''}`);
+        });
+      } else if (summary.soldOutItems.length) {
+        titleParts.push(`⚠ ของหมด ${summary.soldOutItems.length} รายการ: ${summary.soldOutItems.map((i) => i.itemName).join(', ')}`);
+      }
       if (summary.hasOverdue) titleParts.push('⧸ มีของค้างคืนยังไม่กลับคลัง');
     }
     const single = /mini/.test(String(extra || ''));
@@ -570,6 +594,7 @@ const BookingCalendar = (() => {
         aria-label="${escapeHtml(titleParts.join(' — '))}"
         title="${escapeHtml(titleParts.join('\n'))}">
         <span class="cal-day-num">${p.d}</span>
+        ${summary.shortageItems?.length ? '<span class="cal-shortage-mark" aria-hidden="true">!</span>' : ''}
         ${dayDotsHtml(summary, { single })}
       </button>`;
   }
@@ -1072,6 +1097,7 @@ const BookingCalendar = (() => {
   function dayTotalTableHtml(s) {
     if (!s.items.length) return '';
     const rows = s.items.slice().sort((a, b) => {
+      if (!!a.shortage !== !!b.shortage) return a.shortage ? -1 : 1;
       if (a.soldOut !== b.soldOut) return a.soldOut ? -1 : 1;
       if (a.stockUnknown !== b.stockUnknown) return a.stockUnknown ? 1 : -1;
       const ra = a.available === null ? 9999 : a.available;
@@ -1088,16 +1114,18 @@ const BookingCalendar = (() => {
               <tr><th>รายการ</th><th class="text-end">มี</th><th class="text-end">ติดจอง</th><th class="text-end">เหลือ</th><th>สถานะ</th><th>ใครจอง</th></tr>
             </thead>
             <tbody>
-              ${rows.map((r) => `<tr class="${r.soldOut ? 'row-sold-out' : ''} ${r.stockUnknown ? 'row-unknown' : ''}">
+              ${rows.map((r) => `<tr class="${r.shortage ? 'row-sold-out row-shortage' : ''} ${r.stockUnknown ? 'row-unknown' : ''}">
                 <td>${escapeHtml(r.itemName)}</td>
                 <td class="text-end">${r.stock === null ? '—' : escapeHtml(String(r.stock))}</td>
                 <td class="text-end">${r.booked}</td>
                 <td class="text-end"><strong>${r.available === null ? '—' : r.available}</strong></td>
                 <td>${r.stockUnknown
                   ? '<span class="cal-tag cal-tag-unknown">ยังไม่ระบุจำนวน — จองไม่ได้</span>'
-                  : r.soldOut
-                    ? '<span class="cal-tag cal-tag-full">หมดแล้ว</span>'
-                    : r.available !== null && r.stock !== null && r.available <= Math.max(1, Math.floor(r.stock * 0.25))
+                  : r.shortage
+                    ? `<span class="cal-tag cal-tag-shortage">ขาด ${r.shortage} ชิ้น</span>${r.repairCount ? `<div class="cal-shortage-reason">ส่งซ่อม ${r.repairCount} ชิ้น${r.repairs.map((repair) => [repair.symptom, repair.note].filter(Boolean).join(' — ')).filter(Boolean).map((text) => ` · ${escapeHtml(text)}`).join('')}</div>` : ''}`
+                    : r.soldOut
+                      ? '<span class="cal-tag cal-tag-full">หมดแล้ว</span>'
+                      : r.available !== null && r.stock !== null && r.available <= Math.max(1, Math.floor(r.stock * 0.25))
                       ? '<span class="cal-tag cal-tag-tight">เหลือน้อย</span>'
                       : '<span class="cal-tag cal-tag-ok">ยังเหลือ</span>'}</td>
                 <td class="cal-total-who">${r.people.map((pid) => `<i class="cal-who-dot" style="background:${escapeHtml(colorOf(pid))}" title="${escapeHtml(personById(pid).name || pid)}"></i>`).join('')}</td>
@@ -1143,6 +1171,23 @@ const BookingCalendar = (() => {
       title="${escapeHtml(title)}">จองของวันนี้</button>`;
   }
 
+  function shortageNoticeHtml(s) {
+    const affected = (s.shortageItems || []);
+    if (!affected.length) return '';
+    return `<div class="cal-repair-shortage" role="alert">
+      <strong>⚠ อุปกรณ์ในใบจองวันนี้มีไม่พอ — ขาดรวม ${affected.reduce((sum, item) => sum + item.shortage, 0)} ชิ้น</strong>
+      ${state.data?.repairReadFailed ? '<div class="cal-shortage-reason">โหลดรายละเอียดงานซ่อมไม่สำเร็จ — ตรวจสาเหตุในหน้ารายการซ่อม</div>' : ''}
+      <ul class="mb-0 mt-1">${affected.map((item) => {
+        const reason = item.repairs.map((repair) => [repair.symptom, repair.note].filter(Boolean).join(' — ')).filter(Boolean).join('; ');
+        const jobs = item.jobs.map((job) => job.name).filter(Boolean);
+        return `<li><strong>${escapeHtml(item.itemName)}</strong> ขาด ${item.shortage} ชิ้น${item.repairCount
+          ? ` · ส่งซ่อม/งดใช้ ${item.repairCount} ชิ้น${reason ? ` — ${escapeHtml(reason)}` : ''}`
+          : ' · จำนวนพร้อมใช้น้อยกว่ายอดจอง'}${jobs.length ? `<div class="cal-shortage-jobs">ใบงานที่ใช้รายการนี้: ${jobs.map(escapeHtml).join(', ')}</div>` : ''}</li>`;
+      }).join('')}</ul>
+      <div class="cal-shortage-action">ควรประสานยืมอุปกรณ์หรือปรับใบจองก่อนถึงวันงาน</div>
+    </div>`;
+  }
+
   function selectedDayHtml(s) {
     const shown = visibleBookings(s);
     return `
@@ -1160,6 +1205,7 @@ const BookingCalendar = (() => {
         </div>
       </div>
 
+      ${shortageNoticeHtml(s)}
       ${s.bookingCount && !shown.length ? '<div class="cal-empty-line">วันนี้ไม่มีใบงานของคนที่คุณกรองไว้</div>' : ''}
       <div class="cal-job-grid">${shown.map((b) => jobCardHtml(b, s.iso)).join('')}</div>
       ${s.bookingCount > shown.length && state.personFilter ? `<div class="cal-detail-more">วันนั้นมีอีก ${s.bookingCount - shown.length} ใบงานของคนอื่น — <button type="button" class="btn btn-sm btn-link p-0" data-cal-action="clear-filter">ดูทุกคน</button></div>` : ''}
@@ -1170,8 +1216,8 @@ const BookingCalendar = (() => {
   function rangeSummaryHtml() {
     const isos = Object.keys(state.data.days).sort();
     const soldOutByDay = isos.map((iso) => ({ iso, s: daySummary(iso) }))
-      .filter((x) => x.s.soldOutItems.length)
-      .sort((a, b) => b.s.soldOutItems.length - a.s.soldOutItems.length)
+      .filter((x) => x.s.soldOutItems.length || x.s.shortageItems.length)
+      .sort((a, b) => b.s.shortageItems.length - a.s.shortageItems.length || b.s.soldOutItems.length - a.s.soldOutItems.length)
       .slice(0, 8);
 
     const upcoming = isos.filter((iso) => dayDiff(todayISO(), iso) >= 0).slice(0, 12);
@@ -1186,19 +1232,19 @@ const BookingCalendar = (() => {
 
       <div class="cal-columns">
         <div class="cal-block">
-          <div class="cal-block-title">🔴 วันที่ของจะหมด</div>
+          <div class="cal-block-title">🔴 วันที่ของไม่พอ/มีของหมด</div>
           ${soldOutByDay.length ? `<ul class="cal-list">${soldOutByDay.map((x) => `
             <li><button type="button" class="cal-link" data-cal-action="select" data-iso="${escapeHtml(x.iso)}">${escapeHtml(thDateShort(x.iso))}</button>
-              <span class="cal-list-sub">${x.s.soldOutItems.length} รายการหมด · ${x.s.bookingCount} ใบงาน · ${escapeHtml(x.s.soldOutItems.slice(0, 2).map((i) => i.itemName).join(', '))}${x.s.soldOutItems.length > 2 ? ' …' : ''}</span></li>`).join('')}</ul>`
-            : '<div class="cal-empty-line">ไม่มีวันไหนที่ของถูกจองจนหมด</div>'}
+              <span class="cal-list-sub">${x.s.shortageItems.length ? escapeHtml(x.s.shortageItems.map((i) => `${i.itemName} ขาด ${i.shortage}${i.repairCount ? ` (ซ่อม ${i.repairCount})` : ''}`).join(' · ')) : `${x.s.soldOutItems.length} รายการหมด` } · ${x.s.bookingCount} ใบงาน</span></li>`).join('')}</ul>`
+            : '<div class="cal-empty-line">ไม่มีวันไหนที่ยอดจองเกินของพร้อมใช้</div>'}
         </div>
 
         <div class="cal-block">
           <div class="cal-block-title">📅 วันถัดไปที่มีการจอง</div>
           ${upcoming.length ? `<div class="cal-day-chips">${upcoming.map((iso) => {
             const s = daySummary(iso);
-            return `<button type="button" class="cal-day-chip ${s.soldOutItems.length ? 'is-full' : ''}" data-cal-action="select" data-iso="${escapeHtml(iso)}"
-              title="${escapeHtml(`${thDateLong(iso)} — ${s.bookingCount} ใบงาน`)}">
+            return `<button type="button" class="cal-day-chip ${s.shortageItems.length ? 'is-full is-shortage' : s.soldOutItems.length ? 'is-full' : ''}" data-cal-action="select" data-iso="${escapeHtml(iso)}"
+              title="${escapeHtml(`${thDateLong(iso)} — ${s.bookingCount} ใบงาน${s.shortageItems.length ? ` · ของขาด ${s.shortageItems.map((i) => `${i.itemName} ${i.shortage} ชิ้น`).join(', ')}` : ''}`)}">
               <span class="cal-day-chip-date">${escapeHtml(thDateShort(iso))}</span>
               <span class="cal-day-chip-dots">${s.personIds.slice(0, 4).map((id) => `<i style="background:${escapeHtml(colorOf(id))}"></i>`).join('')}</span>
               <span class="cal-day-chip-count">${s.bookingCount}</span>
@@ -1371,10 +1417,19 @@ const BookingCalendar = (() => {
   function refresh() {
     state.yearCache.clear();
     state.hueById.clear();
+    if (state.provider && typeof state.provider.resetCache === 'function') state.provider.resetCache();
     return ensureData();
   }
 
   function bindEvents() {
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('storage', (event) => {
+        if (event.key === 'lighting-gh-repair-change') refresh();
+      });
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) refresh();
+      });
+    }
     document.addEventListener('click', (event) => {
       const el = event.target.closest ? event.target.closest('[data-cal-action]') : null;
       if (!el) return;
@@ -1502,7 +1557,7 @@ const BookingCalendar = (() => {
       rangeTitle, todayISO, renderStageArrows, renderYear, MAX_DOTS,
       renderCarousel, CAROUSEL_SPAN, sizeStage, settleCarousel,
       bookingCapability, bookDayButtonHtml, canEditBooking,
-      jobCardHtml, jobDetailHtml, findBooking, findJobForDay, jobDaysOf, openJobFromUrl,
+      jobCardHtml, jobDetailHtml, findBooking, findJobForDay, jobDaysOf, openJobFromUrl, shortageNoticeHtml,
     },
   };
 })();

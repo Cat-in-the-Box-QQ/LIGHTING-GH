@@ -456,11 +456,11 @@ console.log('\n[12] ปิดแผง → กลับเป็นภาพร�
 Cal.closeDetail();
 ok('ปิดแล้วไม่เลือกวันใด', Cal._state.selectedISO === null);
 const range = document.getElementById('calDetail').innerHTML;
-ok('มีบล็อก "วันที่ของจะหมด"', range.includes('วันที่ของจะหมด'));
+ok('มีบล็อกวันที่ของไม่พอหรือหมด', range.includes('วันที่ของไม่พอ/มีของหมด'));
 // ผู้ใช้สั่งเอาบล็อก "🔥 อุปกรณ์ที่ถูกจองจนหมดบ่อยที่สุด" ออก — ต้องไม่โผล่กลับมาอีก
 ok('เอาบล็อก "อุปกรณ์ที่ถูกจองจนหมดบ่อยที่สุด" ออกแล้ว', !range.includes('ที่ถูกจองจนหมดบ่อยที่สุด') && !calSrc.includes('hotItems'));
-ok('เหลือ 2 บล็อกในภาพรวมช่วงวัน (วันที่ของจะหมด + วันถัดไปที่มีการจอง)', (range.match(/cal-block-title/g) || []).length === 2, String((range.match(/cal-block-title/g) || []).length));
-ok('บล็อกที่เหลื่อยังอยู่ครบ', range.includes('วันที่ของจะหมด') && range.includes('วันถัดไปที่มีการจอง'));
+ok('เหลือ 2 บล็อกในภาพรวมช่วงวัน (วันที่ของไม่พอ/หมด + วันถัดไปที่มีการจอง)', (range.match(/cal-block-title/g) || []).length === 2, String((range.match(/cal-block-title/g) || []).length));
+ok('บล็อกที่เหลือยังอยู่ครบ', range.includes('วันที่ของไม่พอ/มีของหมด') && range.includes('วันถัดไปที่มีการจอง'));
 ok('มีบล็อก "วันถัดไปที่มีการจอง"', range.includes('วันถัดไปที่มีการจอง'));
 ok('ปุ่มในภาพรวมกดแล้วพาไปวันนั้นได้', range.includes('data-cal-action="select"'));
 ok('บอกให้รู้ว่าต้องกดวันที่', range.includes('กดวันที่บนปฏิทิน'));
@@ -500,7 +500,7 @@ ok('ไม่มี Supabase client → บอกว่าเชื่อมต�
 ok('ไม่มี client → ไม่มี days มาให้เรนเดอร์', noClient.days === undefined);
 
 // sb ปลอมที่ต่อสายได้เหมือน supabase-js จริง (builder เป็น PromiseLike)
-function fakeSb({ stock = [], detail = [], overdue = [], error = null } = {}) {
+function fakeSb({ stock = [], detail = [], overdue = [], repairs = [], error = null } = {}) {
   const calls = [];
   function builder(table, filters) {
     const api = {
@@ -511,11 +511,13 @@ function fakeSb({ stock = [], detail = [], overdue = [], error = null } = {}) {
       eq: (c, v) => builder(table, { ...filters, eq: [c, v] }),
       order: () => builder(table, filters),
       limit: () => builder(table, filters),
+      neq: (c, v) => builder(table, { ...filters, neq: [c, v] }),
       then: (res, rej) => {
         calls.push({ table, filters });
         let rows = [];
         if (error) return Promise.resolve({ data: null, error }).then(res, rej);
         if (table === 'v_item_stock') rows = stock;
+        else if (table === 'repair_records') rows = repairs;
         else if (table === 'v_booking_day_detail') {
           rows = filters.eq && filters.eq[0] === 'status' ? overdue : detail;
         }
@@ -568,7 +570,12 @@ const OVERDUE_ROWS = [
   dRow({ id: 'b0', mid: 'm1', name: 'สมชาย ใจดี', code: 'M001', hue: 200, status: 'overdue', biid: 'i0', type: 'fixture', iid: 2, iname: '200W Dimmer Unit', istock: 1, qty: 1 }),
 ];
 
-const goodSb = fakeSb({ stock: STOCK_ROWS, detail: DETAIL_ROWS, overdue: OVERDUE_ROWS });
+const goodSb = fakeSb({
+  stock: STOCK_ROWS,
+  detail: DETAIL_ROWS,
+  overdue: OVERDUE_ROWS,
+  repairs: [{ id: 9, fixture_id: 2, fixture_code: 'DIM-02', symptom: 'ไฟไม่ติด', note: 'บอร์ดควบคุมเสีย', status: 'open', created_at: `${TODAY}T08:00:00Z` }],
+});
 sandbox.window.sb = goodSb;
 Live.resetCache();
 const liveRes = await Live.loadRange('2026-01-01', '2026-03-31', TODAY);
@@ -577,6 +584,7 @@ delete sandbox.window.sb;
 ok('อ่านข้อมูลจริงสำเร็จ', liveRes.ok === true, JSON.stringify(liveRes.error || {}));
 ok('บอกจำนวนรายการทั้งคลัง', liveRes.itemCount === 3, String(liveRes.itemCount));
 ok('นับรายการที่ยังไม่ระบุจำนวนได้', liveRes.unknownStockCount === 1, String(liveRes.unknownStockCount));
+ok('อ่าน ticket ซ่อมที่ยังไม่ปิดเพื่อใช้บอกสาเหตุยอดขาด', liveRes.repairsByItem['fixture:2']?.[0]?.symptom === 'ไฟไม่ติด');
 
 const dayKeys = Object.keys(liveRes.days);
 ok('ทุกวันในช่วงมีข้อมูล (เพราะมีใบค้างคืนทับอยู่)', dayKeys.length === 90, String(dayKeys.length));
@@ -601,6 +609,22 @@ ok('ยอดรวมทั้งวันหักใบค้างคืน�
   JSON.stringify(summed.items.find((i) => i.itemId === 2)));
 ok('ของที่จองเต็มถูกชี้ว่า soldOut', summed.soldOutItems.length === 2, String(summed.soldOutItems.length));
 ok('เห็นว่าวันนั้นมีของค้างคืน', summed.hasOverdue === true);
+
+const previousCalendarData = Cal._state.data;
+Cal._state.data = { repairsByItem: liveRes.repairsByItem };
+const futureISO = H.addDays(TODAY, 1);
+const repairConflict = H.summarizeDay({
+  iso: futureISO,
+  bookings: [{ id: 'job-repair-impact', personName: 'ทีมงาน A', jobName: 'งานถ่ายต่อเนื่อง', status: 'reserved', personId: 'm1', items: [
+    { itemType: 'fixture', itemId: 2, itemName: '200W Dimmer Unit', quantity: 2, stock: 1 },
+  ] }],
+});
+const repairDayCell = H.dayCellHtml(futureISO, repairConflict, '');
+ok('คำนวณยอดขาดในอนาคตจากสต็อกที่ถูกหักของซ่อม', repairConflict.shortageItems[0]?.shortage === 1);
+ok('วันซึ่งได้รับผลกระทบมีคลาสแดง/เครื่องหมายเตือนในปฏิทิน', /is-shortage/.test(repairDayCell) && /cal-shortage-mark/.test(repairDayCell));
+ok('tooltip ของวันบอกจำนวนขาดและสาเหตุซ่อม', /ขาด 1 ชิ้น/.test(repairDayCell) && /ไฟไม่ติด/.test(repairDayCell));
+ok('รายละเอียดวันแสดงข้อความแจ้งเตือนและงานที่ได้รับผล', /อุปกรณ์ในใบจองวันนี้มีไม่พอ/.test(H.shortageNoticeHtml(repairConflict)) && /งานถ่ายต่อเนื่อง/.test(H.shortageNoticeHtml(repairConflict)));
+Cal._state.data = previousCalendarData;
 
 const liveSrc = fs.readFileSync(path.join(ROOT, 'js/booking-live.js'), 'utf8');
 ok('live provider อ่านสีคนจาก members.color_hue', /member_hue/.test(liveSrc));

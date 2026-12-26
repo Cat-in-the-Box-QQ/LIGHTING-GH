@@ -1336,8 +1336,12 @@ footer {
 
 .cal-day.is-booked { background: #fffdf6; }
 
-/* วงแหวนบอกสถานะ — ใช้ inset shadow เพื่อไม่กินพื้นที่ในช่อง */
+/* วงแหวน/พื้นแดง = วันซึ่งยอดจองชนหรือเกินของพร้อมใช้ */
 .cal-day.is-full { box-shadow: inset 0 0 0 2px #dc3545; }
+.cal-day.is-shortage { background: #fff0f1; border-color: #dc3545; }
+.cal-day.is-shortage .cal-day-num { color: #b02a37; }
+.cal-shortage-mark { position: absolute; top: 3px; right: 5px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #dc3545; color: #fff; font-size: .7rem; font-weight: 800; line-height: 1; }
+.cal-day-mini .cal-shortage-mark { top: 1px; right: auto; left: 2px; width: 11px; height: 11px; font-size: .55rem; }
 .cal-day.is-overdue { box-shadow: inset 0 0 0 2px #dc3545; border-style: dashed; }
 .cal-day.is-today { box-shadow: inset 0 0 0 2px var(--brand-accent); }
 .cal-day.is-today .cal-day-num { font-weight: 800; color: #12151c; }
@@ -1545,6 +1549,10 @@ footer {
 }
 
 /* ---- ตารางรวมทั้งวัน ------------------------------------------------------ */
+.cal-repair-shortage { margin: 10px 0; padding: 10px 12px; border: 1px solid #ea868f; border-left: 5px solid #dc3545; border-radius: 8px; background: #fff0f1; color: #58151c; }
+.cal-repair-shortage > strong { display: block; }
+.cal-shortage-jobs, .cal-shortage-action, .cal-shortage-reason { margin-top: 3px; font-size: .8rem; color: #6c2930; }
+.cal-shortage-action { font-weight: 700; }
 .cal-total { border-top: 2px solid var(--brand-dark); margin-top: 12px; padding-top: 9px; }
 .cal-total-title { font-weight: 800; font-size: .93rem; }
 .cal-total-note { font-size: .78rem; color: var(--muted); margin-bottom: 5px; }
@@ -1564,6 +1572,8 @@ footer {
 
 .cal-tag { font-size: .7rem; font-weight: 700; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
 .cal-tag-full { background: #f8d7da; color: #842029; }
+.cal-tag-shortage { display: inline-block; padding: 2px 6px; border-radius: 4px; background: #dc3545; color: #fff; font-weight: 800; }
+.cal-total-table .row-shortage td { background: #fff0f1; }
 .cal-tag-tight { background: #fff3cd; color: #664d03; }
 .cal-tag-ok { background: #d1e7dd; color: #0f5132; }
 .cal-tag-unknown { background: #e9ecef; color: #495057; }
@@ -1621,6 +1631,7 @@ footer {
 }
 
 .cal-day-chip.is-full { background: #fff5f5; border-color: #f5c2c7; }
+.cal-day-chip.is-shortage { color: #842029; font-weight: 700; }
 .cal-day-chip:hover { border-color: var(--brand-dark); }
 .cal-day-chip-date { font-size: .76rem; font-weight: 700; }
 .cal-day-chip-dots { display: flex; gap: 2px; }

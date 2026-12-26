@@ -227,7 +227,7 @@ const BookingLiveProvider = (() => {
     }
 
     try {
-      const [catalogue, inRange, carried] = await Promise.all([
+      const [catalogue, inRange, carried, repairResult] = await Promise.all([
         loadCatalogue(sb, false),
         sb.from(DETAIL_VIEW)
           .select(DETAIL_COLUMNS)
@@ -240,6 +240,10 @@ const BookingLiveProvider = (() => {
           .eq('status', 'overdue')
           .lt('day', fromISO)
           .limit(OVERDUE_CARRY_LIMIT),
+        // Open repair tickets explain why current stock is below already-booked demand.
+        sb.from('repair_records')
+          .select('id,fixture_id,fixture_name,fixture_code,symptom,note,status,created_at')
+          .neq('status', 'repaired'),
       ]);
 
       if (inRange.error) throw inRange.error;
@@ -248,6 +252,21 @@ const BookingLiveProvider = (() => {
       const stockByName = new Map(
         catalogue.map((c) => [`${c.itemType}:${c.itemId}`, c]),
       );
+      const repairsByItem = Object.create(null);
+      if (!repairResult.error) {
+        (Array.isArray(repairResult.data) ? repairResult.data : []).forEach((r) => {
+          if (r.fixture_id === null || r.fixture_id === undefined) return;
+          const k = `fixture:${Number(r.fixture_id)}`;
+          if (!repairsByItem[k]) repairsByItem[k] = [];
+          repairsByItem[k].push({
+            id: r.id === null || r.id === undefined ? '' : String(r.id),
+            fixtureCode: r.fixture_code || '',
+            symptom: r.symptom || '',
+            note: r.note || '',
+            createdAt: r.created_at || '',
+          });
+        });
+      }
 
       const main = groupBookings(Array.isArray(inRange.data) ? inRange.data : [], stockByName);
 
@@ -294,6 +313,8 @@ const BookingLiveProvider = (() => {
         people: main.people,
         itemCount: catalogue.length,
         unknownStockCount,
+        repairsByItem,
+        repairReadFailed: !!repairResult.error,
       };
     } catch (err) {
       return { ok: false, source: 'live', error: describeError(err) };
