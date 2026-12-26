@@ -411,11 +411,15 @@ console.log('\n[10c] แก้ใบจองวันเดียว — เพ
 {
   const edit = makeSandbox();
   await edit.win.BookingForm.open({
-    editBookingId: 'existing-booking', date: TODAY, jobName: 'งานเดิม', clientName: 'ลูกค้าเดิม',
+    editBookingId: 'existing-booking', editDates: [TODAY], date: TODAY, jobName: 'งานเดิม', clientName: 'ลูกค้าเดิม',
+    originalItemsByDate: [{ date: TODAY, items: [{ itemType: 'fixture', itemId: 1, quantity: 2 }] }],
     items: [{ itemType: 'fixture', itemId: 1, itemName: 'Aladdin Bi-Flex 1', quantity: 2 }],
   });
   ok('เปิดโหมดแก้ไขพร้อมรายการเดิม', footHtmlOf(edit).includes('บันทึกการแก้ไข')
     && bodyHtmlOf(edit).includes('data-bk-line="fixture:1"'));
+  const mobileEditCss = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  ok('โหมดแก้ไขบนมือถือใช้แผ่น modal แบบย่อ ไม่กินเต็มจอ', edit.doc.body.children[0].className.includes('bk-edit-mode')
+    && mobileEditCss.includes('.bk-backdrop.bk-edit-mode .bk-panel') && mobileEditCss.includes('height: min(92dvh, 860px)'));
   ok('โหมดแก้ไขมีช่องชื่อลูกค้าเด่นชัดให้เปลี่ยน', bodyHtmlOf(edit).includes('data-bk="client"')
     && bodyHtmlOf(edit).includes('bk-client-edit') && bodyHtmlOf(edit).includes('แก้ไขได้'));
   ok('ฟอร์มระบุว่าชื่อลูกค้าใหม่จะแทนชื่อเดิมทุกวันในใบงาน', bodyHtmlOf(edit).includes('ใช้แทนชื่อเดิมทั้งใบงาน')
@@ -426,14 +430,46 @@ console.log('\n[10c] แก้ใบจองวันเดียว — เพ
   edit.doc.body.children[0].fire('input', { target: { getAttribute: (k) => k === 'data-bk' ? 'client' : null, value: 'ลูกค้าใหม่', tagName: 'INPUT' } });
   click(edit, 'submit');
   await new Promise((r) => global.setTimeout(r, 10));
-  const call = edit.rpcCalls.find((c) => c.name === 'edit_booking_sheet');
-  ok('บันทึกเรียก edit_booking_sheet ไม่สร้างใบใหม่', !!call && edit.rpcCalls.length === 1);
+  const call = edit.rpcCalls.find((c) => c.name === 'edit_booking_series');
+  ok('บันทึกเรียก edit_booking_series ไม่สร้างใบใหม่', !!call && edit.rpcCalls.length === 1);
+  ok('ส่งวันที่เดิมให้ RPC แก้ไขกลุ่มใบงาน', eq(call?.args.p_booking_dates, [TODAY]));
   ok('บันทึกได้เฉพาะ booking ที่เปิดแก้', call?.args.p_booking_id === 'existing-booking');
   ok('รายการที่ลดจำนวนส่งตามค่าใหม่', call?.args.p_items.some((i) => i.item_type === 'fixture' && i.quantity === 1));
   ok('รายการที่เพิ่มส่งเข้าใบเดิม', call?.args.p_items.some((i) => i.item_type === 'accessory' && i.item_id === 3));
   ok('แก้ชื่องานและข้อมูลลูกค้าได้', call?.args.p_job_name === 'แก้ชื่องานแล้ว' && call?.args.p_client_name === 'ลูกค้าใหม่');
   const groupEditSql = fs.readFileSync(path.join(ROOT, 'supabase/migration-2026-12-04m-edit-booking-group-client-name.sql'), 'utf8');
   ok('RPC ใช้ group_ref แล้วแทนชื่องานและชื่อลูกค้าให้ทุกวันในกลุ่ม', /where id = any\(v_target_ids\)/i.test(groupEditSql) && /job_name = btrim\(p_job_name\)/i.test(groupEditSql) && /client_name = nullif\(btrim\(coalesce\(p_client_name/i.test(groupEditSql));
+}
+
+console.log('\\n[10d] เพิ่มวันให้ใบจองชุดเดิม — คงกลุ่มเดิมและไม่นับของที่ถืออยู่ซ้ำ');
+{
+  const edit = makeSandbox();
+  await edit.win.BookingForm.open({
+    editBookingId: 'existing-booking', editDates: [TODAY], date: TODAY, jobName: 'งานหลายวัน',
+    originalItemsByDate: [{ date: TODAY, items: [{ itemType: 'fixture', itemId: 1, quantity: 2 }] }],
+    items: [{ itemType: 'fixture', itemId: 1, itemName: 'Aladdin Bi-Flex 1', quantity: 2 }],
+  });
+  ok('ของที่อยู่ในวันเดิมไม่ถูกนับซ้ำเป็น shortage', !bodyHtmlOf(edit).includes('อุปกรณ์ในใบจองมีจำนวนไม่พอในวันที่'));
+  click(edit, 'calendar-open');
+  ok('วันเดิมยังถูกเลือกและถูกล็อกไม่ให้เอาออก', bodyHtmlOf(edit).includes('วันเดิมของใบงาน')
+    && new RegExp(`data-date="${TODAY}"[^>]*disabled`).test(bodyHtmlOf(edit)));
+  click(edit, 'calendar-day', { 'data-date': '2026-11-14' });
+  click(edit, 'calendar-confirm');
+  await new Promise((r) => global.setTimeout(r, 10));
+  ok('เลือกวันเพิ่มแล้วโดยยังคงวันเดิม', bodyHtmlOf(edit).includes('13–14/11') && bodyHtmlOf(edit).includes('2 วัน'));
+  click(edit, 'submit');
+  await new Promise((r) => global.setTimeout(r, 10));
+  const call = edit.rpcCalls.find((c) => c.name === 'edit_booking_series');
+  ok('เพิ่มวันผ่าน RPC แก้ไขชุดเดิม ไม่สร้างชุดใหม่', !!call && edit.rpcCalls.length === 1
+    && !edit.rpcCalls.some((c) => c.name === 'create_booking_series'));
+  ok('ส่ง id เดิมและวันที่เก่าพร้อมวันที่ใหม่', call?.args.p_booking_id === 'existing-booking'
+    && eq(call?.args.p_booking_dates, [TODAY, '2026-11-14']));
+  ok('จำนวนอุปกรณ์เดิมคงเดิมใน payload', call?.args.p_items.some((item) => item.item_type === 'fixture' && item.quantity === 2));
+  const sql = fs.readFileSync(path.join(ROOT, 'supabase/migration-2026-10-21-edit-booking-series.sql'), 'utf8');
+  ok('RPC เก็บ group_ref เดิมและตรวจสต็อกทุกวันผ่าน booking_items trigger',
+    /v_group_ref := coalesce\(v_booking\.group_ref, v_booking\.id\)/i.test(sql)
+      && /group_ref = case when v_keep_group then v_group_ref/i.test(sql)
+      && /insert into public\.booking_items/i.test(sql));
 }
 
 console.log('\n[11] ฐานข้อมูลปฏิเสธ -> ต้องโชว์ข้อความของ trigger ตามจริง ไม่แปลเอง');
@@ -578,7 +614,7 @@ console.log('\n[19] ฟอร์มห้ามแตะจำนวนสต็
   ok('ไม่อ้างคอลัมน์ stock_count แบบเขียนค่า', !/stock_count\s*[:=]/.test(src));
   const writes = (src.match(/sb\.rpc\(\s*['"]([a-z_]+)['"]/g) || []).map((m) => m.replace(/.*['"]([a-z_]+)['"]/g, '$1'));
   ok('การเขียนผ่าน RPC เท่านั้น (สร้างวันเดียว/ชุดวัน และแก้ใบเดิมด้วย RPC)',
-    [...new Set(writes)].every((name) => ['create_booking', 'create_booking_series', 'edit_booking_sheet'].includes(name))
+    [...new Set(writes)].every((name) => ['create_booking', 'create_booking_series', 'edit_booking_series'].includes(name))
       && [...new Set(writes)].includes('create_booking') && [...new Set(writes)].includes('create_booking_series'), writes.join(','));
   ok('ไม่ insert เข้า bookings/booking_items ตรง ๆ (ต้องผ่าน RPC เพื่อให้ rollback ทั้งก้อน)',
     !/\.from\(\s*['"]booking(s|_items)['"]\s*\)[\s\S]{0,120}\.insert\(/.test(src));

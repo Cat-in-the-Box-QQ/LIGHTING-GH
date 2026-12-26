@@ -1039,6 +1039,10 @@ const I18N = (() => {
     "ตั้งรหัสผ่านใหม่แล้ว · ส่งรหัสให้ผู้ใช้ผ่านช่องทางส่วนตัว": "Password updated · share it with the user through a private channel",
     "ตั้งรหัสผ่านไม่สำเร็จ": "Could not set the password",
     "ดูรายละเอียดการเชื่อมต่อ": "View connection details",
+    "วันเดิมของใบงานยังคงอยู่ — เลือกวันเพิ่มได้ แล้วกดยืนยันวันที่ครั้งเดียว": "Keep the existing booking dates, add any new dates, then confirm once",
+    "แก้ไขรายการในชุดใบงานเดิม · เพิ่มวันได้โดยคงรายการและกลุ่มเดิม": "Editing the existing booking group · add dates while keeping its items and group",
+    "วันเดิมของใบงานยังเลือกอยู่ — เพิ่มวันใหม่ได้โดยไม่ทำให้ใบเดิมหาย": "Existing booking dates stay selected — add days without replacing the original booking",
+    "วันเดิมของใบงาน — เพิ่มวันได้โดยคงวันนี้ไว้": "Existing booking date — keep this date selected when adding days",
   };
 
   // ---- พจนานุกรม: ข้อความที่มีค่าเปลี่ยนได้ --------------------------------

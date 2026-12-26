@@ -3575,3 +3575,19 @@ body.bk-open { overflow: hidden; }
   .supabase-connection-details { font-size: .85rem; }
   .supabase-connection-details .table { min-width: 0; }
 }
+
+/* Keep the booking editor as a contained sheet on phones instead of covering the full viewport. */
+@media (max-width: 767.98px) {
+  .bk-backdrop.bk-edit-mode {
+    align-items: center;
+    padding: max(10px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+  }
+  .bk-backdrop.bk-edit-mode .bk-panel {
+    width: min(100%, 760px);
+    height: min(92dvh, 860px);
+    min-height: 0;
+    max-height: calc(100dvh - max(20px, env(safe-area-inset-top)) - max(20px, env(safe-area-inset-bottom)));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+}
