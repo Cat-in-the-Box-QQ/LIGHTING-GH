@@ -885,13 +885,21 @@ const BookingCalendar = (() => {
 
   // งานหลายวันที่เก็บเป็นหลาย bookings จะมี group_ref เดียวกัน.
   // ใบค้างคืนแบบเดิมยังใช้ id เดียวและถูกนับทับวันตาม provider เช่นเดิม.
-  function jobDaysOf(bookingId) {
+  function jobRowsOf(bookingId) {
     const id = String(bookingId || '');
     const days = state.data && state.data.days ? state.data.days : null;
     if (!id || !days) return [];
-    const ref = findBooking(id, '').booking?.groupRef || findBooking(id, '').booking?.group_ref || '';
-    return Object.keys(days).sort().filter((d) => ((days[d] && days[d].bookings) || []).some((b) =>
-      String(b.id) === id || (ref && String(b.groupRef || b.group_ref || '') === String(ref))));
+    const base = findBooking(id, '');
+    if (!base) return [];
+    const ref = base.booking.groupRef || base.booking.group_ref || '';
+    return Object.keys(days).sort().flatMap((date) => ((days[date] && days[date].bookings) || [])
+      .filter((booking) => String(booking.id) === id
+        || (ref && String(booking.groupRef || booking.group_ref || '') === String(ref)))
+      .map((booking) => ({ date, booking })));
+  }
+
+  function jobDaysOf(bookingId) {
+    return [...new Set(jobRowsOf(bookingId).map((row) => row.date))];
   }
 
   function findJobForDay(bookingId, iso) {
@@ -1400,9 +1408,21 @@ const BookingCalendar = (() => {
       quantity: Math.max(Number(it.quantity || 0), 1),
       note: it.note || '',
     }));
+    const relatedRows = jobRowsOf(b.id).filter((row) => row.booking.status === 'reserved' && row.date >= todayISO());
+    const editDates = relatedRows.length ? relatedRows.map((row) => row.date) : [hit.iso];
+    const originalItemsByDate = relatedRows.map(({ date, booking }) => ({
+      date,
+      items: (booking.items || []).map((item) => ({
+        itemType: item.itemType === 'accessory' ? 'accessory' : 'fixture',
+        itemId: Number(item.itemId),
+        quantity: Math.max(Number(item.quantity || 0), 0),
+      })),
+    }));
     closeJob();
     return F.open({
       editBookingId: String(b.id),
+      editDates,
+      originalItemsByDate,
       date: hit.iso,
       jobName: b.jobName || '',
       clientName: b.clientName || '',

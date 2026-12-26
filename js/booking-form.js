@@ -133,10 +133,15 @@ const BookingForm = (() => {
   // ---- สถานะของใบจองที่กำลังกรอก -------------------------------------------
   function newState(opts) {
     const o = opts || {};
+    const validDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
+    const date = validDate(o.date) ? String(o.date) : '';
+    const editDates = [...new Set((Array.isArray(o.editDates) ? o.editDates : [])
+      .filter(validDate).map(String))].sort();
+    const initialDates = o.editBookingId && editDates.length ? editDates : (date ? [date] : []);
     return {
-      date: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) ? String(o.date) : '',
-      dates: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) ? [String(o.date)] : [],
-      draftDates: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) ? [String(o.date)] : [],
+      date,
+      dates: initialDates,
+      draftDates: [...initialDates],
       calendarMonth: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) ? `${String(o.date).slice(0, 7)}-01` : '',
       calendarOpen: false,
       editBookingId: o.editBookingId ? String(o.editBookingId) : '',
@@ -145,7 +150,13 @@ const BookingForm = (() => {
       jobLocation: String(o.jobLocation || ''),
       note: String(o.note || ''),
       lines: new Map(),        // "fixture:12" -> {itemType,itemId,itemName,quantity,note}
-      originalItems: new Map(), // สต็อกที่ใบเดิมถืออยู่ เอามาบวกคืนเป็นเพดานตอนแก้รายการ
+      originalItems: new Map(), // ค่ารองรับการแก้ใบจองรุ่นเดิม
+      originalItemsByDate: new Map((Array.isArray(o.originalItemsByDate) ? o.originalItemsByDate : [])
+        .filter((row) => validDate(row.date))
+        .map((row) => [String(row.date), new Map((row.items || []).map((item) => [
+          key(item.itemType === 'accessory' ? 'accessory' : 'fixture', Number(item.itemId)),
+          Math.max(num(item.quantity, 0), 0),
+        ]))])),
       catalogue: [],           // ทั้งคลัง
       byKey: new Map(),
       avail: new Map(),        // "fixture:12" -> minimum stock across selected dates
@@ -298,6 +309,9 @@ const BookingForm = (() => {
     st.availError = null;
     // จำนวนเดียวกันต้องผ่านทุกวันที่เลือก จึงใช้ยอดเหลือน้อยที่สุดจากวันเหล่านั้น
     st.lines.forEach((line, k) => {
+      // Editing a saved series must keep its items visible while dates are adjusted;
+      // the per-day shortage warning and validate() report any new date without stock.
+      if (st.editBookingId) return;
       const max = maxQtyFor(line.itemType, line.itemId);
       if (max !== null && line.quantity > max) line.quantity = Math.max(max, 0);
       if (line.quantity < 1) st.lines.delete(k);
@@ -342,13 +356,28 @@ const BookingForm = (() => {
   }
 
   // ---- ตัวห่อที่อ่านจาก state ของฟอร์มที่เปิดอยู่ ------------------------------
+  function originalQtyForDate(date, itemKey) {
+    const byItem = st.originalItemsByDate?.get(date);
+    if (byItem?.has(itemKey)) return num(byItem.get(itemKey), 0);
+    // Backward-compatible fallback for callers that open an edit without group metadata.
+    return date === st.date ? num(st.originalItems.get(itemKey), 0) : 0;
+  }
+
   function maxQtyFor(itemType, itemId) {
     const k = key(itemType, itemId);
     const a = st.avail.get(k);
     const c = st.byKey.get(k);
     const max = maxQty(c ? c.stock : null, st.availOk ? a : null, st.availOk);
-    if (max === null || !st.editBookingId) return max;
-    return Math.min(max + num(st.originalItems.get(k), 0), MAX_QTY_PER_LINE);
+    if (max === null || !st.editBookingId || !st.availOk || !st.dailyAvailability.size) return max;
+    const dates = [...new Set(st.dates || [])].filter(Boolean);
+    if (!dates.length) return Math.min(max + num(st.originalItems.get(k), 0), MAX_QTY_PER_LINE);
+    const limits = dates.map((date) => {
+      const row = st.dailyAvailability.get(date)?.get(k);
+      if (!row || row.stockUnknown || row.available === null || row.available === undefined) return null;
+      return num(row.available, 0) + originalQtyForDate(date, k);
+    });
+    if (limits.some((limit) => limit === null)) return null;
+    return Math.min(...limits, MAX_QTY_PER_LINE);
   }
 
   function stockLabelFor(itemType, itemId) {
@@ -466,8 +495,10 @@ const BookingForm = (() => {
 
     try {
       if (st.editBookingId) {
-        const { data, error } = await sb.rpc('edit_booking_sheet', {
+        const bookingDates = [...new Set(st.dates || [st.date])].sort();
+        const { data, error } = await sb.rpc('edit_booking_series', {
           p_booking_id: st.editBookingId,
+          p_booking_dates: bookingDates,
           p_job_name: st.jobName.trim(),
           p_client_name: st.clientName.trim() || null,
           p_job_location: st.jobLocation.trim() || null,
@@ -475,7 +506,7 @@ const BookingForm = (() => {
           p_items: payload,
         });
         if (error) throw error;
-        st.savedBookingId = st.editBookingId;
+        st.savedBookingId = String(data || st.editBookingId);
         st.saving = false;
         st.message = { kind: 'ok', text: 'บันทึกการแก้ไขแล้ว' };
         render();
@@ -783,7 +814,9 @@ const BookingForm = (() => {
       st.lines.forEach((line) => {
         const row = rows.get(key(line.itemType, line.itemId));
         if (!row || row.stockUnknown || row.available === null || row.available === undefined) return;
-        const missing = line.quantity - num(row.available, 0);
+        const availableIncludingOwnHold = num(row.available, 0)
+          + (st.editBookingId ? originalQtyForDate(date, key(line.itemType, line.itemId)) : 0);
+        const missing = line.quantity - availableIncludingOwnHold;
         if (missing > 0) {
           const item = st.byKey.get(key(line.itemType, line.itemId));
           issues.push({ date, name: (item && item.itemName) || line.itemName, missing });
@@ -824,10 +857,11 @@ const BookingForm = (() => {
     for (let day = 1; day <= daysInMonth; day++) {
       const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const selected = st.draftDates.includes(iso);
+      const originalDate = !!st.editBookingId && st.originalItemsByDate.has(iso);
       const conflict = unavailableDates().includes(iso);
-      const disabled = !canEdit || (st.today && iso < st.today);
-      cells.push(`<button type="button" class="bk-calendar-day${selected ? ' is-selected' : ''}${conflict ? ' is-unavailable' : ''}" data-bk="calendar-day" data-date="${iso}"
-        aria-pressed="${selected}" ${disabled ? 'disabled' : ''}>${day}</button>`);
+      const disabled = !canEdit || (st.today && iso < st.today) || (selected && originalDate);
+      cells.push(`<button type="button" class="bk-calendar-day${selected ? ' is-selected' : ''}${originalDate ? ' is-original' : ''}${conflict ? ' is-unavailable' : ''}" data-bk="calendar-day" data-date="${iso}"
+        aria-pressed="${selected}" ${originalDate ? 'title="วันเดิมของใบงาน — เพิ่มวันได้โดยคงวันนี้ไว้"' : ''} ${disabled ? 'disabled' : ''}>${day}</button>`);
     }
     return `<div class="bk-calendar-popover" role="dialog" aria-label="เลือกวันที่จอง">
       <div class="bk-calendar-head">
@@ -898,7 +932,7 @@ const BookingForm = (() => {
             <span class="bk-date-select-count">${st.dates.length} วัน</span>
           </button>
           ${calendarPickerHtml(canEdit)}
-          <span class="bk-hint">เลือกวันติดกันหรือเว้นช่วงได้ เช่น 1, 2, 3, 7, 8, 10 แล้วกดยืนยันวันที่ครั้งเดียว</span>
+          <span class="bk-hint">${st.editBookingId ? 'วันเดิมของใบงานยังคงอยู่ — เลือกวันเพิ่มได้ แล้วกดยืนยันวันที่ครั้งเดียว' : 'เลือกวันติดกันหรือเว้นช่วงได้ เช่น 1, 2, 3, 7, 8, 10 แล้วกดยืนยันวันที่ครั้งเดียว'}</span>
         </div>
         <label class="bk-field">
           <span class="bk-label">ชื่องาน <em>(จำเป็น)</em></span>
@@ -943,7 +977,7 @@ const BookingForm = (() => {
     const canEdit = !!(p && p.loggedIn && p.id);
     return `<div class="bk-foot">
       <span class="bk-foot-note">${canEdit
-        ? (st.editBookingId ? 'แก้ไขเฉพาะรายการของวันนี้ในใบจองนี้' : `บันทึกแล้วจะโผล่บนปฏิทิน ${st.dates.length} วันที่เลือกทันที`)
+        ? (st.editBookingId ? 'แก้ไขรายการในชุดใบงานเดิม · เพิ่มวันได้โดยคงรายการและกลุ่มเดิม' : `บันทึกแล้วจะโผล่บนปฏิทิน ${st.dates.length} วันที่เลือกทันที`)
         : 'เข้าสู่ระบบก่อนจึงจะบันทึกได้'}</span>
       <button type="button" class="btn btn-sm btn-outline-dark" data-bk="close">ยกเลิก</button>
       <button type="button" class="btn btn-sm btn-dark" data-bk="submit"
@@ -1096,8 +1130,11 @@ const BookingForm = (() => {
           render();
           return;
         }
-        if (st.draftDates.includes(date)) st.draftDates = st.draftDates.filter((d) => d !== date);
-        else if (st.draftDates.length >= 45) st.message = { kind: 'error', text: 'เลือกวันได้ไม่เกิน 45 วันต่อใบงาน' };
+        if (st.draftDates.includes(date)) {
+          if (st.editBookingId && st.originalItemsByDate.has(date)) {
+            st.message = { kind: 'info', text: 'วันเดิมของใบงานยังเลือกอยู่ — เพิ่มวันใหม่ได้โดยไม่ทำให้ใบเดิมหาย' };
+          } else st.draftDates = st.draftDates.filter((d) => d !== date);
+        } else if (st.draftDates.length >= 45) st.message = { kind: 'error', text: 'เลือกวันได้ไม่เกิน 45 วันต่อใบงาน' };
         else st.draftDates = [...st.draftDates, date].sort();
         render();
       } else if (action === 'calendar-cancel') {
@@ -1249,7 +1286,7 @@ const BookingForm = (() => {
     });
 
     overlayEl = document.createElement('div');
-    overlayEl.className = 'bk-backdrop';
+    overlayEl.className = `bk-backdrop${st.editBookingId ? ' bk-edit-mode' : ''}`;
     overlayEl.dataset.backdropClose = '1';
     overlayEl.innerHTML = `<div class="bk-panel" role="dialog" aria-modal="true" aria-labelledby="bkFormTitle">
       <div class="bk-head">
