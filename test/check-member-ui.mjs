@@ -318,6 +318,7 @@ chk(
 );
 chk('ฟอร์มเป็นของแถวที่เลือก', body.innerHTML.includes('TK01') && body.innerHTML.includes('สมชาย'));
 chk('title ถูกตั้ง', byId.adminItemModalTitle.textContent.length > 0, byId.adminItemModalTitle.textContent);
+chk('ตัวเลือก role มี Booking แยกจากทีมงาน', body.innerHTML.includes('<option value="booking"'), body.innerHTML);
 
 // ---------- เคส 3: id ปลอม ----------
 console.log('\n[3] id ที่ไม่มีอยู่');
@@ -510,5 +511,15 @@ chk(
 );
 chk('admin: ซ่อนคำอธิบายฝั่ง crew', byId.memberCrewHint.style.display === 'none');
 
-console.log(`\nสรุป: ผ่าน ${passed} / ไม่ผ่าน ${failed}\n`);
+// ---------- เคส 12: เปลี่ยน role เป็น booking ต้องไม่ถูกลดกลับเป็น crew ----------
+console.log('\\n[12] เปลี่ยน role เป็น booking');
+clearDom();
+const sbBookingRole = build({ rows: ROWS });
+await sbBookingRole.MemberStore.load();
+const promoted = await sbBookingRole.MemberStore.setRole('u-2', 'booking');
+const bookingUpdate = sbBookingRole.sb._calls.find((call) => call.kind === 'update' && call.table === 'members');
+chk('setRole ส่งค่า booking ไป Supabase', bookingUpdate?.payload.role === 'booking', JSON.stringify(bookingUpdate));
+chk('role หลังบันทึกยังเป็น booking ไม่ถูก normalize เป็น crew', promoted?.role === 'booking', JSON.stringify(promoted));
+
+console.log(`\\nสรุป: ผ่าน ${passed} / ไม่ผ่าน ${failed}\\n`);
 process.exit(failed ? 1 : 0);
