@@ -91,25 +91,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     const errorText = db.error || acc.error || diag.error || null;
 
     box.innerHTML = `
-      <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-2">
+      <div class="supabase-connection-heading d-flex justify-content-between align-items-center gap-2 flex-wrap">
         <div class="small"><strong>การเชื่อมต่อ Supabase</strong> ${headline}</div>
-        <div class="d-flex gap-2 flex-wrap">
+        <div class="supabase-connection-actions d-flex gap-2 flex-wrap">
           <button id="recheckSupabaseBtn" class="btn btn-outline-dark btn-sm" type="button">ตรวจซ้ำ</button>
           ${allOnline ? '' : '<button id="importToSupabaseBtn" class="btn btn-dark btn-sm" type="button">Import ข้อมูล local ขึ้น Supabase</button>'}
         </div>
       </div>
-      <div class="small text-muted mb-2">${explain}</div>
-      <table class="table table-sm small mb-2">
-        <tbody>
-          ${rows.map(([k, v]) => `<tr><th style="width:38%">${k}</th><td>${v}</td></tr>`).join('')}
-        </tbody>
-      </table>
-      ${errorText
-        ? `<div class="alert alert-warning small mb-2 py-2"><strong>หมายเหตุ:</strong> ${errorText}</div>`
-        : ''}
-      ${db.writeError || acc.writeError
-        ? `<div class="alert alert-danger small mb-0 py-2"><strong>บันทึกไม่สำเร็จล่าสุด:</strong> ${db.writeError || acc.writeError}</div>`
-        : ''}
+      <details class="supabase-connection-details mt-2">
+        <summary class="small">ดูรายละเอียดการเชื่อมต่อ</summary>
+        <div class="small text-muted mt-2 mb-2">${explain}</div>
+        <div class="table-responsive">
+          <table class="table table-sm small mb-2">
+            <tbody>
+              ${rows.map(([k, v]) => `<tr><th style="width:38%">${k}</th><td>${v}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        ${errorText
+          ? `<div class="alert alert-warning small mb-2 py-2"><strong>หมายเหตุ:</strong> ${errorText}</div>`
+          : ''}
+        ${db.writeError || acc.writeError
+          ? `<div class="alert alert-danger small mb-0 py-2"><strong>บันทึกไม่สำเร็จล่าสุด:</strong> ${db.writeError || acc.writeError}</div>`
+          : ''}
+      </details>
     `;
 
     document.getElementById('recheckSupabaseBtn')?.addEventListener('click', async () => {
