@@ -11,6 +11,7 @@ const suites = [
   ['Data layer + AdminAuth', 'harness.mjs'],
   ['Member admin UI (เรนเดอร์จริงใน DOM ปลอม)', 'check-member-ui.mjs'],
   ['Admin password replacement security', 'check-member-password.mjs'],
+  ['Admin mobile connection layout', 'check-admin-connection-mobile.mjs'],
   ['Admin app-data backup snapshot validation', 'check-admin-backup.mjs'],
   ['Booking calendar (ปฏิทินจอง — เรนเดอร์จริงใน DOM ปลอม)', 'check-booking-calendar.mjs'],
   ['Booking job sheet (รายการเต็มของใบงาน — jsdom)', 'check-booking-jobsheet.mjs'],

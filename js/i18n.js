@@ -1038,6 +1038,7 @@ const I18N = (() => {
     "กำลังตั้งรหัสผ่าน…": "Setting password…",
     "ตั้งรหัสผ่านใหม่แล้ว · ส่งรหัสให้ผู้ใช้ผ่านช่องทางส่วนตัว": "Password updated · share it with the user through a private channel",
     "ตั้งรหัสผ่านไม่สำเร็จ": "Could not set the password",
+    "ดูรายละเอียดการเชื่อมต่อ": "View connection details",
   };
 
   // ---- พจนานุกรม: ข้อความที่มีค่าเปลี่ยนได้ --------------------------------

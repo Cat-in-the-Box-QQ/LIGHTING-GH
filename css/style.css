@@ -3548,3 +3548,30 @@ body.bk-open { overflow: hidden; }
   .cal-jump { width: min(100%, 12rem); }
   .modal-footer > .btn { flex: 1 1 8rem; }
 }
+
+/* Compact Supabase connection status on the admin sign-in page, especially on phones. */
+.supabase-connection-heading > .small {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.supabase-connection-details > summary {
+  cursor: pointer;
+  color: var(--muted, #6c757d);
+  width: fit-content;
+}
+.supabase-connection-details .table th,
+.supabase-connection-details .table td {
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+@media (max-width: 575.98px) {
+  #connectionPanel { padding: .7rem; }
+  .supabase-connection-heading { align-items: flex-start !important; }
+  .supabase-connection-actions { width: 100%; gap: .4rem !important; }
+  .supabase-connection-actions .btn { font-size: .76rem; padding: .3rem .5rem; }
+  #importToSupabaseBtn { flex: 1 1 auto; }
+  .supabase-connection-details { font-size: .85rem; }
+  .supabase-connection-details .table { min-width: 0; }
+}
