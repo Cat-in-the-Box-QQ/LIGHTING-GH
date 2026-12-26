@@ -112,6 +112,59 @@ document.addEventListener('DOMContentLoaded', async () => {
     records = Array.isArray(data) ? data : [];
   }
 
+  async function businessToday() {
+    try {
+      const { data, error } = await window.sb.rpc('biz_today');
+      if (!error && data) return String(data).slice(0, 10);
+    } catch (e) { /* fall through to Bangkok-local date */ }
+    const date = new Date(Date.now() + 7 * 60 * 60 * 1000);
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  async function previewRepairImpact(payload) {
+    const fixtureId = Number(payload.fixture_id);
+    const [fixtureResult, repairResult, bookingResult, today] = await Promise.all([
+      window.sb.from('fixtures').select('stock_count').eq('id', fixtureId).maybeSingle(),
+      window.sb.from('repair_records').select('fixture_code').eq('fixture_id', fixtureId).neq('status', 'repaired'),
+      window.sb.from('bookings')
+        .select('id,booking_date,job_name,status,booking_items!inner(item_type,item_id,quantity,returned_quantity)')
+        .eq('booking_items.item_type', 'fixture')
+        .eq('booking_items.item_id', fixtureId)
+        .neq('status', 'cancelled'),
+      businessToday(),
+    ]);
+    for (const result of [fixtureResult, repairResult, bookingResult]) {
+      if (result.error) throw new Error(result.error.message || String(result.error));
+    }
+    const openRepairs = Array.isArray(repairResult.data) ? repairResult.data : [];
+    if (openRepairs.some((row) => String(row.fixture_code || '').trim().toLowerCase() === payload.fixture_code.toLowerCase())) {
+      throw new Error('รหัสไฟนี้มีรายการรอซ่อมอยู่แล้ว — ตรวจรายการซ่อมเดิมก่อน');
+    }
+    const stockCount = fixtureResult.data?.stock_count;
+    if (stockCount === null || stockCount === undefined || !Number.isFinite(Number(stockCount))) return [];
+    const bookings = (Array.isArray(bookingResult.data) ? bookingResult.data : []).map((booking) => ({
+      ...booking,
+      lines: (Array.isArray(booking.booking_items) ? booking.booking_items : [booking.booking_items])
+        .filter((line) => line && line.item_type === 'fixture' && Number(line.item_id) === fixtureId)
+        .map((line) => Math.max(Number(line.quantity || 0) - Number(line.returned_quantity || 0), 0))
+        .reduce((sum, qty) => sum + qty, 0),
+    })).filter((booking) => booking.lines > 0);
+    const dates = [...new Set(bookings
+      .filter((booking) => booking.booking_date >= today && booking.status !== 'cancelled')
+      .map((booking) => String(booking.booking_date).slice(0, 10)))].sort();
+    const currentBookable = Math.max(Number(stockCount) - openRepairs.length, 0);
+    const afterBookable = Math.max(currentBookable - 1, 0);
+    return dates.map((date) => {
+      const demandRows = bookings.filter((booking) => (
+        booking.status === 'overdue' ? booking.booking_date <= date : booking.booking_date === date
+      ));
+      const demand = demandRows.reduce((sum, booking) => sum + booking.lines, 0);
+      const shortBefore = Math.max(demand - currentBookable, 0);
+      const shortAfter = Math.max(demand - afterBookable, 0);
+      return { date, demand, availableAfterRepair: afterBookable, addedShortage: Math.max(shortAfter - shortBefore, 0), shortageAfter: shortAfter, jobs: demandRows.map((booking) => booking.job_name || 'ไม่ระบุชื่องาน') };
+    }).filter((impact) => impact.shortageAfter > 0 && impact.addedShortage > 0);
+  }
+
   function formatDate(value) {
     if (!value) return '';
     const date = new Date(value);
@@ -153,6 +206,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           report(`ยืนยันซ่อมไม่สำเร็จ: ${error.message || error}`, true);
           return;
         }
+        try { window.localStorage.setItem('lighting-gh-repair-change', String(Date.now())); } catch (e) { /* storage may be disabled */ }
         await refresh();
         report('บันทึกสถานะซ่อมเสร็จแล้ว');
       });
@@ -193,6 +247,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }, true);
 
   document.getElementById('openRepairAdd').addEventListener('click', () => {
+    document.getElementById('repairSaveBtn').disabled = false;
     form.reset();
     selectedFixture = null;
     pendingFixture = null;
@@ -225,15 +280,43 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     const saveButton = document.getElementById('repairSaveBtn');
     saveButton.disabled = true;
-    const { error } = await window.sb.from('repair_records').insert(payload);
-    saveButton.disabled = false;
-    if (error) {
-      formError.textContent = `บันทึกไม่สำเร็จ: ${error.message || error}`;
+    let impacts;
+    try {
+      impacts = await previewRepairImpact(payload);
+    } catch (err) {
+      saveButton.disabled = false;
+      formError.textContent = `ตรวจใบจองที่อาจได้รับผลกระทบไม่ได้ จึงยังไม่บันทึกงานซ่อม: ${err.message || err}`;
       return;
     }
-    modal.hide();
-    await refresh();
-    report('เพิ่มรายการของเสียแล้ว');
+    if (impacts.length) {
+      const dateLabel = (iso) => {
+        const [year, month, day] = iso.split('-').map(Number);
+        return new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, day, 12)));
+      };
+      const list = impacts.slice(0, 12).map((impact) => (
+        `• ${dateLabel(impact.date)} — ${impact.jobs.slice(0, 3).join(', ')}${impact.jobs.length > 3 ? ` และอีก ${impact.jobs.length - 3} งาน` : ''}\n  จอง ${impact.demand} ชิ้น · หลังส่งซ่อมจะขาดเพิ่ม ${impact.addedShortage} ชิ้น (รวมขาด ${impact.shortageAfter})`
+      )).join('\n');
+      const more = impacts.length > 12 ? `\n…และอีก ${impacts.length - 12} วัน` : '';
+      const accepted = window.confirm(
+        `⚠️ การส่ง ${payload.fixture_name} รหัส ${payload.fixture_code} ซ่อม จะทำให้ของพร้อมใช้ลดลง 1 ชิ้น\n\nใบจองที่อาจได้รับผลกระทบ:\n${list}${more}\n\nบันทึกงานซ่อมต่อหรือไม่? หากบันทึก ปฏิทินจะแสดงวันเสี่ยงเป็นสีแดงเพื่อให้เตรียมยืมของหรือปรับใบจอง`,
+      );
+      if (!accepted) { saveButton.disabled = false; return; }
+    }
+    try {
+      const { error } = await window.sb.from('repair_records').insert(payload);
+      if (error) {
+        saveButton.disabled = false;
+        formError.textContent = `บันทึกไม่สำเร็จ: ${error.message || error}`;
+        return;
+      }
+      modal.hide();
+      try { window.localStorage.setItem('lighting-gh-repair-change', String(Date.now())); } catch (e) { /* storage may be disabled */ }
+      await refresh();
+      report('เพิ่มรายการของเสียแล้ว');
+    } catch (err) {
+      saveButton.disabled = false;
+      formError.textContent = `บันทึกไม่สำเร็จ: ${err.message || err}`;
+    }
   });
 
   renderFixtureOptions();
