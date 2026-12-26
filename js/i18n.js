@@ -1026,6 +1026,18 @@ const I18N = (() => {
     "ไฟล์ Backup": "Backup file",
     "· สิทธิ์ admin จัดการข้อมูลระบบและอุปกรณ์ได้": "· Admin can manage system data and equipment",
     "· สิทธิ์ booking จัดการใบจองทั้งหมดและรายการซ่อมได้": "· Booking can manage all reservations and repair records",
+    "ตั้งรหัสผ่านใหม่ให้บัญชีเดิม": "Set a new password for the existing account",
+    "ไม่เปลี่ยนบัญชีหรือประวัติการจอง · รหัสผ่านเดิมดูไม่ได้ · ต้องมีความยาวอย่างน้อย 12 ตัวอักษร": "Keeps the same account and booking history · old passwords cannot be viewed · at least 12 characters",
+    "รหัสผ่านใหม่": "New password",
+    "ยืนยันรหัสผ่านใหม่": "Confirm new password",
+    "ตั้งรหัส": "Set password",
+    "รหัสผ่านต้องยาว 12–128 ตัวอักษร": "Password must be 12–128 characters",
+    "รหัสผ่านทั้งสองช่องไม่ตรงกัน": "The passwords do not match",
+    "ไม่พบสมาชิกนี้แล้ว กรุณาปิดหน้าต่างและตรวจรายชื่อใหม่": "Member no longer found. Close this dialog and refresh the member list.",
+    "ระบบตั้งรหัสผ่านยังไม่พร้อมใช้งาน": "Password management is not configured yet",
+    "กำลังตั้งรหัสผ่าน…": "Setting password…",
+    "ตั้งรหัสผ่านใหม่แล้ว · ส่งรหัสให้ผู้ใช้ผ่านช่องทางส่วนตัว": "Password updated · share it with the user through a private channel",
+    "ตั้งรหัสผ่านไม่สำเร็จ": "Could not set the password",
   };
 
   // ---- พจนานุกรม: ข้อความที่มีค่าเปลี่ยนได้ --------------------------------

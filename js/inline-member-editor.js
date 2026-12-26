@@ -81,6 +81,17 @@ function memberEditorHtml(member = {}, formId = 'memberEditorForm', options = {}
           กันไม่ให้ทุกคนถูกล็อกออกถาวร
         </div>
 
+        <div class="border rounded p-3 mt-3">
+          <strong class="small">ตั้งรหัสผ่านใหม่ให้บัญชีเดิม</strong>
+          <div class="small text-muted mb-2">ไม่เปลี่ยนบัญชีหรือประวัติการจอง · รหัสผ่านเดิมดูไม่ได้ · ต้องมีความยาวอย่างน้อย 12 ตัวอักษร</div>
+          <div class="row g-2">
+            <div class="col-md-5"><input class="form-control form-control-sm" type="password" name="newPassword" autocomplete="new-password" minlength="12" maxlength="128" placeholder="รหัสผ่านใหม่"></div>
+            <div class="col-md-5"><input class="form-control form-control-sm" type="password" name="confirmPassword" autocomplete="new-password" minlength="12" maxlength="128" placeholder="ยืนยันรหัสผ่านใหม่"></div>
+            <div class="col-md-2"><button class="btn btn-outline-primary btn-sm w-100" type="button" data-set-member-password>ตั้งรหัส</button></div>
+          </div>
+          <div class="small mt-2" data-member-password-status aria-live="polite"></div>
+        </div>
+
         <div class="d-flex gap-2 flex-wrap mt-3 align-items-center">
           <button class="btn btn-dark btn-sm" type="submit">${editorEscape(submitLabel)}</button>
           <button class="btn btn-outline-secondary btn-sm" type="button" id="${formId}-cancel">ปิด</button>
@@ -170,6 +181,53 @@ function bindMemberEditor(formId, memberId, onSaved, options = {}) {
       console.error('บันทึกสมาชิกไม่สำเร็จ:', err);
       // ข้อความจาก trigger protect_last_admin เป็นภาษาไทยอยู่แล้ว โชว์ตามนั้นได้
       fail((err && err.message) || 'บันทึกไม่สำเร็จ');
+    }
+  });
+
+  const setPasswordButton = form.querySelector('[data-set-member-password]');
+  setPasswordButton?.addEventListener('click', async () => {
+    const passwordInput = form.elements.newPassword;
+    const confirmInput = form.elements.confirmPassword;
+    const passwordStatus = form.querySelector('[data-member-password-status]');
+    const password = String(passwordInput?.value || '');
+    const confirmation = String(confirmInput?.value || '');
+    const showPasswordStatus = (message, ok = false) => {
+      if (!passwordStatus) return;
+      passwordStatus.className = `small mt-2 ${ok ? 'text-success' : 'text-danger'}`;
+      passwordStatus.textContent = window.I18N?.translate ? window.I18N.translate(message) : message;
+    };
+    if (password.length < 12 || password.length > 128) {
+      showPasswordStatus('รหัสผ่านต้องยาว 12–128 ตัวอักษร');
+      return;
+    }
+    if (password !== confirmation) {
+      showPasswordStatus('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
+      return;
+    }
+    const targetMember = MemberStore.getById(memberId);
+    if (!targetMember) {
+      showPasswordStatus('ไม่พบสมาชิกนี้แล้ว กรุณาปิดหน้าต่างและตรวจรายชื่อใหม่');
+      return;
+    }
+    if (!window.confirm(`ตั้งรหัสผ่านใหม่ให้บัญชี ${targetMember.fullName || targetMember.code || targetMember.email || ''}? บัญชีและประวัติเดิมจะยังอยู่`)) return;
+    if (!window.sb?.functions?.invoke) {
+      showPasswordStatus('ระบบตั้งรหัสผ่านยังไม่พร้อมใช้งาน');
+      return;
+    }
+    setPasswordButton.disabled = true;
+    showPasswordStatus('กำลังตั้งรหัสผ่าน…', true);
+    try {
+      const { error } = await window.sb.functions.invoke('admin-set-member-password', {
+        body: { member_id: String(memberId), new_password: password },
+      });
+      if (error) throw error;
+      passwordInput.value = '';
+      confirmInput.value = '';
+      showPasswordStatus('ตั้งรหัสผ่านใหม่แล้ว · ส่งรหัสให้ผู้ใช้ผ่านช่องทางส่วนตัว', true);
+    } catch (err) {
+      showPasswordStatus(String(err?.message || 'ตั้งรหัสผ่านไม่สำเร็จ'));
+    } finally {
+      setPasswordButton.disabled = false;
     }
   });
 
