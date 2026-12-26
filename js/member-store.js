@@ -57,7 +57,8 @@ const MemberStore = (() => {
 
   function normalizeItem(item = {}) {
     // role ที่ไม่รู้จักให้ถือเป็น crew เสมอ — fail safe ไปทางสิทธิ์น้อยที่สุด
-    const role = String(item.role ?? '').trim().toLowerCase() === 'admin' ? 'admin' : 'crew';
+    const normalizedRole = String(item.role ?? '').trim().toLowerCase();
+    const role = ['admin', 'booking'].includes(normalizedRole) ? normalizedRole : 'crew';
     return {
       ...item,
       id: item.id === null || item.id === undefined ? null : String(item.id),
@@ -141,7 +142,10 @@ const MemberStore = (() => {
       if (knownColumns && !knownColumns.has(snake)) return;
       let v = patch[camel];
       if (camel === 'active') v = v === true || v === 'true';
-      if (camel === 'role') v = String(v || '').trim().toLowerCase() === 'admin' ? 'admin' : 'crew';
+      if (camel === 'role') {
+        const normalizedRole = String(v || '').trim().toLowerCase();
+        v = ['admin', 'booking'].includes(normalizedRole) ? normalizedRole : 'crew';
+      }
       if (typeof v === 'string') v = v.trim();
       if (v === undefined || v === '') v = null;
       row[snake] = v;
